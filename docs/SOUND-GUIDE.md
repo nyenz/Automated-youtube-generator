@@ -99,3 +99,91 @@ Code sounds are saved inside the project as WAV files, so the preview and the MP
 5. Add its words to the word list.
 6. Run `tools/studio-check/forge.js`. Every line must say PASS at every control setting.
 7. David listens and gives the final verdict.
+
+---
+
+# Part B: sound design by prompt (targeted sounds for a finished video)
+
+Part A is the ready-made code sounds. Part B is how the app makes **targeted** sounds for a finished video.
+Sonnet plans and designs them, and the app builds them with physics (`studio/sfxdesign.js`). Nothing is random:
+every sound comes from what is on screen and in the story at that second.
+
+## B1. The steps (Sound page → Sound design)
+
+1. **Sound plan (prompt N01).** The prompt holds everything about the video:
+   - every part with its narration times and word times
+   - what is seen, the place and time of day
+   - the special shots, the joins and the big hits of the built scenes
+   - the plan's lasting changes to the world
+   - **the scene code itself**
+   - the sound library
+
+   Sonnet answers with `sounds` and `new_designs`:
+   - each sound has a time (and an end for a sound that keeps going), the design id, a **path** (seconds, metres from the camera, side), the **space** and the volume
+   - the new designs are the sounds that are not in the library yet
+2. **New sounds (prompts D01, D02, …, three sounds each).** For every new sound Sonnet:
+   1. **researches** with web search how that exact thing **sounds**: rates, pitches, rpm, how many blades or cylinders
+   2. writes it in **long sound words** (`sounds_like`)
+   3. splits it into **at most 5 layers**: complex machines and big events use all 5, simple sounds fewer. Every layer gets its own words plus what you hear of it **near** and **far**.
+   4. writes the **logic** (`behaviour`) and sets each layer's **carry** (1 = heard from far away, 0 = only close up)
+   5. turns each layer into numbers with one of 4 sources (B2)
+3. **On the timeline.** Paste a reply and the app knows whether it is a plan or designs. Then:
+   - every moment whose design is in the library is built and placed by itself, and appears in Sound effects too
+   - only what changed is built again
+   - Redo makes another natural variation
+   - Edit moves the time, and the planned moment moves with it
+
+**No voices:** no talking, shouting, crowds, singing or breathing. Code can't make them well.
+
+## B2. The 4 sources (all a model may use)
+
+| Source | For | Main numbers |
+|---|---|---|
+| noise | air, wash, roar, hiss, rumble | color (white, pink, brown), filter, freq, q |
+| tone | whines, hums, motors, bells | wave or harmonics, freq, vibrato, noise, optional filter |
+| pulses | rotor slaps, engine firing, steps, ticking | rate (hits per second, from the real rpm), accent pattern, jitter, a hit (filter, decay, optional tone) |
+| grains | debris, crackle, rain, gravel, fire | density, frequency range, decay range |
+
+Every layer also has: level, carry, pan, start and end, envelope, wobble (a living rise and fall) and changes (multipliers over time, such as an engine spooling up or a blast darkening).
+
+## B3. The physics the app adds (the model does not have to)
+
+- **Travel time:** the app reads each layer with the real delay of sound.
+  - so **Doppler comes by itself**: the pitch is higher while the thing comes towards you and lower while it goes away
+  - a far **one-shot is placed later**: 343 m away is heard 1 s after it is seen
+- **Distance:**
+  - loudness falls with distance
+  - **detail layers (low carry) fade fast**, while deep layers (high carry) still reach you from kilometres away
+  - their echo fades the same way
+- **Air:** far sounds lose their highs.
+- **Pulses smear far away:** up close every rotor slap is a separate crack; far away the slaps melt into a throb.
+- **Space:** open air, street, forest, mountains, room, hall, cave, inside a vehicle (muffled) and under water (muffled, sound 4x faster).
+  - far sounds get wetter, because the echo falls slower than the direct sound
+- **Clean finish:** no clipping (soft limit at -1 dB), no offset, clean start and end. Loudness is **not** normalised, so far really is quieter.
+
+## B4. Checks (every built moment)
+
+1. No clipping
+2. It can be heard
+3. No offset
+4. Clean start
+5. Clean end
+6. 1 to 5 layers
+7. Every layer described in 12+ sound words
+8. Near and far behaviour written
+9. It moves slower than sound
+
+A moment that fails shows the reason on its row.
+
+## B5. The sound library
+
+- Every design is kept in the browser and as `sound-library.json` in your backup folder, for **all** videos.
+- The plan prompt lists it, so the same helicopter is reused instead of designed again.
+- **Design** opens a sound: its words and layers.
+  - hear it close, far, coming, passing or going, in any space
+  - turn layers off to hear what each one adds
+- **Change it with Sonnet:** write what is wrong, copy the prompt, paste the reply.
+  - every change is a new version, and **Undo** goes back up to 5 versions
+  - moments that use the sound are built again
+- **Delete** asks first.
+- **Save to a file** and **Load a file** move the library to another PC (newer designs win).

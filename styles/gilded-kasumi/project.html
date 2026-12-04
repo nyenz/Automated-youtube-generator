@@ -3563,8 +3563,8 @@ let sel='all',playing=false,t0=0,base=0,hasAudio=false,lastSeek=0;
 const built=()=>Object.keys(PARTS).map(Number).sort((a,b)=>PARTS[a].AUDIO_START-PARTS[b].AUDIO_START);
 function segs(which){const list=which==='all'?built():[+which];let g=0;return list.filter(id=>PARTS[id]).map(id=>{const o={P:PARTS[id],g0:g};g+=PARTS[id].END;return o;});}
 const total=w=>segs(w).reduce((n,s)=>n+s.P.END,0);
-function locate(g,w){const S=segs(w);let s=S[S.length-1];for(const x of S)if(g<x.g0+x.P.END){s=x;break;}return {P:s.P,t:Math.max(0,g-s.g0)};}
-function draw(g,w){const L=locate(g,w);scr.innerHTML=L.P.render(L.t);return L;}
+function locate(g,w){const S=segs(w);if(!S.length)return null;let s=S[S.length-1];for(const x of S)if(g<x.g0+x.P.END){s=x;break;}return {P:s.P,t:Math.max(0,g-s.g0)};}
+function draw(g,w){const L=locate(g,w);if(!L){scr.innerHTML='';return null;}scr.innerHTML=L.P.render(L.t);return L;}
 window.seek=(t,id)=>{if(id!=null)scr.innerHTML=PARTS[id].render(t);else draw(t,'all');};
 window.TIMELINE=()=>segs('all').map(s=>({id:s.P.id,from:s.g0,length:s.P.END,audioStart:s.P.AUDIO_START}));
 /* ---------- checks ---------- */
@@ -3624,7 +3624,7 @@ function stop(){playing=false;pb.textContent='Play';nar.pause();}
 function tick(now){if(!playing)return;const g=base+(now-t0)/1000,T=total(sel);
   if(g>=T){draw(T-.001,sel);scrub.value=T;stop();return;}
   const L=draw(g,sel);scrub.value=g;tm.textContent=g.toFixed(1)+' s';
-  if(hasAudio){const want=L.P.AUDIO_START+L.t;if(nar.paused||(Math.abs(nar.currentTime-want)>.15&&now-lastSeek>400&&!nar.seeking)){nar.currentTime=want;lastSeek=now;nar.play().catch(()=>{});}}
+  if(hasAudio&&L){const want=L.P.AUDIO_START+L.t;if(nar.paused||(Math.abs(nar.currentTime-want)>.15&&now-lastSeek>400&&!nar.seeking)){nar.currentTime=want;lastSeek=now;nar.play().catch(()=>{});}}
   requestAnimationFrame(tick);}
 pb.onclick=()=>{if(playing){stop();return;}base=+scrub.value>=total(sel)-.05?0:+scrub.value;playing=true;pb.textContent='Pause';t0=performance.now();lastSeek=0;requestAnimationFrame(tick);};
 scrub.oninput=()=>{stop();tm.textContent=(+scrub.value).toFixed(1)+' s';draw(+scrub.value,sel);};
