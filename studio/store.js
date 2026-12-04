@@ -111,5 +111,10 @@
     if (DIRSTATE !== 'ok' || !DIR) return Promise.resolve(false);
     return DIR.getDirectoryHandle(safe(p.name) + ' (' + p.id.slice(-4) + ')', { create: true }).then(function (d) { return writeFile(d, name, blob) }).then(function () { return true }).catch(function () { return false });
   };
+  /* a file at the top of the backup folder (the sound library) */
+  S.saveRoot = function (name, blob) {
+    if (DIRSTATE !== 'ok' || !DIR) return Promise.resolve(false);
+    return writeFile(DIR, name, blob).then(function () { return true }).catch(function () { return false });
+  };
   S.backupAll = function () { return S.list().then(function (all) { return Promise.all(all.map(function (p) { return S.backup(p) })) }) };
 })();
