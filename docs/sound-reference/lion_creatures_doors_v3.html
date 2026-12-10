@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lion, Creatures &amp; Doors — Clean &amp; Crisp v3</title>
+<style>
+:root{--bg:#0b0d14;--panel:#141824;--line:#252b3d;--text:#e8ebf5;--muted:#8b93ad;--ink:#0b0d14;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;padding:24px 16px 60px}
+.wrap{max-width:1060px;margin:0 auto}
+h1{font-size:clamp(23px,4vw,32px);letter-spacing:-.02em}
+.sub{color:var(--muted);margin:6px 0 16px;font-size:13.5px;line-height:1.5}
+.scope{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:10px;margin-bottom:14px}
+canvas{width:100%;height:130px;display:block;border-radius:10px;background:#080a10}
+.bar{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:16px;color:var(--muted);font-size:13.5px}
+.bar label{display:flex;align-items:center;gap:8px}
+input[type=range]{accent-color:#e0607e;width:125px}
+input[type=number]{width:80px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:5px 8px}
+button{font:inherit;cursor:pointer;border:0}
+.stop{background:var(--panel);color:var(--text);padding:8px 14px;border-radius:10px;border:1px solid var(--line)}
+.stop:hover:not(:disabled){background:#1e2436}
+.stop:disabled{opacity:.45;cursor:default}
+.logic{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin-bottom:16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;font-size:12.5px}
+.logic div b{display:block;color:#7ee0d0;margin-bottom:4px;font-size:11.5px;text-transform:uppercase;letter-spacing:.08em}
+.logic .row span{flex:0 0 95px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
+.card{--c:#e0607e;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:18px;position:relative;overflow:hidden;display:flex;flex-direction:column}
+.card::before{content:"";position:absolute;inset:0 0 auto 0;height:3px;background:var(--c)}
+.num{font-size:11.5px;color:var(--c);font-weight:700;letter-spacing:.12em}
+h2{font-size:19px;margin:4px 0 4px}
+.words{font-family:ui-monospace,monospace;font-size:12px;color:#f3b562;margin-bottom:8px}
+.desc{color:var(--muted);font-size:13px;line-height:1.45;margin-bottom:10px}
+h3{font-size:11px;letter-spacing:.1em;color:var(--muted);margin:8px 0 4px;text-transform:uppercase}
+.row{display:flex;gap:8px;align-items:center;font-size:12.5px;color:var(--muted);margin:3px 0}
+.row span{flex:0 0 135px;color:var(--text)}
+.row input{flex:1;min-width:0;width:auto;accent-color:var(--c)}
+.row b{flex:0 0 54px;text-align:right;color:var(--text);font-weight:600;font-size:12px}
+.play{width:100%;padding:11px;border-radius:10px;font-weight:700;font-size:14px;background:var(--c);color:var(--ink);margin-top:12px}
+.play:hover{filter:brightness(1.1)}
+.prog{height:4px;background:var(--line);border-radius:4px;margin-top:10px;overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--c)}
+</style></head><body>
+<div class="wrap">
+<h1>Lion, Creatures &amp; Doors — Clean &amp; Crisp v3</h1>
+<p class="sub">Higher-pitched Creaking Door ending with a dry wood stamp (no bell); deep, wind-free, crystal-clear Lion &amp; Creature calls.</p>
+<div class="scope"><canvas id="scope"></canvas></div>
+<div class="bar">
+<label>Volume <input id="vol" type="range" min="0" max="1" step=".01" value=".8"></label>
+<label><input type="checkbox" id="auto" checked> New variation each play</label>
+<label>Seed <input type="number" id="seed" value="1"></label>
+<button class="stop" id="stopAll">Stop all</button>
+<button class="stop" id="dlWav" disabled>Download Last WAV</button>
+</div>
+
+<div class="logic">
+  <div>
+    <b>Global Tone &amp; Denoise</b>
+    <label class="row"><span>Sub Bass</span><input id="gBass" type="range" min="-6" max="9" step=".5" value="4.5"><b>+4.5 dB</b></label>
+    <label class="row"><span>Clarity</span><input id="gHigh" type="range" min=".5" max="1.5" step=".05" value="1.10"><b>1.10×</b></label>
+    <label class="row"><span>Denoise</span><input id="gClean" type="range" min="0" max="1" step=".05" value=".95"><b>0.95</b></label>
+  </div>
+  <div>
+    <b>v3 Refinements</b>
+    <span style="color:var(--muted);line-height:1.45;display:block">
+      • <b>Creaking Door:</b> Higher hinge pitch (22→380 Hz) + high closing squeak → dry wood stamp (zero bell).<br>
+      • <b>Lion &amp; Creatures:</b> Zero wind noise during roar, tight clear formants + pure deep chest bass.
+    </span>
+  </div>
+</div>
+
+<div class="grid" id="grid"></div>
+</div>
+<script>
+"use strict";
+let ctx,master,an,IR_OUT,IR_CLEAN,vol=.8,R=Math.random,lastMixBuf=null,lastTitle="sound";
+const buses=new Set(),runs=new Set();
+
+const mb=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const rnd=(a=0,b=1)=>a+R()*(b-a);
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const lerp=(a,b,t)=>a+(b-a)*t;
+const sstep=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};
+const smooth=(a,b,x)=>sstep((x-a)/(b-a));
+const gauss=()=>{let u=0;while(!u)u=R();return Math.sqrt(-2*Math.log(u))*Math.cos(6.283185307*R())};
+const filt=(t,f,q=.7)=>{const n=ctx.createBiquadFilter();n.type=t;n.frequency.value=clamp(f,20,18500);n.Q.value=q;return n};
+const gain=v=>{const g=ctx.createGain();g.gain.value=v;return g};
+const chain=(...n)=>{for(let i=0;i<n.length-1;i++)n[i].connect(n[i+1])};
+
+function mkPinkR(){let b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0;return()=>{const w=R()*2-1;b0=.99886*b0+w*.0555179;b1=.99332*b1+w*.0750759;b2=.969*b2+w*.153852;b3=.8665*b3+w*.3104856;b4=.55*b4+w*.5329522;b5=-.7616*b5-w*.016898;const o=(b0+b1+b2+b3+b4+b5+b6+w*.5362)*.11;b6=w*.115926;return o}}
+
+class Bq{
+ constructor(sr){this.sr=sr;this.x1=this.x2=this.y1=this.y2=0;this.b0=1;this.b1=0;this.b2=0;this.a1=0;this.a2=0}
+ setLPF(fc,Q=.707){const f=clamp(fc,22,this.sr*.44),w=6.283185307*f/this.sr,cw=Math.cos(w),al=Math.sin(w)/(2*Math.max(.4,Q)),a0=1+al;this.b0=((1-cw)*.5)/a0;this.b1=(1-cw)/a0;this.b2=this.b0;this.a1=(-2*cw)/a0;this.a2=(1-al)/a0}
+ setHPF(fc,Q=.707){const f=clamp(fc,15,this.sr*.44),w=6.283185307*f/this.sr,cw=Math.cos(w),al=Math.sin(w)/(2*Math.max(.4,Q)),a0=1+al;this.b0=((1+cw)*.5)/a0;this.b1=-(1+cw)/a0;this.b2=this.b0;this.a1=(-2*cw)/a0;this.a2=(1-al)/a0}
+ setBPF(fc,Q=2){const f=clamp(fc,22,this.sr*.44),w=6.283185307*f/this.sr,cw=Math.cos(w),al=Math.sin(w)/(2*Math.max(.4,Q)),a0=1+al;this.b0=al/a0;this.b1=0;this.b2=-al/a0;this.a1=(-2*cw)/a0;this.a2=(1-al)/a0}
+ setLowShelf(fc,gainDB){
+  const f=clamp(fc,25,this.sr*.4),A=Math.pow(10,gainDB/40),w=6.283185307*f/this.sr,cw=Math.cos(w),al=Math.sin(w)*.5*Math.SQRT2,sq=2*Math.sqrt(A)*al;
+  const a0=(A+1)+(A-1)*cw+sq;
+  this.b0=(A*((A+1)-(A-1)*cw+sq))/a0;this.b1=(2*A*((A-1)-(A+1)*cw))/a0;this.b2=(A*((A+1)-(A-1)*cw-sq))/a0;
+  this.a1=(-2*((A-1)+(A+1)*cw))/a0;this.a2=((A+1)+(A-1)*cw-sq)/a0;
+ }
+ run(x){const y=this.b0*x+this.b1*this.x1+this.b2*this.x2-this.a1*this.y1-this.a2*this.y2;this.x2=this.x1;this.x1=x;this.y2=this.y1;this.y1=y;return y}
+}
+
+class ModalRes{
+ constructor(sr){this.sr=sr;this.x1=this.x2=this.y1=this.y2=0;this.g=0;this.a1=0;this.a2=0}
+ set(fc,Q){const f=clamp(fc,25,this.sr*.44),w0=6.283185307*f/this.sr,bw=f/Math.max(1,Q),r=Math.exp(-Math.PI*bw/this.sr);this.a1=-2*r*Math.cos(w0);this.a2=r*r;this.g=(1-this.a2)*.5}
+ run(x){const y=this.g*(x-this.x2)-this.a1*this.y1-this.a2*this.y2;this.x2=this.x1;this.x1=x;this.y2=this.y1;this.y1=y;return y}
+}
+
+class KlattRes{
+ constructor(sr){this.sr=sr;this.y1=0;this.y2=0;this.a0=1;this.a1=0;this.a2=0}
+ set(fc,bw){const f=clamp(fc,35,this.sr*.43),r=Math.exp(-Math.PI*Math.max(25,bw)/this.sr);this.a1=-2*r*Math.cos(6.283185307*f/this.sr);this.a2=r*r;this.a0=1+this.a1+this.a2}
+ run(x){const y=this.a0*x-this.a1*this.y1-this.a2*this.y2;this.y2=this.y1;this.y1=y;return y}
+}
+
+function makeIR(sec,tau,early,dark){
+ const sr=ctx.sampleRate,n=Math.floor(sr*sec),buf=ctx.createBuffer(2,n,sr);
+ for(let c=0;c<2;c++){const d=buf.getChannelData(c);let y=0;
+  for(let i=0;i<n;i++){const t=i/sr,a=Math.min(.97,.25+dark*.72*(t/sec));y=a*y+(1-a)*(Math.random()*2-1);d[i]=y*Math.exp(-t/tau)*Math.min(1,t/.014)}
+  early.forEach(([tt,g])=>{const idx=Math.floor((tt+(c?.009:0))*sr);let ey=0;
+   for(let k=0;k<160&&idx+k<n;k++){const w=(Math.random()*2-1)*Math.sin(Math.PI*k/160);ey=.76*ey+.24*w;d[idx+k]+=g*ey}})}
+ return buf
+}
+
+function init(){
+ if(ctx){if(ctx.state==="suspended")ctx.resume();return}
+ ctx=new(window.AudioContext||window.webkitAudioContext)();
+ master=gain(vol);
+ const comp=ctx.createDynamicsCompressor();comp.threshold.value=-10;comp.ratio.value=3.5;comp.attack.value=.003;comp.release.value=.18;
+ an=ctx.createAnalyser();an.fftSize=2048;an.smoothingTimeConstant=.82;
+ chain(master,comp,an,ctx.destination);
+ IR_OUT=makeIR(2.2,.68,[[.06,.20],[.15,.13],[.29,.08]],.90);
+ IR_CLEAN=makeIR(.65,.15,[[.013,.30],[.026,.18]],.86);
+}
+
+const getTone=()=>({
+ bassDB:parseFloat(document.getElementById("gBass").value),
+ highScale:parseFloat(document.getElementById("gHigh").value),
+ denoise:parseFloat(document.getElementById("gClean").value)
+});
+
+function normLayers(ls,peak){
+ const sr=ctx.sampleRate,n=ls[0].length,fade=Math.round(.008*sr);let m=0;
+ for(let i=0;i<n;i++){let s=0;for(const a of ls)s+=a[i];m=Math.max(m,Math.abs(s))}
+ const k=m?peak/m:0;
+ ls.forEach(a=>{for(let i=0;i<n;i++){let f=1;if(i<fade)f=i/fade;if(n-i<fade)f=Math.min(f,(n-i)/fade);a[i]*=k*f}});
+ return ls
+}
+
+function placeAndPlay(L,bus,t,dist,ir,w0,ls){
+ const T=getTone();
+ const m=gain(1);
+ const subClean=filt("highpass",28,.7);
+ const bassShelf=filt("lowshelf",130,.7);bassShelf.gain.value=T.bassDB*(1-.2*clamp(dist/200,0,1));
+ const airFc=clamp((13500/(1+dist/48))*T.highScale*(1-.3*T.denoise*(dist/200)),300,15000);
+ const air=filt("lowpass",airFc,.6);
+ const lv=gain(1/(1+dist/75)),w=gain(Math.min(.65,w0+dist/900)),cv=ctx.createConvolver();
+ cv.buffer=ir;
+ L.forEach(g=>g.connect(m));
+ chain(m,subClean,bassShelf,air,lv,bus);
+ chain(lv,w,cv,bus);
+ const dl=dist/343;
+ ls.forEach((a,j)=>{const b=ctx.createBuffer(1,a.length,ctx.sampleRate);b.copyToChannel(a,0);const s=ctx.createBufferSource();s.buffer=b;s.connect(L[j]);s.start(t+dl)});
+ return dl+ls[0].length/ctx.sampleRate
+}
+
+/* =========================================================================
+   1–3. LION & CREATURES — Ultra-Clean, Zero Wind Noise, Deep & Crystal Clear
+   ========================================================================= */
+function buildCreature(kind,o){
+ const sr=ctx.sampleRate,T=getTone(),durScale=clamp(o.cap/.8,.4,2.0),sc=clamp(.55/o.size,.55,1.8),eff=o.eff,pink=mkPinkR();
+ const tot=(kind===1?5.0:kind===2?3.9:2.5)*durScale,N=Math.round(tot*sr);
+ const L=[0,1,2,3].map(()=>new Float32Array(N));
+
+ const resV=[0,1,2,3].map(()=>new KlattRes(sr)),resA=[0,1,2,3].map(()=>new KlattRes(sr)),resC=[0,1].map(()=>new KlattRes(sr));
+ const warmLPF=new Bq(sr),chestLPF=new Bq(sr),breathLPF=new Bq(sr),snarlBPF=new Bq(sr),cleanHPF=new Bq(sr),bassShelf=new Bq(sr);
+ chestLPF.setLPF(130,.707);
+ breathLPF.setLPF(460,.65);
+ snarlBPF.setBPF(820,1.0);
+ cleanHPF.setHPF(28,.707);
+ bassShelf.setLowShelf(130,T.bassDB);
+
+ let gPh=0,subPh=0,flapPh=0,flapRate=20,cyc=0,cycJit=1,cycAmp=1,f0Drift=0,prevV=0,brLP=0;
+ const seg=(u,a,p,b,p1=1.25,p2=1.5)=>(u<=a||u>=b)?0:u<p?Math.pow((u-a)/(p-a),p1):Math.pow(1-(u-p)/(b-p),p2);
+
+ const firmSoftGlottal=(p,ten)=>{
+  const tp=lerp(.46,.36,ten),tn=lerp(.20,.13,ten);
+  if(p<tp)return .5*(1-Math.cos(Math.PI*p/tp));
+  if(p<tp+tn)return Math.cos(Math.PI*(p-tp)/(2*tn));
+  return 0;
+ };
+
+ for(let i=0;i<N;i++){
+  const u=i/N;
+  let env=0,inBreath=0,f0=74,jaw=.2,grrAmt=.6,snarlAmt=0;
+
+  if(kind===1){
+   // LION ROAR: Clean, deep, wind-free
+   // Inhale ONLY before roar/grunt (0 noise during voiced roar!)
+   inBreath=seg(u,.01,.05,.09,1.4,1.6)*.28 + seg(u,.67,.71,.75,1.4,1.6)*.18;
+   const roar=seg(u,.085,.24,.65,1.15,1.45);
+   const grunt=seg(u,.755,.82,.96,1.15,1.8)*.72;
+   env=Math.max(roar,grunt)*eff;
+   if(u<.66){
+    const up=smooth(.085,.28,u),dn=smooth(.34,.65,u);
+    f0=(66+32*up-42*dn)*sc;
+    jaw=.18+.82*up-.76*dn;
+    grrAmt=.82*(1-.42*seg(u,.22,.33,.46,1.2,1.2));
+    snarlAmt=.05*(1-T.denoise); // Almost zero windy noise when denoised
+   }else{
+    const gp=smooth(.755,.96,u);
+    f0=lerp(66,46,gp)*sc;
+    jaw=lerp(.26,.08,gp);
+    grrAmt=.88;snarlAmt=.04*(1-T.denoise);
+   }
+  }else if(kind===2){
+   // DEEP GROWL (48 -> 68 Hz): Pure deep vocal/chest growl, zero wind
+   inBreath=seg(u,.01,.055,.10)*.20;
+   env=seg(u,.095,.25,.93,1.2,1.55)*.95*eff;
+   const m=seg(u,.13,.45,.88);
+   f0=lerp(48,68,m)*sc;
+   jaw=lerp(.12,.32,m);
+   grrAmt=.90;snarlAmt=.04*(1-T.denoise);
+  }else{
+   // PREDATOR SNARL (94 -> 68 Hz): Crisp, clean, minimal breath hiss
+   inBreath=seg(u,.01,.045,.08)*.22;
+   env=seg(u,.075,.15,.88,1.1,1.65)*eff;
+   f0=lerp(94,68,smooth(.15,.88,u))*sc;
+   jaw=lerp(.90,.24,smooth(.15,.88,u));
+   grrAmt=.72;snarlAmt=.22*(1-T.denoise*.65);
+  }
+
+  flapPh+=flapRate/sr;
+  if(flapPh>=1){flapPh-=1;flapRate=rnd(18.5,24.5)}
+  const bell=Math.exp(-Math.pow((flapPh-.34)/.21,2));
+  const flapPinch=1.0-grrAmt*.40*bell;
+  const flapThrob=grrAmt*(bell-.32)*.78;
+
+  f0Drift=clamp(f0Drift*.9993+(R()*2-1)*.0005,-.008,.008);
+  const instF0=clamp(f0*(1+f0Drift+.006*Math.sin(6.2832*4.9*(i/sr)))*cycJit,26,230);
+  gPh+=instF0/sr;
+  subPh=(subPh+(instF0*.5)/sr)%1;
+  if(gPh>=1){
+   gPh-=1;cyc++;
+   cycJit=1+(R()*2-1)*(.005+.016*grrAmt);
+   cycAmp=(cyc&1)?(1-.30*grrAmt):1;
+  }
+
+  const gPulse=firmSoftGlottal(gPh,clamp(env,0,1))*cycAmp*flapPinch;
+  const subPulse=firmSoftGlottal(subPh,.45)*(.38+.62*grrAmt);
+
+  // 66% fat chest body + 34% projection tilt -> deep AND clear
+  const rawUnified=(gPulse + subPulse*.48 + flapThrob*.40)*env;
+  const lipDiff=rawUnified-.87*prevV;prevV=rawUnified;
+  const tractDrive=(.66*rawUnified+.34*lipDiff);
+
+  const pN=pink();
+  brLP+=.14*(pN-brLP);
+
+  if((i&7)===0){
+   const f1=lerp(225,395,jaw)*sc,f2=lerp(460,770,jaw)*sc,f3=lerp(1220,1480,jaw)*sc,f4=1920*sc;
+   // Tighter, cleaner formant bandwidths -> crisp, unmistakable "ROOO-AAAH" clarity!
+   const bw=[lerp(68,90,jaw),lerp(92,118,jaw),145,200];
+   [f1,f2,f3,f4].forEach((f,k)=>{resV[k].set(f,bw[k]);resA[k].set(f*(inBreath>.05?1.18:1),bw[k])});
+   resC[0].set(f1*.60,75);resC[1].set(f1*.95,95);
+   warmLPF.setLPF(lerp(1400,2550,jaw)*T.highScale,.707);
+  }
+
+  // L0: Clean silent-during-roar inhale airflow (ZERO wind during roar!)
+  let aRes=breathLPF.run(brLP)*inBreath*.11;
+  for(let k=0;k<4;k++)aRes=resA[k].run(aRes);
+  L[0][i]=cleanHPF.run(Math.tanh(aRes*1.5));
+
+  // L1: Crystal-clear, deep Vocal Tract ("grrr-ROOO-AAAH")
+  let v=tractDrive*.048;
+  for(let k=0;k<4;k++)v=resV[k].run(v);
+  v=warmLPF.run(v);
+  L[1][i]=bassShelf.run(Math.tanh(v*1.75));
+
+  // L2: Pure Pitched "grrrrrroooo" Chest Bass (ZERO wind noise!)
+  const chestExc=(subPulse*.88+flapThrob*.95)*env;
+  const cOut=resC[1].run(resC[0].run(chestExc*.078)) + chestLPF.run(chestExc)*.55;
+  L[2][i]=Math.tanh(cOut*1.15);
+
+  // L3: Ultra-clean minimal airway bite (effectively 0 on Lion/Growl when denoised)
+  const gate=.25+.75*Math.abs(gPulse);
+  L[3][i]=Math.tanh(snarlBPF.run(brLP)*gate*snarlAmt*env*.9);
+ }
+
+ normLayers(L,.95);
+ for(let j=0;j<L.length;j++)for(let i=0;i<N;i++)L[j][i]=Math.tanh(L[j][i]*1.25);
+ return normLayers(L,.92)
+}
+
+/* =========================================================================
+   4. CREAKING DOOR — Higher Pitch + Dry Stamp Ending (Zero Bell)
+   ========================================================================= */
+function doorCreak(o){
+ const sr=ctx.sampleRate,T=getTone(),D=o.dur,N=Math.round(D*sr),tot=N+Math.round(.35*sr),mat=o.mat,spdScale=o.speed||1,pink=mkPinkR();
+
+ const a=rnd(.9,1.12),b=rnd(.95,1.2),c=rnd(.38,.58),w=rnd(.055,.085),ph=rnd(0,6),dip=rnd(.26,.50);
+ const rawSpeed=u=>Math.max(0,Math.pow(Math.sin(Math.PI*Math.pow(u,a)),b)*(1-dip*Math.exp(-Math.pow((u-c)/w,2)))*(1+.10*Math.sin(u*9+ph)));
+
+ // Shifted up into authentic higher wood-pin & metallic hinge frequencies!
+ const WOOD=[[180,9,.65],[340,14,.95],[620,18,1.0],[1050,22,.85],[1680,26,.55],[2450,28,.30]];
+ const METAL=[[680,32,.65],[1350,48,1.0],[2450,60,.85],[3650,70,.45]];
+ const modes=[...WOOD.map(([f,Q,g])=>[f,Q,g*(1-mat)]),...METAL.map(([f,Q,g])=>[f,Q,g*mat])].filter(m=>m[2]>.002);
+
+ const HING=[[1,1],[.74,.65],[1.37,.45]].slice(0,Math.max(1,Math.round(o.hinges)));
+ const banks=HING.map(()=>modes.map(([f,Q,g])=>({f:f*rnd(.97,1.03),Q,g,r:new ModalRes(sr)})));
+ const rubBank=modes.map(([f,Q,g])=>({f,Q,g,r:new ModalRes(sr)}));
+
+ // Higher stick-slip pitch range (22 -> 380 Hz wood, 42 -> 780 Hz metal)
+ const fLo=lerp(22,42,mat),fHi=lerp(380,780,mat)*spdScale;
+ const cum=new Float32Array(257);for(let k=1;k<=256;k++)cum[k]=cum[k-1]+rawSpeed((k-.5)/256);
+
+ const outs=HING.map(()=>new Float32Array(tot)),rubO=new Float32Array(tot);
+ const hs=HING.map(([m,wt])=>({m,wt,ph:R(),wd:0,slipAge:1,slipAmp:0,slipSign:1}));
+ const speedLPFs=HING.map(()=>new Bq(sr)),cleanHPF=new Bq(sr);
+ const pinchRes=new ModalRes(sr);
+ pinchRes.set(lerp(1850,2900,mat),24);
+ cleanHPF.setHPF(45,.707);
+ let rubLP=0;
+
+ const stopSec=D-.03,stopIdx=Math.round(stopSec*sr);
+
+ for(let i=0;i<stopIdx;i++){
+  const u=i/N,v=clamp(rawSpeed(u)*spdScale,0,1.3),vNorm=clamp(v,0,1);
+
+  // Closing pinch squeak (72% -> 94%) cuts cleanly at stopIdx
+  const sqEnv=u>.72&&u<.95?Math.pow(Math.sin(Math.PI*(u-.72)/.23),1.2):0;
+
+  if((i&127)===0){
+   const angleShift=1+lerp(.08,.04,mat)*(cum[Math.round(u*256)]/cum[256]-.5)+sqEnv*.15;
+   banks.concat([rubBank]).forEach(bk=>bk.forEach(m=>m.r.set(m.f*angleShift,m.Q)));
+   const speedCutoff=lerp(950,4200,clamp(Math.pow(vNorm,.7)+sqEnv*.85,0,1))*T.highScale*(1-.18*T.denoise*(1-vNorm)*(1-sqEnv));
+   speedLPFs.forEach(f=>f.setLPF(speedCutoff,.707));
+   pinchRes.set(lerp(1850,2900,mat)*(1+.20*sqEnv),24);
+  }
+
+  const gate=Math.max(smooth(.025,.14,vNorm)*(1-.35*smooth(.82,1,vNorm)),sqEnv*.82);
+  const rate=fLo+(fHi-fLo)*Math.pow(vNorm,.92) + sqEnv*lerp(360,620,mat)*spdScale;
+  const jit=(.04+.22*(1-smooth(.08,.40,vNorm))*(1-.80*sqEnv))*(1-.3*T.denoise);
+
+  hs.forEach((h,k)=>{
+   h.wd=h.wd*.9998+(R()*2-1)*.0008;
+   h.ph+=rate*h.m*(1+h.wd)/sr;
+   if(h.ph>=1){
+    h.ph-=1+clamp(jit*gauss(),-.40,.60);
+    h.slipAge=0;
+    h.slipAmp=h.wt*gate*clamp(1+.20*gauss(),.45,1.6);
+    h.slipSign=R()<.12?-1:1;
+   }
+   h.slipAge+=1/sr;
+   let exc=0;
+   if(h.slipAge<.006){
+    const pulse=Math.sin(Math.PI*clamp(h.slipAge/.0016,0,1))*Math.exp(-h.slipAge/.0011);
+    exc=h.slipAmp*(h.slipSign*pulse*.96 + pink()*.04*(1-T.denoise*.7));
+   }
+   let y=0;for(const m of banks[k])y+=m.g*m.r.run(exc);
+   if(k===0&&sqEnv>.01)y+=pinchRes.run(exc)*sqEnv*1.65;
+   outs[k][i]=speedLPFs[k].run(y);
+  });
+
+  const rubTarget=lerp(.12,.06,mat)*gate*(.3+.7*vNorm)*pink()*(1-.5*T.denoise);
+  rubLP+=.12*(rubTarget-rubLP);
+  let ry=0;for(const m of rubBank)ry+=m.g*m.r.run(rubLP);
+  rubO[i]=ry;
+ }
+
+ const L=[0,1,2].map(k=>outs[k]||new Float32Array(tot));
+ L.push(rubO);
+ normLayers(L,.92);
+
+ // DRY WOOD STAMP ENDING (zero ringing bells!)
+ const th=new Float32Array(tot);
+ const stampBPF=new Bq(sr),stampLPF=new Bq(sr);
+ stampBPF.setBPF(lerp(340,780,mat),.75);
+ stampLPF.setLPF(95,.7);
+ const stampLen=Math.min(tot-stopIdx,Math.round(.055*sr));
+ for(let n=0;n<stampLen;n++){
+  const tt=n/sr;
+  // Tight 3.5ms broadband wood stamp + 18ms sub-55Hz frame thud
+  const woodCrack=stampBPF.run((R()*2-1)*2.2)*Math.min(1,tt/.0007)*Math.exp(-tt/.0038);
+  const frameThud=stampLPF.run(Math.sin(6.283185307*48*tt)*Math.exp(-tt/.018)*1.8);
+  th[stopIdx+n]=Math.tanh(woodCrack*1.25+frameThud*.95)*.75;
+ }
+ L.push(th);
+ for(let i=0;i<tot;i++)L[0][i]=cleanHPF.run(L[0][i]);
+ return normLayers(L,.90)
+}
+
+/* =========================================================================
+   5. DOOR SLAM — Bell-Free, Hard Acceleration, Loud & Dry Clean Impact
+   ========================================================================= */
+function doorSlam(o){
+ const sr=ctx.sampleRate,T=getTone(),TA=o.approach,F=o.force,N=Math.round((TA+1.0)*sr),i0=Math.round(TA*sr);
+ const L=[0,1,2,3,4].map(()=>new Float32Array(N)),pink=mkPinkR();
+ const airLPF=new Bq(sr),crackBPF=new Bq(sr),bodyLPF=new Bq(sr),latchBPF1=new Bq(sr),latchBPF2=new Bq(sr),wallLPF=new Bq(sr);
+
+ crackBPF.setBPF(480,.75);
+ bodyLPF.setLPF(110,.7);
+ latchBPF1.setBPF(2350,1.2);
+ latchBPF2.setBPF(1850,1.2);
+ wallLPF.setLPF(850*T.highScale,.65);
+
+ for(let i=0;i<i0;i++){
+  const u=i/i0,v=Math.pow(u,4.0);
+  if((i&15)===0)airLPF.setLPF((100+620*v)*T.highScale,.7);
+  L[0][i]=airLPF.run(pink())*v*.38*F;
+ }
+
+ const bangDur=Math.round(.065*sr);
+ for(let n=0;n<bangDur&&i0+n<N;n++){
+  const tt=n/sr;
+  const crackEnv=Math.min(1,tt/.0008)*Math.exp(-tt/.0032);
+  const woodCrack=crackBPF.run((R()*2-1)*2.4)*crackEnv;
+  const sealThump=Math.sin(6.283185307*52*tt)*Math.exp(-tt/.024);
+  const subBody=bodyLPF.run(pink()*3.5*Math.exp(-tt/.016));
+  L[1][i0+n]=Math.tanh((woodCrack*1.65+sealThump*1.15+subBody*.85)*F);
+ }
+
+ const addClick=(posSec,bpf,amp)=>{
+  const idx=Math.round(posSec*sr),cLen=Math.round(.008*sr);
+  for(let n=0;n<cLen&&idx+n<N;n++){
+   const tt=n/sr,imp=(n===0?1:0)*.8 + (R()*2-1)*Math.exp(-tt/.0007)*.6;
+   L[2][idx+n]+=bpf.run(imp)*amp*F;
+  }
+ };
+ addClick(TA-.002,latchBPF1,1.3);
+ addClick(TA+.014,latchBPF2,1.6);
+
+ const rebIdx=Math.round((TA+.042)*sr),rebLen=Math.round(.032*sr);
+ for(let n=0;n<rebLen&&rebIdx+n<N;n++){
+  const tt=n/sr;
+  L[3][rebIdx+n]=Math.sin(6.283185307*62*tt)*Math.exp(-tt/.012)*.30*F;
+ }
+
+ const taps=[[0.014,.38],[0.027,.24],[0.044,.14],[0.068,.07]];
+ for(const [dt,amp] of taps){
+  const off=Math.round(dt*sr);
+  for(let n=0;n<bangDur&&i0+off+n<N;n++){
+   L[4][i0+off+n]+=(L[1][i0+n]+L[2][i0+n]*.5)*amp;
+  }
+ }
+ for(let i=i0;i<N;i++)L[4][i]=wallLPF.run(L[4][i]);
+
+ normLayers(L,.96);
+ for(let j=0;j<L.length;j++)for(let i=0;i<N;i++)L[j][i]=Math.tanh(L[j][i]*1.35);
+ return normLayers(L,.94)
+}
+
+/* =========================================================================
+   UI, PLAYBACK & WAV EXPORT
+   ========================================================================= */
+const CARDS=[
+ {name:"Lion Roar",words:'"grrrrrroooo-AAAAAH-rrrr-uhh ... grrr-uhh" (Clean & Deep)',color:"#e0607e",
+  desc:"Zero wind hiss during roar, tight clear 36 cm formants, deep 66–98 Hz vocal pitch + pure 'grrrrrroooo' chest bass.",
+  layers:["Clean inhale airflow","Clear vocal tract (66–98 Hz)","Pure 'grrrrrroooo' chest bass","Minimal airway edge"],
+  ctl:[{k:"cap",l:"Breath capacity",min:.35,max:1.4,step:.05,v:.85,u:" s"},{k:"size",l:"Throat length",min:.35,max:.8,step:.01,v:.58,u:" m"},{k:"eff",l:"Exhale effort",min:.5,max:1.5,step:.05,v:1,u:"×"},{k:"dist",l:"Distance",min:0,max:200,step:5,v:0,u:" m"}],
+  fn:(L,bus,t,o)=>placeAndPlay(L,bus,t,o.dist,IR_OUT,.10,buildCreature(1,o))},
+ {name:"Deep Predator Growl",words:'"grrrrrrrrrrrrooooooooooo" (Clean 48–68 Hz)',color:"#c97a3e",
+  desc:"Pure, wind-free territorial chest growl with deep sub-octave rumble and tight throat formants.",
+  layers:["Clean inhale","Low growl vocal tract","Pure 'grrrrroooo' bass","Minimal throat edge"],
+  ctl:[{k:"cap",l:"Breath capacity",min:.35,max:1.4,step:.05,v:.85,u:" s"},{k:"size",l:"Throat length",min:.35,max:.8,step:.01,v:.60,u:" m"},{k:"eff",l:"Exhale effort",min:.5,max:1.5,step:.05,v:1,u:"×"},{k:"dist",l:"Distance",min:0,max:200,step:5,v:0,u:" m"}],
+  fn:(L,bus,t,o)=>placeAndPlay(L,bus,t,o.dist,IR_OUT,.10,buildCreature(2,o))},
+ {name:"Predator Snarl",words:'"GRRRRAAAH!" (Clean 68–94 Hz)',color:"#ff5e5b",
+  desc:"Clear, aggressive low-pitched snarl with clean vocal projection and zero static wind wash.",
+  layers:["Inhale burst","Snarl vocal tract","Pure chest bass","Clean airway bite"],
+  ctl:[{k:"cap",l:"Breath capacity",min:.35,max:1.2,step:.05,v:.75,u:" s"},{k:"size",l:"Throat length",min:.3,max:.7,step:.01,v:.50,u:" m"},{k:"eff",l:"Exhale effort",min:.5,max:1.5,step:.05,v:1,u:"×"},{k:"dist",l:"Distance",min:0,max:200,step:5,v:0,u:" m"}],
+  fn:(L,bus,t,o)=>placeAndPlay(L,bus,t,o.dist,IR_OUT,.08,buildCreature(3,o))},
+ {name:"Creaking Door",words:'Higher Pitch ("tk.. EEEEEK.. EEEEK! → DRY STAMP")',color:"#d9a066",
+  desc:"Higher-pitched wood/metal hinge squeak (22→380 Hz) + closing pinch squeak ending in a dry wood stamp (no bell).",
+  layers:["Hinge 1 + closing squeak","Hinge 2 (offset)","Hinge 3 (offset)","Clean friction groan","Dry wood stamp"],
+  ctl:[{k:"dur",l:"Swing duration",min:2,max:8,step:.5,v:4.5,u:" s"},{k:"speed",l:"Swing speed",min:.5,max:1.5,step:.05,v:1,u:"×"},{k:"mat",l:"Wood → Metal",min:0,max:1,step:.05,v:0,u:""},{k:"hinges",l:"Hinges",min:1,max:3,step:1,v:3,u:""},{k:"dist",l:"Distance",min:0,max:40,step:1,v:0,u:" m"}],
+  fn:(L,bus,t,o)=>placeAndPlay(L,bus,t,o.dist,IR_CLEAN,.10,doorCreak(o))},
+ {name:"Door Slam",words:'Fast u⁴ whoosh → HARD WOOD BANG + "ka-clack!" (no bells)',color:"#9d7ae8",
+  desc:"Loud, clean, bell-free door slam: hard wood-on-jamb crack, 52 Hz seal thump, dry micro-click latch, and clean wall slapbacks.",
+  layers:["Fast air rush","Wood crack + 52Hz seal","Dry 'ka-clack' latch","Wood settle rebound","Clean wall slapbacks"],
+  ctl:[{k:"approach",l:"Approach time",min:.15,max:.6,step:.05,v:.28,u:" s"},{k:"force",l:"Slam force",min:.5,max:1.5,step:.05,v:1.1,u:"×"},{k:"dist",l:"Distance",min:0,max:40,step:1,v:0,u:" m"}],
+  fn:(L,bus,t,o)=>placeAndPlay(L,bus,t,o.dist,IR_CLEAN,.10,doorSlam(o))}
+];
+
+const grid=document.getElementById("grid"),seedIn=document.getElementById("seed"),auto=document.getElementById("auto"),dlWav=document.getElementById("dlWav");
+["gBass","gHigh","gClean"].forEach(id=>{
+ const el=document.getElementById(id);
+ el.addEventListener("input",()=>{const v=parseFloat(el.value);el.nextElementSibling.textContent=id==="gBass"?(v>=0?"+":"")+v.toFixed(1)+" dB":id==="gHigh"?v.toFixed(2)+"×":v.toFixed(2)});
+});
+
+CARDS.forEach((s,i)=>{
+ s.lv=s.layers.map(()=>1);s.ctl.forEach(c=>c.val=c.v);
+ const el=document.createElement("div");el.className="card";el.style.setProperty("--c",s.color);
+ el.innerHTML=`<div class="num">SOUND ${i+1}</div><h2>${s.name}</h2><div class="words">${s.words}</div><p class="desc">${s.desc}</p><h3>Controls</h3>`+
+ s.ctl.map((c,j)=>`<label class="row"><span>${c.l}</span><input data-c="${j}" type="range" min="${c.min}" max="${c.max}" step="${c.step}" value="${c.v}"><b>${c.v}${c.u}</b></label>`).join("")+
+ `<h3>Layers (${s.layers.length})</h3>`+s.layers.map((n,j)=>`<label class="row"><span>${j+1}. ${n}</span><input data-l="${j}" type="range" min="0" max="1.5" step=".05" value="1"><b>1.00</b></label>`).join("")+
+ `<button class="play">▶ Play</button><div class="prog"><i></i></div>`;
+ grid.appendChild(el);s.bar=el.querySelector(".prog i");
+ el.querySelectorAll("[data-c]").forEach(r=>r.addEventListener("input",()=>{const c=s.ctl[r.dataset.c];c.val=parseFloat(r.value);r.nextElementSibling.textContent=c.val+c.u}));
+ el.querySelectorAll("[data-l]").forEach(r=>r.addEventListener("input",()=>{const j=+r.dataset.l,v=parseFloat(r.value);s.lv[j]=v;r.nextElementSibling.textContent=v.toFixed(2);if(s.live&&ctx)s.live[j].gain.setTargetAtTime(v,ctx.currentTime,.02)}));
+ el.querySelector(".play").addEventListener("click",()=>play(i));
+});
+
+function play(i){
+ init();const s=CARDS[i],bus=gain(1);bus.connect(master);buses.add(bus);const t=ctx.currentTime+.04;
+ if(auto.checked)seedIn.value=Math.floor(Math.random()*1e6);R=mb(+seedIn.value||1);
+ const L=s.layers.map((_,j)=>gain(s.lv[j])),o={};s.live=L;s.ctl.forEach(c=>o[c.k]=c.val);
+ const dur=s.fn(L,bus,t,o);lastTitle=s.name.toLowerCase().replace(/\s+/g,"_");
+ R=mb(+seedIn.value||1);
+ const rawLs=(i===0)?buildCreature(1,o):(i===1)?buildCreature(2,o):(i===2)?buildCreature(3,o):(i===3)?doorCreak(o):doorSlam(o);
+ const mixArr=new Float32Array(rawLs[0].length);
+ for(let j=0;j<rawLs.length;j++)for(let k=0;k<mixArr.length;k++)mixArr[k]+=rawLs[j][k]*s.lv[j];
+ lastMixBuf=mixArr;dlWav.disabled=false;
+ R=Math.random;
+ const run={cancel:false};runs.add(run);
+ const tick=()=>{if(run.cancel){s.bar.style.width="0";runs.delete(run);return}const p=(ctx.currentTime-t)/dur;s.bar.style.width=clamp(p*100,0,100)+"%";if(p<1)requestAnimationFrame(tick);else{s.bar.style.width="0";runs.delete(run)}};
+ requestAnimationFrame(tick);
+}
+
+document.getElementById("stopAll").onclick=()=>{if(!ctx)return;const n=ctx.currentTime;buses.forEach(g=>{g.gain.cancelScheduledValues(n);g.gain.setTargetAtTime(0,n,.03);setTimeout(()=>{try{g.disconnect()}catch(e){}},300)});buses.clear();runs.forEach(r=>r.cancel=true)};
+document.getElementById("vol").addEventListener("input",e=>{vol=parseFloat(e.target.value);if(master)master.gain.setTargetAtTime(vol,ctx.currentTime,.02)});
+dlWav.onclick=()=>{
+ if(!lastMixBuf||!ctx)return;
+ const sr=ctx.sampleRate,len=lastMixBuf.length,ab=new ArrayBuffer(44+len*2),v=new DataView(ab);
+ const str=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+ str(0,"RIFF");v.setUint32(4,36+len*2,true);str(8,"WAVE");str(12,"fmt ");v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);str(36,"data");v.setUint32(40,len*2,true);
+ for(let i=0;i<len;i++){const s=clamp(lastMixBuf[i],-1,1);v.setInt16(44+i*2,s<0?s*0x8000:s*0x7FFF,true)}
+ const url=URL.createObjectURL(new Blob([ab],{type:"audio/wav"}));const a=document.createElement("a");a.href=url;a.download=lastTitle+".wav";a.click();URL.revokeObjectURL(url);
+};
+
+const cv=document.getElementById("scope"),c2=cv.getContext("2d");
+const rs=()=>{const d=devicePixelRatio||1;cv.width=cv.clientWidth*d;cv.height=cv.clientHeight*d};addEventListener("resize",rs);rs();
+(function draw(){requestAnimationFrame(draw);const w=cv.width,h=cv.height,D=devicePixelRatio||1;c2.clearRect(0,0,w,h);
+ if(!an){c2.fillStyle="#566083";c2.font=`${14*D}px system-ui`;c2.textAlign="center";c2.fillText("Press a sound to audition",w/2,h/2);return}
+ const fb=new Uint8Array(an.frequencyBinCount);an.getByteFrequencyData(fb);const bars=64,use=Math.floor(fb.length*.35),st=use/bars,bw=w/bars;
+ for(let i=0;i<bars;i++){let m=0;for(let j=0;j<st;j++)m=Math.max(m,fb[Math.floor(i*st+j)]);c2.fillStyle="rgba(224,96,126,.42)";const hh=m/255*h*.9;c2.fillRect(i*bw+1,h-hh,bw-2,hh)}
+ const wv=new Uint8Array(an.fftSize);an.getByteTimeDomainData(wv);c2.strokeStyle="#7ee0d0";c2.lineWidth=2*D;c2.beginPath();
+ for(let i=0;i<wv.length;i++){const x=i/(wv.length-1)*w,y=wv[i]/255*h;i?c2.lineTo(x,y):c2.moveTo(x,y)}c2.stroke()})();
+</script></body></html>

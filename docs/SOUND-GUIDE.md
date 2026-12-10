@@ -187,3 +187,41 @@ A moment that fails shows the reason on its row.
   - moments that use the sound are built again
 - **Delete** asks first.
 - **Save to a file** and **Load a file** move the library to another PC (newer designs win).
+
+---
+
+# Part C: David's sound lab methods (built into the design prompt)
+
+The reference file is `docs/sound-reference/lion_creatures_doors_v3.html`: a lion roar, a growl, a snarl, a creaking door and a door slam. Its methods are now part of the engine and of prompt D01, so any model can copy them.
+
+**New building blocks**
+- **voice:** for animal and creature calls, never human voices. A soft glottal pulse is sent through 4 formants (Klatt resonators) with tight bandwidths that glide as the jaw opens. It adds "grr" flutter (about 20 a second) and a sub-octave chest pulse, and its breath noise is removed by denoise.
+- **modes:** any pulse or hit can ring a bank of resonant modes (frequency, quality, strength) instead of a filter, for wood, metal, glass and hinges. Stick-slip friction is pulses through modes.
+- **hits:** single hits at exact times, such as a latch click, a dry stamp or wall slap-backs.
+- **drive** (on every planned moment): the highs and lows of the action, from 0 to 1, read from the video. Each layer can **follow** it by level, rate, pitch or both. For example, a door's creak speeds up and slows down with the door on screen and goes silent when it stops.
+- **tone** (on every design):
+  - a bass shelf at 130 Hz (bass_db)
+  - clarity (how much of the highs reach you)
+  - denoise (removes wind and breath noise from clean sounds)
+- **saturate** (on every layer): weight for hard hits and roars.
+- **Clean output:** a 25 Hz rumble filter on the final output.
+
+**The recipes, as the prompt gives them**
+- **Machines:** pulses at the rpm × blade rate, a throb at the same rate, an air wash and a whine (example 1, the helicopter).
+- **Friction:**
+  - stick-slip pulses whose rate follows the speed (wood 22–380 Hz, metal 42–780 Hz) through modes (wood 180–2450 Hz)
+  - 2–3 hinges offset in pitch
+  - a pinch squeak at 1850–2900 Hz
+  - a **dry stamp** to end, never a ringing bell (example 2, the creaking door)
+- **Impacts**, in this order:
+  1. an air rush rising like t⁴
+  2. the crack (480 Hz, 3 ms), the seal thump (52 Hz) and the sub body
+  3. latch clicks at −2 and +14 ms
+  4. a rebound at +42 ms
+  5. wall slap-backs at +14, 27, 44 and 68 ms, each darker
+- **Creatures:**
+  - lion roar 66–98 Hz, growl 48–68 Hz, snarl 94–68 Hz
+  - formant bandwidths 68, 92, 145, 200 Hz
+  - jaw from 225/460/1220/1920 Hz to 395/770/1480/1920 Hz
+  - a chest layer an octave lower
+  - no wind or breath noise during the voiced part

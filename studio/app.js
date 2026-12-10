@@ -368,19 +368,64 @@
   function audioPage() {
     var T = P.timing, parts = T ? AU.parts(T.words, P.cuts || [], T.duration) : [];
     var pg = h('div', { class: 'page fit' },
-      h('div', { class: 'titlebar' }, backBtn(), h('div', null, h('h1', null, '2. Script & audio'), h('p', null, 'The app listens to your narration, matches every word to the script and splits it into parts.')), h('div', { class: 'grow' }),
+      h('div', { class: 'titlebar' }, backBtn(), h('div', null, h('h1', null, '2. Script & audio'), h('p', null, 'Write the script by prompt, then the app listens to your narration, matches every word to the script and splits it into parts.')), h('div', { class: 'grow' }),
         T ? h('button', { class: 'btn', onclick: function (e) { e.stopPropagation(); menu(e.currentTarget, [
           { label: 'Copy the plan (JSON)', icon: 'copy', do: copyPlan }, { label: 'Download the plan', icon: 'download', do: downloadPlan }, '-', { label: 'Undo: earlier versions', icon: 'undo', do: versions }]) } }, icon('more'), 'More') : null),
-      h('div', { class: 'toolbar' }, tabs([{ id: 'inputs', label: 'Script & audio' }, { id: 'parts', label: 'Timing & parts', count: T ? parts.length : null }], AUDIOTAB, function (t) { if (t === 'parts' && !T) { toast('Press "Listen and split" first.', 'warn'); return } AUDIOTAB = t; render() }), h('div', { class: 'grow' }), P.audio ? playerBar(parts) : null));
-    var pane = AUDIOTAB === 'parts' && T ? partsPane(T, parts) : inputsPane(); pane.classList.add('fill'); pg.appendChild(pane);
+      h('div', { class: 'toolbar' }, tabs([{ id: 'write', label: 'Write the script' }, { id: 'inputs', label: 'Script & audio' }, { id: 'parts', label: 'Timing & parts', count: T ? parts.length : null }], AUDIOTAB, function (t) { if (t === 'parts' && !T) { toast('Press "Listen and split" first.', 'warn'); return } AUDIOTAB = t; render() }), h('div', { class: 'grow' }), P.audio ? playerBar(parts) : null));
+    var pane = AUDIOTAB === 'parts' && T ? partsPane(T, parts) : AUDIOTAB === 'write' ? writePane() : inputsPane(); pane.classList.add('fill'); pg.appendChild(pane);
     pg.appendChild(nextBar({ label: 'Style', go: 'style' }, T ? { label: 'Next: Prompts', go: 'prompts' } : { label: 'Listen and split first', off: true }));
     return pg;
   }
 
+  /* ================= write the script by prompt (SCRIPTW, docs/SCRIPT-GUIDE.md) ================= */
+  function wcfg() { var w = P.write || (P.write = { story: '', words: 328, reply: '' }); if (!w.words) w.words = 328; return w }
+  function writePane() {
+    var Wr = window.SCRIPTW, w = wcfg(), checkBox = h('div', { class: 'stack', style: { gap: '6px' } });
+    var story = h('textarea', { class: 'area', style: { minHeight: '120px' }, placeholder: 'A topic ("the boy who survived sixty-six minutes under ice"), a story, your notes, links or a transcript. The prompt tells the model to research it first and to use only real facts.' }, w.story || '');
+    story.addEventListener('input', function () { w.story = story.value; save() });
+    var custom = h('input', { class: 'input mono', type: 'number', min: 60, max: 3000, step: 5, value: w.words, style: { width: '96px' }, 'aria-label': 'Words' });
+    var lenNote = h('div', { class: 'muted', style: { fontSize: '12px', marginTop: '8px' } });
+    var beatBox = h('div'); function paintBeats() { beatBox.replaceChildren(h('div', { class: 'fl-cap', style: { marginTop: '14px' } }, 'The 5 beats for ' + Wr.fmt(Wr.secs(w.words))), h('div', { class: 'stack', style: { gap: '6px' } }, Wr.beatTimes(w.words).map(function (b) { return h('div', { class: 'glass' }, h('div', { class: 'row', style: { gap: '8px' } }, h('span', { class: 'mono', style: { color: 'var(--gold)' } }, b.from + '–' + b.to), h('b', null, b.name)), h('div', { class: 'muted', style: { fontSize: '12.5px', marginTop: '3px' } }, b.what)) }))) }
+    function paintLen() { paintBeats(); var p = Wr.PRESETS.filter(function (x) { return x.words === w.words })[0]; lenNote.textContent = w.words + ' words ≈ ' + Wr.fmt(Wr.secs(w.words)) + ' with your voice (162 words a minute)' + (p ? ' · ' + p.use : '') + '.' }
+    custom.addEventListener('input', function () { var v = Math.round(+custom.value); if (v >= 60 && v <= 3000) { w.words = v; save(); paintLen(); paintChecks() } });
+    var presetSeg = seg(Wr.PRESETS.map(function (p) { return { id: p.id, label: p.label } }).concat([{ id: 'custom', label: 'Custom' }]), (Wr.PRESETS.filter(function (p) { return p.words === w.words })[0] || { id: 'custom' }).id, function (id) { var p = Wr.PRESETS.filter(function (x) { return x.id === id })[0]; if (p) { w.words = p.words; custom.value = p.words } save(); render() });
+    var reply = h('textarea', { class: 'area', style: { minHeight: '140px' }, placeholder: 'Paste the whole reply here. The app takes the script out of it and checks it against the guide.' }, w.reply || '');
+    var t0 = 0; reply.addEventListener('input', function () { w.reply = reply.value; save(); clearTimeout(t0); t0 = setTimeout(paintChecks, 150) });
+    var useBtn = h('button', { class: 'btn primary', onclick: useIt }, icon('check'), 'Use this script');
+    function paintChecks() {
+      var txt = Wr.clean(reply.value); useBtn.disabled = !Wr.words(txt).length;
+      if (!Wr.words(txt).length) { checkBox.replaceChildren(h('div', { class: 'muted', style: { fontSize: '12.5px' } }, 'Paste a reply to check it against the guide.')); return }
+      var r = Wr.check(txt, w.words);
+      checkBox.replaceChildren.apply(checkBox, [h('div', { class: 'glass' }, h('b', { class: r.bad ? 't-bad' : r.warn ? 't-warn' : 't-ok' }, r.bad ? r.bad + ' to fix' + (r.warn ? ', ' + r.warn + ' to look at' : '') : r.warn ? 'Good · ' + r.warn + ' to look at' : 'Follows the guide'), h('div', { class: 'muted mono', style: { fontSize: '12px', marginTop: '3px' } }, r.words + ' words · about ' + Wr.fmt(r.secs) + ' of speech'))
+        ].concat(r.lines.map(function (l) { return h('div', { class: 'wr-check ' + (l.level === 'ok' ? 't-ok' : l.level === 'warn' ? 't-warn' : 't-bad') }, h('span', null, (l.level === 'ok' ? 'PASS ' : l.level === 'warn' ? 'LOOK ' : 'FIX ') + l.label), h('span', { class: 'mono' }, l.val)) })));
+    }
+    function useIt() {
+      var txt = Wr.clean(reply.value); if (!Wr.words(txt).length) { reply.classList.add('field-bad'); toast('Paste the reply first.', 'warn'); return }
+      var r = Wr.check(txt, w.words);
+      function put() {
+        (P.script && P.script.trim() && P.script.trim() !== txt ? S.snapshot(P, 'Before a new script').catch(function () { }) : Promise.resolve()).then(function () {
+          P.script = txt; return save(true);
+        }).then(function () { AUDIOTAB = 'inputs'; render(); toast('The script is in the Script box. Make the voice from it, then drop the audio here.', 'ok', 9000) });
+      }
+      if (r.bad) { modal({ title: 'The script has ' + r.bad + ' thing' + (r.bad > 1 ? 's' : '') + ' to fix', body: h('div', { class: 'stack', style: { gap: '6px' } }, r.lines.filter(function (l) { return l.level === 'bad' }).map(function (l) { return h('div', { class: 't-bad', style: { fontSize: '13px' } }, l.label + ': ' + l.val) }), h('p', { class: 'muted', style: { fontSize: '12.5px' } }, 'Best: ask the model to fix these and paste the new reply. Or use it as it is.')), actions: [{ label: 'Use it anyway', do: put }] }); return }
+      put();
+    }
+    var left = h('div', { class: 'card' },
+      h('div', { class: 'fieldgroup' }, h('span', { class: 'label' }, 'Topic or story'), story),
+      h('div', { class: 'fieldgroup' }, h('span', { class: 'label' }, 'Length'), h('div', { class: 'row', style: { gap: '10px' } }, presetSeg, h('span', { class: 'row', style: { gap: '6px' } }, custom, h('span', { class: 'muted', style: { fontSize: '12px' } }, 'words'))), lenNote),
+      h('div', { class: 'fieldgroup' }, h('span', { class: 'label' }, 'Prompt'), h('div', { class: 'row', style: { gap: '10px' } },
+        h('button', { class: 'btn primary', onclick: function () { if (!story.value.trim()) { story.classList.remove('field-bad'); void story.offsetWidth; story.classList.add('field-bad'); story.focus(); toast('Write the topic or paste the story first.', 'warn'); return } copyText(Wr.prompt({ words: w.words, story: story.value }), 'The script prompt (W01) is copied', 'Paste it into Opus or Sonnet with web search on, then paste the reply below.') } }, icon('copy'), 'Copy script prompt W01'),
+        h('span', { class: 'muted', style: { fontSize: '12px' } }, 'Paste it into Opus or Sonnet with web search on.'))),
+      h('div', { class: 'fieldgroup' }, h('span', { class: 'label' }, 'Reply'), reply, h('div', { class: 'row', style: { gap: '8px', marginTop: '8px' } }, useBtn, h('button', { class: 'btn', onclick: function () { reply.value = ''; w.reply = ''; save(); paintChecks() } }, 'Clear'))));
+    var right = h('div', { class: 'panel' }, h('h2', null, 'Guide checks'), h('p', { class: 'sub' }, 'The NYENZ LEARN guide and the Zack D. Films lessons, checked on the pasted script.'), checkBox, beatBox);
+    paintLen(); paintChecks();
+    left.classList.add('scrollbox'); right.classList.add('scrollbox');
+    return h('div', { class: 'cols fitcols tabpane' }, left, right);
+  }
   function inputsPane() {
     var area = h('textarea', { class: 'area', placeholder: 'Paste the exact script the narrator reads. Leave a blank line between paragraphs: the app likes to start a new part there.' }, P.script || '');
     var counts = h('div', { class: 'counts' });
-    function paintCounts() { var n = words(area.value).length; counts.innerHTML = ''; counts.appendChild(h('span', { class: 'mono' }, n + ' words')); counts.appendChild(h('span', null, 'about ' + fmtLen(n / 2.6) + ' of speech')) }
+    function paintCounts() { var n = words(area.value).length; counts.innerHTML = ''; counts.appendChild(h('span', { class: 'mono' }, n + ' words')); counts.appendChild(h('span', null, 'about ' + fmtLen(n / (window.SCRIPTW ? SCRIPTW.WPS : 2.7)) + ' of speech')) }
     area.addEventListener('input', function () { P.script = area.value; paintCounts(); save() }); paintCounts();
     var file = h('input', { type: 'file', accept: 'audio/*,.wav,.mp3,.m4a,.ogg,.webm', class: 'hidden-file' });
     var drop = h('div', { class: 'drop', tabindex: '0', role: 'button', onclick: function () { file.click() }, onkeydown: function (e) { if (e.key === 'Enter' || e.key === ' ') file.click() } },
