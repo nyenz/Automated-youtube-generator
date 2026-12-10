@@ -17,6 +17,8 @@ node <repo>/tools/studio-check/fit.js /tmp/sc          # every page fits 1366 x 
 node <repo>/tools/studio-check/pipeline.js /tmp/sc     # stages 3 to 7 in compare mode with sample Sonnet replies (copy fixtures.js into /tmp/sc first)
 node <repo>/tools/studio-check/improve.js /tmp/sc      # Watch & improve: player keys, 0.5x, loop, timeline pictures and markers, problem finder, improve prompt I01, before/after report, keep and undo, review R01, phone
 node <repo>/tools/studio-check/shots.js /tmp/sc        # special shots and one take (sections 30 to 34): PASS calls follow the camera, carry joins, cut limits;: every ZOOM, FRAME, MOVE, TIME, PLACE, SHOW and TURN call draws and moves; paper joins; plan, scene prompt, reply check and improve prompt know them
-node <repo>/tools/studio-check/design.js /tmp/sc       # sound design by prompt: physics (distance, carry, air, Doppler, arrival, under water), replies, library versions/undo/file, plan -> designs -> placed, design window, reuse in a new video
+node <repo>/tools/studio-check/script-write.js /tmp/sc # write the script by prompt: W01 prompt, reply cleaning, guide checks, Use this script, fits
+node <repo>/tools/studio-check/script-write.js /tmp/sc # write the script by prompt: W01 prompt, reply cleaning, guide checks, Use this script, fits
+node <repo>/tools/studio-check/design.js /tmp/sc       # sound design by prompt: physics (distance, carry, air, Doppler, arrival, under water), voice, modes, hits, drive, tone, replies, library versions/undo/file, plan -> designs -> placed, design window, reuse in a new video
 node <repo>/tools/studio-check/forge.js /tmp/sc        # sounds made by code: every recipe at every control end and 4 takes passes the number checks, physics directions, search words, the Code sounds window, Shape and Use for this effect, the mix, phone
 node <repo>/tools/studio-check/export.js /tmp/sc       # makes a real video file from a one-part project (slow: run it alone)

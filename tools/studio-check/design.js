@@ -50,6 +50,17 @@ const eng=await p.evaluate(async()=>{
   o.lib=v2.ver===2&&v2.prev.length===1&&back.name===d.name&&back.ver===3;
   const js=await SFXD.lib.json();await SFXD.lib.remove(d.id);o.removed=!(await SFXD.lib.get(d.id));const n=await SFXD.lib.importJson(js);o.imported=n===1&&!!(await SFXD.lib.get(d.id));
   await SFXD.lib.remove(d.id);
+  // David's sound lab methods: stick-slip modes, dry stamp at an exact time, the drive curve, voice formants, tone
+  const door=SFXD.normDesign(SFXD.EXAMPLE2);o.doorOk=door.ok&&!door.problems.length;
+  const dm={path:[[0,3,0]],space:'room',drive:[[0,1],[1.5,1],[1.6,0],[3,0],[3.1,1]]};const db=await SFXD.render(door.design,dm);o.doorPass=SFXD.check(db,door.design,dm).pass;
+  const rmsAt=(buf,a,b2)=>{const d=buf.getChannelData(0);let s=0,n=0;for(let i=Math.floor(a*48000);i<Math.floor(b2*48000);i++){s+=d[i]*d[i];n++}return Math.sqrt(s/n)};
+  o.follows=rmsAt(db,2,2.8)<rmsAt(db,.5,1.3)*.2;o.followV=[rmsAt(db,.5,1.3),rmsAt(db,2,2.8)];
+  const stampOnly=await SFXD.render(door.design,{path:[[0,3,0]],space:'open'},{mute:['hinge squeak','second hinge','closing pinch']});o.stamp=rmsAt(stampOnly,4.35,4.45)>rmsAt(stampOnly,4.0,4.3)*20&&rmsAt(stampOnly,4.6,4.7)<rmsAt(stampOnly,4.35,4.45)*.1;
+  const lion={id:'lion',name:'lion',type:'oneshot',length:3,size_m:2,tone:{bass_db:4.5,clarity:1.1,denoise:.95},behaviour:'b',layers:[{name:'v',level:1,follow:'pitch',source:{type:'voice',f0:80,formants:[[225,68],[460,92],[1220,145],[1920,200]],formants_end:[[395,90],[770,118],[1480,145],[1920,200]],grr:.8,sub:.6,breath:0},envelope:{attack:.3,hold:1,release:1.5}}]};
+  const lb=await SFXD.render(SFXD.normDesign(lion).design,{path:[[0,5,0]]});const lm=FORGE.measure(lb);o.voice=lm.peakDb>-60&&lm.bright<1500&&lm.bright>80;o.voiceV=Math.round(lm.bright);
+  const flat=Object.assign({},lion,{tone:{bass_db:0,clarity:1,denoise:.95}});const fb=await SFXD.render(SFXD.normDesign(flat).design,{path:[[0,5,0]]});o.bass=FORGE.measure(lb).bright<FORGE.measure(fb).bright;
+  const pp=SFXD.planPrompt({timing:{words:[]}},{plan:{parts:[]},built:[],code:[],lib:[]}),dp=SFXD.designPrompt({},[{id:'x',object:'y'}],'D01');
+  o.prompts=/"drive"/.test(pp)&&/PROVEN METHODS/.test(dp)&&/stick-slip/.test(dp)&&/formants/.test(dp)&&/EXAMPLE 2/.test(dp)&&/dry stamp/.test(dp);
   return o});
 ok(eng.exOk,'the helicopter example is a clean 5-layer design');
 ok(eng.seven,'more than 5 layers: only 5 are used, and it says so');
@@ -67,6 +78,12 @@ ok(eng.plan,'a SOUND PLAN reply is read (ids cleaned, moments without a time ski
 ok(eng.designsReply&&eng.none,'design replies are read in any wrapping; a reply with no JSON is explained');
 ok(eng.lib,'library: every change is a new version and can be undone');
 ok(eng.removed&&eng.imported,'library: remove, save to a file, load it back');
+ok(eng.doorOk&&eng.doorPass,'the creaking door example (stick-slip modes, dry stamp) is clean and passes every check');
+ok(eng.follows,'the door follows the drive curve: silent while the door stands still '+JSON.stringify(eng.followV));
+ok(eng.stamp,'the dry stamp lands exactly at 4.35 s and dies at once (no ring)');
+ok(eng.voice,'creature voice: glottal pulses through tight formants ('+eng.voiceV+' Hz brightness)');
+ok(eng.bass,'tone: the bass shelf makes it warmer');
+ok(eng.prompts,'prompts: drive curve in the plan; proven methods, new sources and the door example in the design prompt');
 
 // ---------- the app ----------
 await p.click('.newcard');await p.fill('.modal input','Design test');await p.press('.modal input','Enter');await p.waitForTimeout(700);await p.click('text=Use Gilded');await p.waitForTimeout(600);
@@ -75,7 +92,7 @@ await p.click('.side .stage:has-text("Sound")');await p.waitForTimeout(800);
 await p.click('.tabs button:has-text("Sound design")');await p.waitForTimeout(500);
 ok(/1 · Sound plan/i.test(await p.locator('.card').innerText())&&/Not planned yet/.test(await p.locator('.card').innerText()),'Sound design tab: the three steps, nothing planned yet');
 await p.click('button:has-text("Copy plan prompt N01")');await p.waitForTimeout(2500);const pp=await p.evaluate(()=>navigator.clipboard.readText());
-ok(/SOUND PLAN/.test(pp)&&/THE SOUND LIBRARY/.test(pp)&&/PART 1/.test(pp)&&/words: /.test(pp)&&/No voices of any kind/.test(pp)&&/"path"/.test(pp),'plan prompt: parts, word times, library, path, no voices');
+ok(/SOUND PLAN/.test(pp)&&/THE SOUND LIBRARY/.test(pp)&&/PART 1/.test(pp)&&/words: /.test(pp)&&/No human voices of any kind/.test(pp)&&/"path"/.test(pp),'plan prompt: parts, word times, library, path, no voices');
 const plan={reply:'SOUND PLAN',sounds:[{time:3,end:11,label:'Helicopter flies in',design:'helicopter-bell-huey',path:[[0,300,-.8],[5,20,0],[8,25,.2]],space:'mountains',volume:.7},{time:15,label:'Far explosion',design:'explosion-far-test',path:[[0,343,.4]],space:'open',volume:.9}],new_designs:[{id:'helicopter-bell-huey',object:'Bell UH-1'},{id:'explosion-far-test',object:'a fuel tank explosion'}]};
 await clear();await p.click('.card button:has-text("Paste reply")');await p.fill('.modal textarea','```json\n'+JSON.stringify(plan)+'\n```');await p.click('.modal .btn.primary');await p.waitForTimeout(1500);
 ok(/2 moments, 2 new sounds to design/.test(await toasts()),'paste plan: '+(await toasts()));
