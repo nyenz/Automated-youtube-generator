@@ -54,7 +54,7 @@ ok(/made by code and always available/.test(sp)&&/explosion \(a real blast/.test
 // the window on its own
 await p.click('button:has-text("Code sounds")');await p.waitForSelector('.fl');await p.waitForFunction(()=>/Passes all/.test(document.querySelector('.fl').innerText),null,{timeout:15000}).catch(()=>{});
 ok(await p.locator('.fl-item').count()===eng.count,'the window lists every code sound');
-ok(/Passes all 9 checks/.test(await p.locator('.fl').innerText()),'the checks show live: '+(await p.locator('.fl-status').innerText()));
+ok(/Passes all \d+ checks/.test(await p.locator('.fl').innerText()),'the checks show live: '+(await p.locator('.fl-status').innerText()));
 await p.click('.fl-item:has-text("Explosion")');await p.waitForFunction(()=>/Explosion/.test(document.querySelector('.fl-head h4').innerText)&&/Passes all/.test(document.querySelector('.fl-status').innerText),null,{timeout:15000}).catch(()=>{});
 ok((await p.locator('.fl-layer').count())===5&&/crack/.test(await p.locator('.fl-layer').first().innerText()),'explosion shows its 5 layers with their jobs');
 const d1=await p.locator('.fl-status').innerText();

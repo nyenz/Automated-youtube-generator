@@ -225,3 +225,18 @@ The reference file is `docs/sound-reference/lion_creatures_doors_v3.html`: a lio
   - jaw from 225/460/1220/1920 Hz to 395/770/1480/1920 Hz
   - a chest layer an octave lower
   - no wind or breath noise during the voiced part
+
+## C2. No high ringing (December 2026)
+
+David heard a high-pitched ringing. These were the causes and fixes:
+- **The echo:** the sound design echo used comb filters, which ring like metal at high pitches. It is now a smooth, dark noise tail (convolution).
+- **The helicopter example's turbine whine:** it was 3200 Hz. It is now a soft, breathy 1250 Hz.
+- **The code door's latch:** it had ringing metal partials. It is now a dry latch.
+- **The engine starter and the splash drops:** both are darker now.
+
+**A new check** on every sound, "No high ringing": a narrow peak above 2 kHz must not stand more than 24 dB above the sound around it. Noise scores 12 to 18; a whistle scores 50 or more. Sounds that ARE a tone (beep, siren, bell, or a design marked `"tonal": true`) skip this check.
+
+**Guards on what a model writes:**
+- modes above 2 kHz are limited to quality 12
+- bandpass hits above 2 kHz are limited to Q 4, and grains to Q 5
+- the design prompt forbids pure whistles and long-ringing tones above 2 kHz
