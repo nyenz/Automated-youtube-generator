@@ -107,7 +107,7 @@
       { name: 'dub', job: 'the second, lighter beat a moment later', make: function (k, d, p) { var n = Math.max(1, Math.round(2 * p.length)), gap = .9 - .35 * p.bright; for (var i = 0; i < n; i++) k.tone(d, i * gap + .26 - .05 * p.bright, { f0: 78, f1: 52, glide: .07, a: .005, peak: .62, decay: .05 }) } }
     ] });
 
-  rec('beep', { title: 'Beep', what: 'An electronic beep: thermometer, monitor or alarm. Length = how many beeps.', len: [.15, 3], bright: [2200, 4000], attack: .02, dur: function (p) { return beeps(p) * .24 + .12 },
+  rec('beep', { tonal: true, title: 'Beep', what: 'An electronic beep: thermometer, monitor or alarm. Length = how many beeps.', len: [.15, 3], bright: [2200, 4000], attack: .02, dur: function (p) { return beeps(p) * .24 + .12 },
     layers: [
       { name: 'tone', job: 'the clean electronic tone', make: function (k, d, p) { var n = beeps(p), f = 2100 + 1800 * p.bright - 900 * p.size; for (var i = 0; i < n; i++) { var t = i * .24, o = k.ctx.createOscillator(), g = k.ctx.createGain(), lp = k.ctx.createBiquadFilter(); o.type = 'triangle'; o.frequency.value = f; lp.type = 'lowpass'; lp.frequency.value = 7000; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.8, t + .004); g.gain.setValueAtTime(.8, t + .12); g.gain.linearRampToValueAtTime(0, t + .132); o.connect(lp); lp.connect(g); g.connect(d); o.start(t); o.stop(t + .15) } } },
       { name: 'click', job: 'the tiny speaker click as each beep starts', make: function (k, d, p) { for (var i = 0; i < beeps(p); i++) k.noise(d, i * .24, { type: 'highpass', f0: 4000, a: .0005, peak: .08, decay: .002 }) } }
@@ -132,7 +132,7 @@
     layers: [
       { name: 'plop', job: 'the hit on the surface: a rising bubble tone', make: function (k, d, p) { k.tone(d, 0, { f0: 420 - 150 * p.size, f1: 1300 - 400 * p.size, glide: .045, a: .002, peak: .6, decay: .05 }); k.noise(d, 0, { kind: 'pink', type: 'lowpass', f0: 380, a: .002, peak: .5 + .3 * p.size, decay: .05 + .05 * p.size }) } },
       { name: 'spray', job: 'the water thrown up into the air', make: function (k, d, p) { k.noise(d, .008, { type: 'bandpass', f0: 1800 + 2200 * p.bright, q: .6, a: .006, peak: .75, decay: .12 + .18 * p.size }) } },
-      { name: 'drops', job: 'drops falling back, fewer and fewer', make: function (k, d, p) { var n = 16 + Math.round(30 * p.size), span = (.5 + .8 * p.size) * p.length; for (var i = 0; i < n; i++) { var f = 900 + 2200 * k.r(); k.tone(d, .12 + span * Math.pow(k.r(), 1.7), { f0: f, f1: f * 1.5, glide: .018, a: .001, peak: .05 + .14 * k.r(), decay: .015 + .01 * k.r(), pan: k.r() * 1.2 - .6 }) } } },
+      { name: 'drops', job: 'drops falling back, fewer and fewer', make: function (k, d, p) { var n = 16 + Math.round(30 * p.size), span = (.5 + .8 * p.size) * p.length; for (var i = 0; i < n; i++) { var f = 600 + 1300 * k.r(); k.noise(d, .12 + span * Math.pow(k.r(), 1.7), { type: 'bandpass', f0: f, f1: f * 1.4, glide: .015, q: 5, a: .001, peak: .08 + .16 * k.r(), decay: .01 + .008 * k.r(), pan: k.r() * 1.2 - .6 }) } } },
       { name: 'wash', job: 'the water settling back', make: function (k, d, p) { k.noise(d, .04, { kind: 'pink', type: 'lowpass', f0: 1000, q: .5, a: .03, peak: .25 + .3 * p.size, decay: .22 + .25 * p.size }) } }
     ] });
 
@@ -151,7 +151,7 @@
       { name: 'low', job: 'the deep push of the wind (stronger storms)', make: function (k, d, p, D) { var ctx = k.ctx, s = k.bed('brown', 0, D), f = ctx.createBiquadFilter(), g = ctx.createGain(); f.type = 'lowpass'; f.frequency.value = 160; g.gain.setValueAtTime(0, 0); g.gain.linearRampToValueAtTime(.3 + .5 * p.size, 1); g.gain.setValueAtTime(.3 + .5 * p.size, D - 1); g.gain.linearRampToValueAtTime(0, D); s.connect(f); f.connect(g); g.connect(d) } }
     ] });
 
-  rec('siren', { title: 'Siren', what: 'An ambulance or police siren wailing up and down.', len: [2, 12], bright: [1200, 2900], attack: 2, dur: function (p) { return 4 * p.length },
+  rec('siren', { tonal: true, title: 'Siren', what: 'An ambulance or police siren wailing up and down.', len: [2, 12], bright: [1200, 2900], attack: 2, dur: function (p) { return 4 * p.length },
     layers: [
       { name: 'wail', job: 'the horn going up and down', make: function (k, d, p, D) { var ctx = k.ctx, f = ctx.createBiquadFilter(), g = ctx.createGain(), os = [ctx.createOscillator(), ctx.createOscillator()]; f.type = 'lowpass'; f.frequency.value = 2200 + 1800 * p.bright; os.forEach(function (o, j) { o.type = 'sawtooth'; o.detune.value = j ? 7 : -7; var per = 2.6 - .8 * p.bright, lo = 640, hi = 1450; o.frequency.setValueAtTime(lo, 0); for (var t = 0; t < D; t += per) { o.frequency.linearRampToValueAtTime(hi, t + per * .5); o.frequency.linearRampToValueAtTime(lo, t + per) } o.connect(f); o.start(0); o.stop(D) }); g.gain.setValueAtTime(0, 0); g.gain.linearRampToValueAtTime(.32, .3); g.gain.setValueAtTime(.32, D - .4); g.gain.linearRampToValueAtTime(0, D); f.connect(g); g.connect(d) } },
       { name: 'street', job: 'a faint outdoor bed so it sits in a place', make: function (k, d, p, D) { var ctx = k.ctx, s = k.bed('pink', 0, D), f = ctx.createBiquadFilter(), g = ctx.createGain(); f.type = 'lowpass'; f.frequency.value = 700; g.gain.setValueAtTime(0, 0); g.gain.linearRampToValueAtTime(.08, .5); g.gain.setValueAtTime(.08, D - .5); g.gain.linearRampToValueAtTime(0, D); s.connect(f); f.connect(g); g.connect(d) } }
@@ -168,15 +168,15 @@
   rec('door', { title: 'Door', what: 'A car or room door closing: thump, latch and a short panel rattle.', len: [.5, 2], bright: [210, 720], attack: .03, dur: function (p) { return (.9 + .3 * p.size) * p.length },
     layers: [
       { name: 'thump', job: 'the door meeting the frame', make: function (k, d, p) { k.tone(d, 0, { f0: 80 - 15 * p.size, f1: 44, glide: .1, a: .003, peak: 1, decay: .1 + .05 * p.size }); k.noise(d, 0, { kind: 'pink', type: 'lowpass', f0: 280, a: .003, peak: .7, decay: .09 }) } },
-      { name: 'latch', job: 'the metal latch catching', make: function (k, d, p) { k.noise(d, .006, { type: 'bandpass', f0: 3000, q: 4, a: .0005, peak: .55, decay: .01 }); [1850, 2910, 4630].forEach(function (f, i) { k.tone(d, .006, { f0: f * (1 + .03 * (k.r() - .5)), a: .0008, peak: .1 * p.bright + .02, decay: .07 - i * .015 }) }) } },
+      { name: 'latch', job: 'the metal latch catching', make: function (k, d, p) { k.noise(d, .006, { type: 'bandpass', f0: 3000, q: 4, a: .0005, peak: .55, decay: .01 }); k.noise(d, .009, { type: 'bandpass', f0: 1900 + 600 * p.bright, q: 2.5, a: .0005, peak: .25 + .2 * p.bright, decay: .012 }) } },
       { name: 'rattle', job: 'the panel ringing for a moment', make: function (k, d, p) { k.tone(d, .003, { f0: 210, a: .003, peak: .12, decay: .2 }); k.tone(d, .003, { f0: 345, a: .003, peak: .08, decay: .14 }); k.noise(d, .01, { type: 'bandpass', f0: 900, q: 2, a: .003, peak: .1, decay: .12 }) } }
     ] });
 
   rec('engine', { title: 'Engine start', what: 'A car starting: starter motor, the catch, a rev and the idle.', len: [2.5, 10], bright: [130, 400], attack: 1.6, dur: function (p) { return 4 * p.length },
     layers: [
-      { name: 'starter', job: 'the starter motor cranking', make: function (k, d, p) { var ctx = k.ctx, o = ctx.createOscillator(), lf = ctx.createOscillator(), lg = ctx.createGain(), g = ctx.createGain(), f = ctx.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.setValueAtTime(140, 0); o.frequency.linearRampToValueAtTime(185, 1.05); lf.frequency.value = 13; lg.gain.value = .16; g.gain.setValueAtTime(0, 0); g.gain.linearRampToValueAtTime(.2, .05); g.gain.setValueAtTime(.2, 1.02); g.gain.linearRampToValueAtTime(0, 1.12); lf.connect(lg); lg.connect(g.gain); f.type = 'lowpass'; f.frequency.value = 1400; o.connect(f); f.connect(g); g.connect(d); o.start(0); o.stop(1.15); lf.start(0); lf.stop(1.15) } },
+      { name: 'starter', job: 'the starter motor cranking', make: function (k, d, p) { var ctx = k.ctx, o = ctx.createOscillator(), lf = ctx.createOscillator(), lg = ctx.createGain(), g = ctx.createGain(), f = ctx.createBiquadFilter(); o.type = 'sawtooth'; o.frequency.setValueAtTime(140, 0); o.frequency.linearRampToValueAtTime(185, 1.05); lf.frequency.value = 13; lg.gain.value = .16; g.gain.setValueAtTime(0, 0); g.gain.linearRampToValueAtTime(.2, .05); g.gain.setValueAtTime(.2, 1.02); g.gain.linearRampToValueAtTime(0, 1.12); lf.connect(lg); lg.connect(g.gain); f.type = 'lowpass'; f.frequency.value = 380; f.Q.value = .5; o.connect(f); f.connect(g); g.connect(d); o.start(0); o.stop(1.15); lf.start(0); lf.stop(1.15); k.noise(d, 0, { kind: 'pink', type: 'bandpass', f0: 900, q: .8, a: .05, peak: .12, decay: .3 }) } },
       { name: 'catch', job: 'the moment the engine fires', make: function (k, d, p) { k.noise(d, 1.08, { kind: 'pink', type: 'lowpass', f0: 650, a: .003, peak: .7, decay: .1 }); k.tone(d, 1.08, { f0: 70, f1: 38, glide: .1, a: .003, peak: .8, decay: .1 }) } },
-      { name: 'idle', job: 'the cylinders firing: a quick rev, then a steady idle', make: function (k, d, p, D) { var ctx = k.ctx, o = ctx.createOscillator(), o2 = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain(), base = 26 + 8 * (1 - p.size); o.type = 'sawtooth'; o2.type = 'sine'; [o, o2].forEach(function (x, j) { var m = j ? 2 : 1; x.frequency.setValueAtTime(base * m, 1.1); x.frequency.linearRampToValueAtTime(base * 2.1 * m, 1.5); x.frequency.linearRampToValueAtTime(base * 1.05 * m, 2.2); x.connect(f); x.start(1.1); x.stop(D) }); f.type = 'lowpass'; f.frequency.setValueAtTime(260 + 400 * p.bright, 1.1); f.frequency.linearRampToValueAtTime(700 + 500 * p.bright, 1.5); f.frequency.linearRampToValueAtTime(260 + 400 * p.bright, 2.2); g.gain.setValueAtTime(0, 1.1); g.gain.linearRampToValueAtTime(.6, 1.18); g.gain.setValueAtTime(.6, D - .5); g.gain.linearRampToValueAtTime(0, D); f.connect(g); g.connect(d) } },
+      { name: 'idle', job: 'the cylinders firing: a quick rev, then a steady idle', make: function (k, d, p, D) { var ctx = k.ctx, o = ctx.createOscillator(), o2 = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain(), base = 26 + 8 * (1 - p.size); o.type = 'sawtooth'; o2.type = 'sine'; [o, o2].forEach(function (x, j) { var m = j ? 2 : 1; x.frequency.setValueAtTime(base * m, 1.1); x.frequency.linearRampToValueAtTime(base * 2.1 * m, 1.5); x.frequency.linearRampToValueAtTime(base * 1.05 * m, 2.2); x.connect(f); x.start(1.1); x.stop(D) }); f.type = 'lowpass'; f.Q.value = .5; f.frequency.setValueAtTime(220 + 260 * p.bright, 1.1); f.frequency.linearRampToValueAtTime(480 + 320 * p.bright, 1.5); f.frequency.linearRampToValueAtTime(220 + 260 * p.bright, 2.2); g.gain.setValueAtTime(0, 1.1); g.gain.linearRampToValueAtTime(.6, 1.18); g.gain.setValueAtTime(.6, D - .5); g.gain.linearRampToValueAtTime(0, D); f.connect(g); g.connect(d) } },
       { name: 'exhaust', job: 'the low breath of the exhaust', make: function (k, d, p, D) { var ctx = k.ctx, s = k.bed('brown', 1.1, D - 1.1), f = ctx.createBiquadFilter(), g = ctx.createGain(); f.type = 'lowpass'; f.frequency.value = 220; g.gain.setValueAtTime(0, 1.1); g.gain.linearRampToValueAtTime(.35, 1.3); g.gain.setValueAtTime(.35, D - .5); g.gain.linearRampToValueAtTime(0, D); s.connect(f); f.connect(g); g.connect(d) } }
     ] });
 
@@ -192,7 +192,7 @@
       { name: 'tone', job: 'a rising tone under it', make: function (k, d, p, D) { var ctx = k.ctx, o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(110 - 40 * p.size, 0); o.frequency.exponentialRampToValueAtTime(440 - 120 * p.size, D); f.type = 'lowpass'; f.frequency.value = 1200; g.gain.setValueAtTime(.0001, 0); g.gain.exponentialRampToValueAtTime(.22, D - .04); g.gain.linearRampToValueAtTime(0, D); o.connect(f); f.connect(g); g.connect(d); o.start(0); o.stop(D) } }
     ] });
 
-  rec('ding', { title: 'Bell / ding', what: 'A bell, chime or notification ding.', len: [.8, 5], bright: [650, 2400], attack: .02, dur: function (p) { return 2 * p.length },
+  rec('ding', { tonal: true, title: 'Bell / ding', what: 'A bell, chime or notification ding.', len: [.8, 5], bright: [650, 2400], attack: .02, dur: function (p) { return 2 * p.length },
     layers: [
       { name: 'strike', job: 'the hammer touching the bell', make: function (k, d, p) { k.noise(d, 0, { type: 'bandpass', f0: 4200, q: 2, a: .0005, peak: .2, decay: .004 }) } },
       { name: 'ring', job: 'the bell ringing in its own (not musical) overtones', make: function (k, d, p) { var f = 880 * (1.5 - .9 * p.size); [[1, 1, 1.6], [2.76, .5, .9], [5.4, .3 * (.4 + p.bright), .5], [8.93, .15 * (.3 + p.bright), .3]].forEach(function (h) { k.tone(d, .001, { f0: f * h[0], a: .002, peak: h[1] * .5, decay: h[2] * .35 * p.length }) }) } }
@@ -258,6 +258,24 @@
   function hash(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) } return h >>> 0 }
 
   /* ---------- the number checks (the "must pass" list for every sound) ---------- */
+  /* high ringing: how far the strongest narrow peak above 2 kHz stands out from the sound around it (dB), in the 3rd worst window.
+     Noise scores about 12 to 18; a whistle or a ringing metal partial scores 25 and up. */
+  F.ring = function (buf) {
+    var d = buf.getChannelData(0), sr = buf.sampleRate, N = 4096, pk = 0, i, res = [];
+    for (i = 0; i < d.length; i++) pk = Math.max(pk, Math.abs(d[i]));
+    var lo = Math.floor(2000 * N / sr), hi = Math.min(N / 2 - 42, Math.floor(14000 * N / sr)), re = new Float64Array(N), im = new Float64Array(N), mag = new Float64Array(N / 2);
+    for (var s = 0; s + N <= d.length; s += N / 2) {
+      var e = 0; for (i = 0; i < N; i++) { var w = .5 - .5 * Math.cos(2 * Math.PI * i / (N - 1)); re[i] = d[s + i] * w; im[i] = 0; e += d[s + i] * d[s + i] }
+      if (Math.sqrt(e / N) < pk * .003) continue; fft(re, im);
+      for (i = 0; i < N / 2; i++) mag[i] = Math.sqrt(re[i] * re[i] + im[i] * im[i]);
+      var best = 0, bf = 0;
+      for (i = lo; i < hi; i++) { if (mag[i] < mag[i - 1] || mag[i] < mag[i + 1]) continue; var nb = []; for (var k = 7; k <= 40; k++) { nb.push(mag[i - k]); nb.push(mag[i + k]) } nb.sort(function (a, b) { return a - b }); var db = 20 * Math.log10(mag[i] / (nb[nb.length >> 1] || 1e-12)); if (db > best) { best = db; bf = i * sr / N } }
+      res.push([best, bf]);
+    }
+    res.sort(function (a, b) { return b[0] - a[0] }); var pick = res[Math.min(2, res.length - 1)] || [0, 0];
+    return { score: pick[0], hz: Math.round(pick[1]) };
+  };
+  F.RING_MAX = 24;
   F.measure = function (buf) {
     var n = buf.length, sr = buf.sampleRate, L = buf.getChannelData(0), Rr = buf.numberOfChannels > 1 ? buf.getChannelData(1) : L, i;
     var pk = 0, pkAt = 0, sum = 0, dc = 0, zc = 0, act = 0, jump = 0;
@@ -270,7 +288,7 @@
     // attack: from the first sound to the moment it first gets within 6 dB of its loudest point
     var att = 0; for (i = Math.max(0, first); i < n; i++) if (Math.max(Math.abs(L[i]), Math.abs(Rr[i])) >= pk * .5) { att = (i - Math.max(0, first)) / sr; break }
     var endRms = 0, en = Math.min(n, Math.floor(sr * .02)); for (i = n - en; i < n; i++) endRms += L[i] * L[i]; endRms = Math.sqrt(endRms / Math.max(1, en));
-    return { peakDb: 20 * Math.log10(pk || 1e-9), rmsDb: 10 * Math.log10(sum / n || 1e-12), dc: Math.abs(dc / n), length: (lastLoud - Math.max(0, first)) / sr, attack: att, bright: bright, highs: highs.length ? highs.reduce(function (x, y) { return x + y }, 0) / highs.length : 0, startAbs: Math.abs(L[0]), endDb: 20 * Math.log10(endRms || 1e-9), sr: sr };
+    return { peakDb: 20 * Math.log10(pk || 1e-9), rmsDb: 10 * Math.log10(sum / n || 1e-12), dc: Math.abs(dc / n), length: (lastLoud - Math.max(0, first)) / sr, attack: att, bright: bright, highs: highs.length ? highs.reduce(function (x, y) { return x + y }, 0) / highs.length : 0, startAbs: Math.abs(L[0]), endDb: 20 * Math.log10(endRms || 1e-9), sr: sr, ring: F.ring(buf) };
   };
   function fft(re, im) { var n = re.length, i, j = 0, k, l; for (i = 1; i < n; i++) { var bit = n >> 1; for (; j & bit; bit >>= 1) j ^= bit; j ^= bit; if (i < j) { var t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t } }
     for (l = 2; l <= n; l <<= 1) { var a = -2 * Math.PI / l, wr = Math.cos(a), wi = Math.sin(a); for (i = 0; i < n; i += l) { var cr = 1, ci = 0; for (k = 0; k < l / 2; k++) { var ur = re[i + k], ui = im[i + k], vr = re[i + k + l / 2] * cr - im[i + k + l / 2] * ci, vi = re[i + k + l / 2] * ci + im[i + k + l / 2] * cr; re[i + k] = ur + vr; im[i + k] = ui + vi; re[i + k + l / 2] = ur - vr; im[i + k + l / 2] = ui - vi; var nr = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = nr } } } }
@@ -288,6 +306,7 @@
       t(m.attack <= rc.attack + .05, (rc.attack < .1 ? 'Hits at once' : 'Builds up in time') + ' (gets loud within ' + rc.attack + ' s)', m.attack.toFixed(3) + ' s');
       t(m.bright >= rc.bright[0] * .8 && m.bright <= rc.bright[1] * 1.25, 'Right brightness (' + rc.bright[0] + ' to ' + rc.bright[1] + ' Hz)', Math.round(m.bright) + ' Hz');
       t(rc.layers.length <= 5, 'At most 5 layers', rc.layers.length + ' layers');
+      if (!rc.tonal) t(m.ring.score < F.RING_MAX, 'No high ringing (no whistle above 2 kHz)', m.ring.score.toFixed(0) + ' dB at ' + m.ring.hz + ' Hz');
     }
     return { pass: lines.every(function (l) { return l.ok }), lines: lines, m: m };
   };

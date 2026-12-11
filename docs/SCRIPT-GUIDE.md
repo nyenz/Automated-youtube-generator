@@ -111,3 +111,55 @@ How the app uses this:
 | Kicker ending: a last line of 14 words or less | LOOK |
 | Dramatic pauses with em-dashes or ellipses | LOOK |
 | No channel talk ("subscribe", "in this video", "let's dive in") | FIX |
+
+---
+
+## 7. Story blueprints (from the Creatorize breakdown, December 2026)
+
+David's second guide analysed how Creatorize reverse-engineers viral shorts. The core lesson: pasting viral transcripts into a model fails, because it needs to know **why** each beat works. Here is what the app takes from it.
+
+**Story shapes in "Write the script"**
+- **5 beats (true stories):** the NYENZ LEARN guide above.
+- **8 steps (broken-rule rescue):**
+  1. World Hook, 0–10%
+  2. Wonder & One Rule with a hard deadline, 10–20%
+  3. Omen, then the Hero, 20–36%
+  4. The Big Outing, 36–45%
+  5. The Sign Comes True early (the midpoint flip), 45–58%
+  6. Failed Warning, then the planted Tool, 58–67%
+  7. The Race, 67–91%, with the **peak at about 83% on a last-second rescue**, 2–3 s before the disaster
+  8. Everyone Made It & a new future-tense rule that mirrors the opening, 91–100%
+
+  It comes with the three hook formulas (rare world rule, rule + hard deadline, omen before the midpoint) and the do and don't lists.
+- **Your own blueprints:** press **Blueprints**, paste links or transcripts of 1 to 5 reference shorts, and copy prompt **B01**. Use it in a model that can watch videos (Gemini) or read transcripts (Opus).
+  - The model takes **two looks** at each video.
+  - It maps the beats, the intensity curve, the retention devices and every *planted early, paid off later* pair.
+  - It returns one blueprint in **percent of runtime**, so the shape fits any length.
+  - Paste the reply back: the blueprint is saved and picked, and you can delete it later.
+
+**What every script prompt now asks for (any shape)**
+- **A plan before the script** (a `plan` block):
+  - the one question the video answers
+  - the rule and its deadline
+  - the planted elements, each with a keyword that must appear early and late
+  - the open loop, the failed first attempt, the peak and its percent, the hero's name, and words per step
+- **Planted early, paid off later:** everything that matters at the end appears in the first 35% and pays off in the last 35%.
+- **Language:**
+  - most sentences 3–10 words
+  - 1–3 word fragments at turns ("Noon." "Three miles.") and dead stops at shocks
+  - sentences get shorter as tension rises, lists of three for scale, concrete visual words
+  - for the 8 steps: present tense to open, then the story in the past, then a future-tense close
+
+**New checks on a pasted script**
+- **Most sentences in range:** the middle sentence length is inside the shape's range.
+- **Shorter sentences in the race:** sentences in the race (60–92%) are no longer than at the start.
+- **Planted early, paid off later:** each keyword appears in the first 35% and the last 35% (FIX if not).
+- **Enough planted elements:** at least the shape's minimum is planned.
+- **Hero not named too early** (FIX if named before 15% in the 8-step shape).
+- **No plan block:** a LOOK note, because the planted checks can't run.
+
+**What we kept different on purpose**
+- **Speed:** the reference voice reads about 190 words a minute, but **your TTS voice reads 162**. Word counts use 162, so the length is right for your audio.
+- **Cuts:** the reference cuts about every 3.2 s. The Gilded Kasumi rule is **one continuous take**, so the same rhythm comes from a new camera move or reveal about every 3 s, not hard cuts.
+- **Sound:** the reference analysis can't hear sound. The app plans it: the sound plan prompt now asks for a silence drop 0.5–1.5 s before the big turn and before the peak, and the strongest sound on the peak moment.
+- **Not built:** an automatic in-app analysis of reference videos (download, cut detection, frames, two-pass vision). It needs a video downloader and a vision model, and this app uses only free tools that live inside it. Prompt B01 does that job in Gemini or Opus instead.

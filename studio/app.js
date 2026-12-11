@@ -378,14 +378,33 @@
   }
 
   /* ================= write the script by prompt (SCRIPTW, docs/SCRIPT-GUIDE.md) ================= */
+  var SCRIPTBP = null;
+  function loadBps() { return S.setting('scriptBlueprints').then(function (a) { SCRIPTBP = Array.isArray(a) ? a : []; return SCRIPTBP }).catch(function () { SCRIPTBP = []; return [] }) }
+  function allBps() { return window.SCRIPTW.BLUEPRINTS.concat(SCRIPTBP || []) }
+  function curBp() { var w = wcfg(), l = allBps(); return l.filter(function (b) { return b.id === w.bp })[0] || l[0] }
+  function blueprintModal() {
+    var Wr = window.SCRIPTW, refs = h('textarea', { class: 'area', style: { minHeight: '80px' }, placeholder: 'Links to 1 to 5 reference shorts, or their transcripts and notes. Several videos of the same kind give a better blueprint.' }), rep = h('textarea', { class: 'area', style: { minHeight: '90px' }, placeholder: 'Paste the whole reply (it ends with a json code block).' });
+    var mine = h('div', { class: 'stack', style: { gap: '6px' } });
+    function fillMine() { mine.replaceChildren.apply(mine, (SCRIPTBP || []).length ? SCRIPTBP.map(function (b) { return h('div', { class: 'row glass', style: { gap: '8px', flexWrap: 'nowrap' } }, h('div', { style: { flex: 1, minWidth: 0 } }, h('b', null, b.blueprint_name), h('div', { class: 'muted', style: { fontSize: '12px' } }, b.story_arc_steps.length + ' steps' + (b.peak_placement ? ' · peak at ' + b.peak_placement.target_pct + '%' : ''))), h('button', { class: 'btn small danger', onclick: function () { modal({ title: 'Delete the blueprint "' + b.blueprint_name + '"?', body: h('p', { style: { fontSize: '13px' } }, 'This cannot be undone.'), actions: [{ label: 'Delete it', danger: true, primary: true, do: function () { SCRIPTBP = SCRIPTBP.filter(function (x) { return x.id !== b.id }); S.setting('scriptBlueprints', SCRIPTBP).then(function () { if (wcfg().bp === b.id) { wcfg().bp = 'nyenz5'; save() } fillMine(); render() }) } }] }) } }, icon('trash'))) }) : [h('div', { class: 'muted', style: { fontSize: '12.5px' } }, 'No blueprints of your own yet.')]) }
+    fillMine();
+    modal({ title: 'Story blueprints', wide: true, body: h('div', { class: 'stack', style: { gap: '12px' } },
+      h('div', { class: 'fieldgroup' }, h('span', { class: 'label' }, 'Make one from reference shorts'), refs, h('div', { class: 'row', style: { marginTop: '8px', gap: '8px' } }, h('button', { class: 'btn primary', onclick: function () { if (!refs.value.trim()) { refs.classList.add('field-bad'); toast('Paste at least one link or transcript first.', 'warn'); return } copyText(Wr.blueprintPrompt(refs.value), 'The blueprint prompt (B01) is copied', 'Paste it into a model that can watch videos (Gemini) or read transcripts (Opus), then paste the reply below.') } }, icon('copy'), 'Copy blueprint prompt B01'), h('span', { class: 'muted', style: { fontSize: '12px' } }, 'Two looks at each video, then one shape in percent of runtime.'))),
+      h('div', { class: 'fieldgroup' }, h('span', { class: 'label' }, 'Paste the reply'), rep, h('div', { class: 'row', style: { marginTop: '8px' } }, h('button', { class: 'btn', onclick: function () {
+        var b = Wr.parseBlueprint(rep.value); if (!b) { rep.classList.add('field-bad'); toast('No usable blueprint in that reply (it needs at least 3 steps in a json block).', 'warn', 8000); return }
+        SCRIPTBP = (SCRIPTBP || []).filter(function (x) { return x.id !== b.id }).concat([b]); S.setting('scriptBlueprints', SCRIPTBP).then(function () { wcfg().bp = b.id; save(); rep.value = ''; fillMine(); render(); toast('Blueprint "' + b.blueprint_name + '" saved and picked.', 'ok') });
+      } }, icon('check'), 'Save blueprint'))),
+      h('div', { class: 'fieldgroup' }, h('span', { class: 'label' }, 'Your blueprints'), mine)), actions: [] });
+  }
   function wcfg() { var w = P.write || (P.write = { story: '', words: 328, reply: '' }); if (!w.words) w.words = 328; return w }
   function writePane() {
     var Wr = window.SCRIPTW, w = wcfg(), checkBox = h('div', { class: 'stack', style: { gap: '6px' } });
+    if (SCRIPTBP === null) loadBps().then(function () { if (STAGE === 'audio' && AUDIOTAB === 'write') render() });
+    var bp = curBp(), five = bp.id === 'nyenz5';
     var story = h('textarea', { class: 'area', style: { minHeight: '120px' }, placeholder: 'A topic ("the boy who survived sixty-six minutes under ice"), a story, your notes, links or a transcript. The prompt tells the model to research it first and to use only real facts.' }, w.story || '');
     story.addEventListener('input', function () { w.story = story.value; save() });
     var custom = h('input', { class: 'input mono', type: 'number', min: 60, max: 3000, step: 5, value: w.words, style: { width: '96px' }, 'aria-label': 'Words' });
     var lenNote = h('div', { class: 'muted', style: { fontSize: '12px', marginTop: '8px' } });
-    var beatBox = h('div'); function paintBeats() { beatBox.replaceChildren(h('div', { class: 'fl-cap', style: { marginTop: '14px' } }, 'The 5 beats for ' + Wr.fmt(Wr.secs(w.words))), h('div', { class: 'stack', style: { gap: '6px' } }, Wr.beatTimes(w.words).map(function (b) { return h('div', { class: 'glass' }, h('div', { class: 'row', style: { gap: '8px' } }, h('span', { class: 'mono', style: { color: 'var(--gold)' } }, b.from + '–' + b.to), h('b', null, b.name)), h('div', { class: 'muted', style: { fontSize: '12.5px', marginTop: '3px' } }, b.what)) }))) }
+    var beatBox = h('div'); function paintBeats() { var st = Wr.stepTimes(bp, w.words); beatBox.replaceChildren(h('div', { class: 'fl-cap', style: { marginTop: '14px' } }, 'The ' + st.length + (five ? ' beats' : ' steps') + ' for ' + Wr.fmt(Wr.secs(w.words)) + (bp.peak_placement ? ' · peak at ' + Wr.fmt(bp.peak_placement.target_pct / 100 * Wr.secs(w.words)) : '')), h('div', { class: 'stack', style: { gap: '6px' } }, st.map(function (b) { return h('div', { class: 'glass' }, h('div', { class: 'row', style: { gap: '8px' } }, h('span', { class: 'mono', style: { color: 'var(--gold)' } }, b.from + '–' + b.to), h('b', null, b.name), h('span', { class: 'muted mono', style: { marginLeft: 'auto', fontSize: '11.5px' } }, '~' + b.words + ' words · ' + b.intensity + '/10')), h('div', { class: 'muted', style: { fontSize: '12.5px', marginTop: '3px' } }, b.what)) }))) }
     function paintLen() { paintBeats(); var p = Wr.PRESETS.filter(function (x) { return x.words === w.words })[0]; lenNote.textContent = w.words + ' words ≈ ' + Wr.fmt(Wr.secs(w.words)) + ' with your voice (162 words a minute)' + (p ? ' · ' + p.use : '') + '.' }
     custom.addEventListener('input', function () { var v = Math.round(+custom.value); if (v >= 60 && v <= 3000) { w.words = v; save(); paintLen(); paintChecks() } });
     var presetSeg = seg(Wr.PRESETS.map(function (p) { return { id: p.id, label: p.label } }).concat([{ id: 'custom', label: 'Custom' }]), (Wr.PRESETS.filter(function (p) { return p.words === w.words })[0] || { id: 'custom' }).id, function (id) { var p = Wr.PRESETS.filter(function (x) { return x.id === id })[0]; if (p) { w.words = p.words; custom.value = p.words } save(); render() });
@@ -395,13 +414,13 @@
     function paintChecks() {
       var txt = Wr.clean(reply.value); useBtn.disabled = !Wr.words(txt).length;
       if (!Wr.words(txt).length) { checkBox.replaceChildren(h('div', { class: 'muted', style: { fontSize: '12.5px' } }, 'Paste a reply to check it against the guide.')); return }
-      var r = Wr.check(txt, w.words);
+      var r = Wr.check(txt, w.words, { blueprint: bp, plan: Wr.plan(reply.value) });
       checkBox.replaceChildren.apply(checkBox, [h('div', { class: 'glass' }, h('b', { class: r.bad ? 't-bad' : r.warn ? 't-warn' : 't-ok' }, r.bad ? r.bad + ' to fix' + (r.warn ? ', ' + r.warn + ' to look at' : '') : r.warn ? 'Good · ' + r.warn + ' to look at' : 'Follows the guide'), h('div', { class: 'muted mono', style: { fontSize: '12px', marginTop: '3px' } }, r.words + ' words · about ' + Wr.fmt(r.secs) + ' of speech'))
         ].concat(r.lines.map(function (l) { return h('div', { class: 'wr-check ' + (l.level === 'ok' ? 't-ok' : l.level === 'warn' ? 't-warn' : 't-bad') }, h('span', null, (l.level === 'ok' ? 'PASS ' : l.level === 'warn' ? 'LOOK ' : 'FIX ') + l.label), h('span', { class: 'mono' }, l.val)) })));
     }
     function useIt() {
       var txt = Wr.clean(reply.value); if (!Wr.words(txt).length) { reply.classList.add('field-bad'); toast('Paste the reply first.', 'warn'); return }
-      var r = Wr.check(txt, w.words);
+      var r = Wr.check(txt, w.words, { blueprint: bp, plan: Wr.plan(reply.value) });
       function put() {
         (P.script && P.script.trim() && P.script.trim() !== txt ? S.snapshot(P, 'Before a new script').catch(function () { }) : Promise.resolve()).then(function () {
           P.script = txt; return save(true);
@@ -412,12 +431,16 @@
     }
     var left = h('div', { class: 'card' },
       h('div', { class: 'fieldgroup' }, h('span', { class: 'label' }, 'Topic or story'), story),
+      h('div', { class: 'fieldgroup' }, h('span', { class: 'label' }, 'Story shape'), h('div', { class: 'row', style: { gap: '10px' } },
+        seg(allBps().map(function (b) { return { id: b.id, label: b.id === 'nyenz5' ? '5 beats (true stories)' : b.id === 'rescue8' ? '8 steps (broken-rule rescue)' : b.blueprint_name } }), bp.id, function (id) { w.bp = id; save(); render() }),
+        h('button', { class: 'btn small', title: 'Make a blueprint from reference shorts, or manage yours', onclick: blueprintModal }, icon('plus'), 'Blueprints')),
+        h('div', { class: 'muted', style: { fontSize: '12px', marginTop: '6px' } }, bp.archetype_summary)),
       h('div', { class: 'fieldgroup' }, h('span', { class: 'label' }, 'Length'), h('div', { class: 'row', style: { gap: '10px' } }, presetSeg, h('span', { class: 'row', style: { gap: '6px' } }, custom, h('span', { class: 'muted', style: { fontSize: '12px' } }, 'words'))), lenNote),
       h('div', { class: 'fieldgroup' }, h('span', { class: 'label' }, 'Prompt'), h('div', { class: 'row', style: { gap: '10px' } },
-        h('button', { class: 'btn primary', onclick: function () { if (!story.value.trim()) { story.classList.remove('field-bad'); void story.offsetWidth; story.classList.add('field-bad'); story.focus(); toast('Write the topic or paste the story first.', 'warn'); return } copyText(Wr.prompt({ words: w.words, story: story.value }), 'The script prompt (W01) is copied', 'Paste it into Opus or Sonnet with web search on, then paste the reply below.') } }, icon('copy'), 'Copy script prompt W01'),
+        h('button', { class: 'btn primary', onclick: function () { if (!story.value.trim()) { story.classList.remove('field-bad'); void story.offsetWidth; story.classList.add('field-bad'); story.focus(); toast('Write the topic or paste the story first.', 'warn'); return } copyText(Wr.prompt({ words: w.words, story: story.value, blueprint: bp }), 'The script prompt (W01) is copied', 'Paste it into Opus or Sonnet with web search on, then paste the reply below.') } }, icon('copy'), 'Copy script prompt W01'),
         h('span', { class: 'muted', style: { fontSize: '12px' } }, 'Paste it into Opus or Sonnet with web search on.'))),
       h('div', { class: 'fieldgroup' }, h('span', { class: 'label' }, 'Reply'), reply, h('div', { class: 'row', style: { gap: '8px', marginTop: '8px' } }, useBtn, h('button', { class: 'btn', onclick: function () { reply.value = ''; w.reply = ''; save(); paintChecks() } }, 'Clear'))));
-    var right = h('div', { class: 'panel' }, h('h2', null, 'Guide checks'), h('p', { class: 'sub' }, 'The NYENZ LEARN guide and the Zack D. Films lessons, checked on the pasted script.'), checkBox, beatBox);
+    var right = h('div', { class: 'panel' }, h('h2', null, 'Guide checks'), h('p', { class: 'sub' }, 'The NYENZ LEARN guide, the story blueprint and the Zack D. Films lessons, checked on the pasted script.'), checkBox, beatBox);
     paintLen(); paintChecks();
     left.classList.add('scrollbox'); right.classList.add('scrollbox');
     return h('div', { class: 'cols fitcols tabpane' }, left, right);
