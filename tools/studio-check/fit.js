@@ -8,7 +8,7 @@ const clip=()=>p.evaluate(()=>navigator.clipboard.readText());const promptOf=t=>
 
 const clear=()=>p.evaluate(()=>document.querySelectorAll('.toast').forEach(t=>t.remove()));
 async function pasteIn(card,text){await clear();await p.locator('.jt-body .jt-row',{hasText:card}).locator('button:has-text("Paste reply"), button:has-text("Replace reply")').first().click();await p.fill('.modal textarea',text);await p.click('.modal .btn.primary');await p.waitForFunction(()=>!document.querySelector('.veil')||document.querySelector('.veil .rep'),null,{timeout:60000});await p.waitForTimeout(300)}
-await p.goto('http://localhost:8125/');await p.waitForTimeout(700);await p.click('.newcard');await p.fill('.modal input','One');await p.press('.modal input','Enter');await p.waitForTimeout(700);await p.click('text=Use Gilded');await p.waitForTimeout(600);
+await p.goto('http://localhost:8125/');await p.waitForTimeout(700);await p.click('.newcard');await p.fill('.modal input','One');await p.press('.modal input','Enter');await p.waitForTimeout(700);await p.click('text=Use Gilded');await p.waitForTimeout(600);await p.click('.tabs button:has-text("Voice & audio")');await p.waitForTimeout(300);
 await p.fill('textarea',fs.readFileSync(SP+'/script-long.txt','utf8'));await p.setInputFiles('input[type=file]',SP+'/long.wav');await p.waitForTimeout(1200);await p.click('text=Listen and split into parts');await p.waitForSelector('.tl',{timeout:120000});await p.waitForTimeout(500);
 await p.addScriptTag({path:SP+'/fixtures.js'});
 await p.click('.nextbar >> text=Next: Prompts');await p.waitForTimeout(800);
@@ -55,7 +55,7 @@ await p.evaluate(()=>document.querySelectorAll('.toasts').forEach(t=>t.remove())
 const M=async n=>{await p.waitForTimeout(1200);const r=await p.evaluate(()=>{const m=document.querySelector('.main');return [m.scrollHeight,m.clientHeight]});ok(r[0]<=r[1]+2,'page fits 1366x720 without scrolling: '+n+' ('+r[0]+' / '+r[1]+')');await p.screenshot({path:SP+'/m-'+n+'.png'})};
 for(const [n,st] of [['style','Style'],['audio','Script'],['prompts','Prompts'],['results','Results'],['sound','Sound'],['thumbs','Thumbnails'],['export','Watch']]){await p.click('.side .stage:has-text("'+st+'")');await M(n)}
 await p.click('.side .stage:has-text("Sound")');await p.click('.tabs button:has-text("Sound effects")');await M('sound-sfx');
-await p.click('.side .stage:has-text("Script")');await p.click('.tabs button:has-text("Script & audio")');await M('audio-inputs');
+await p.click('.side .stage:has-text("Script")');await p.click('.tabs button:has-text("Voice & audio")');await M('audio-inputs');
 await p.click('.side .stage:has-text("Results")');await p.click('.tabs button:has-text("All")');await p.locator('.jt-body .jt-row',{hasText:'Part 1'}).click();await M('result-scene');
 await p.click('.tabs button:has-text("Problems")').catch(()=>{});await M('result-probs');
 await p.click('.side .stage:has-text("Results")');await p.locator('.jt-body .jt-row',{hasText:'Assets'}).first().click();await M('result-asset');

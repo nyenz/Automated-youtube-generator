@@ -86,7 +86,7 @@ ok(eng.bass,'tone: the bass shelf makes it warmer');
 ok(eng.prompts,'prompts: drive curve in the plan; proven methods, new sources and the door example in the design prompt');
 
 // ---------- the app ----------
-await p.click('.newcard');await p.fill('.modal input','Design test');await p.press('.modal input','Enter');await p.waitForTimeout(700);await p.click('text=Use Gilded');await p.waitForTimeout(600);
+await p.click('.newcard');await p.fill('.modal input','Design test');await p.press('.modal input','Enter');await p.waitForTimeout(700);await p.click('text=Use Gilded');await p.waitForTimeout(600);await p.click('.tabs button:has-text("Voice & audio")');await p.waitForTimeout(300);
 await p.fill('textarea',fs.readFileSync(SP+'/script-long.txt','utf8'));await p.setInputFiles('input[type=file]',SP+'/long.wav');await p.waitForTimeout(1200);await p.click('text=Listen and split into parts');await p.waitForSelector('.tl',{timeout:120000});
 await p.click('.side .stage:has-text("Sound")');await p.waitForTimeout(800);
 await p.click('.tabs button:has-text("Sound design")');await p.waitForTimeout(500);
@@ -167,7 +167,7 @@ await p.reload();await p.waitForTimeout(1500);await p.click('.side .stage:has-te
 const c3=await p.locator('.card').innerText();ok(/2 moments planned/.test(c3)&&/Waiting for its design "explosion-far-test"/.test(c3),'after reload: plan kept; the deleted design\'s moment waits for it');
 ok(await p.evaluate(()=>{const m=document.querySelector('.main');return m.scrollHeight<=m.clientHeight+2}),'sound page fits the window');
 // a new video reuses the library
-await p.goto('http://localhost:8125/');await p.waitForTimeout(800);await p.click('.newcard');await p.fill('.modal input','Design test 2');await p.press('.modal input','Enter');await p.waitForTimeout(700);await p.click('text=Use Gilded');await p.waitForTimeout(600);
+await p.goto('http://localhost:8125/');await p.waitForTimeout(800);await p.click('.newcard');await p.fill('.modal input','Design test 2');await p.press('.modal input','Enter');await p.waitForTimeout(700);await p.click('text=Use Gilded');await p.waitForTimeout(600);await p.click('.tabs button:has-text("Voice & audio")');await p.waitForTimeout(300);
 await p.fill('textarea',fs.readFileSync(SP+'/script-long.txt','utf8'));await p.setInputFiles('input[type=file]',SP+'/long.wav');await p.waitForTimeout(1200);await p.click('text=Listen and split into parts');await p.waitForSelector('.tl',{timeout:120000});
 await p.click('.side .stage:has-text("Sound")');await p.waitForTimeout(800);await p.click('.tabs button:has-text("Sound design")');await p.waitForTimeout(500);
 await p.click('button:has-text("Copy plan prompt N01")');await p.waitForTimeout(2500);ok(/- helicopter-bell-huey — Helicopter/.test(await p.evaluate(()=>navigator.clipboard.readText())),'a new video\'s plan prompt offers the library designs');

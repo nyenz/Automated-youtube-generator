@@ -89,12 +89,17 @@
 
   /* saving: debounced, with a visible state */
   var saveTimer = 0;
+  /* a pending save is written at once when the page is closed or hidden, so a quick close never loses the last change */
+  var SAVEPEND = false;
+  function flushSave() { if (SAVEPEND && P) { clearTimeout(saveTimer); SAVEPEND = false; S.put(P).catch(function () { }) } }
+  window.addEventListener('pagehide', flushSave); document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') flushSave() });
   function save(now) {
     if (!P) return Promise.resolve();
     saveEl.textContent = 'Saving…'; saveEl.className = 'save-state';
-    clearTimeout(saveTimer);
+    clearTimeout(saveTimer); SAVEPEND = true;
     return new Promise(function (res) {
       saveTimer = setTimeout(function () {
+        SAVEPEND = false;
         S.put(P).then(function () { saveEl.textContent = 'Saved'; saveEl.className = 'save-state ok'; ALL = ALL.filter(function (x) { return x.id !== P.id }).concat([P]); res() })
           .catch(function (e) { saveEl.textContent = 'Not saved'; saveEl.className = 'save-state'; toast('Could not save: ' + (e && e.message || e) + '. Your work is still on screen; try again.', 'bad', 8000); res() });
       }, now ? 0 : 400);
@@ -143,7 +148,7 @@
     STAGES.forEach(function (s, i) {
       var done = stageDone(s.id), nm = s.id === 'pick' ? stageNames() : s;
       sideEl.appendChild(h('div', { class: 'stage' + (s.id === STAGE ? ' on' : '') + (s.locked ? ' locked' : '') + (done ? ' done' : ''), title: s.locked ? 'Coming next' : '', onclick: function () { if (!s.locked) go(P.id + '/' + s.id) } },
-        h('span', { class: 'n' }, s.locked ? icon('lock') : done && s.id !== STAGE ? icon('check') : String(i + 1)), h('span', { class: 'l' }, h('span', { class: 't' }, nm.t), h('span', { class: 's' }, s.locked ? 'Coming next' : nm.s))));
+        h('span', { class: 'n' }, s.locked ? icon('lock') : done ? icon('check') : String(i + 1)), h('span', { class: 'l' }, h('span', { class: 't' }, nm.t), h('span', { class: 's' }, s.locked ? 'Coming next' : s.id === 'style' && done ? window.styleById(P.style).name + ' · done' : s.id === 'audio' && !done && (P.script || '').trim() ? (P.audio ? 'Ready to listen' : 'Script ready · add the voice') : nm.s))));
     });
     sideEl.appendChild(h('div', { class: 'foot' }, h('div', null, 'Style: ', h('b', null, window.styleById(P.style).name)), h('div', null, P.format === 'long' ? 'Long video, 16:9' : 'Short, 9:16')));
   }
@@ -261,11 +266,11 @@
         h('div', null,
           h('div', { class: 'row' }, h('span', { class: 'badge-word t-ok' }, 'Main style'), cur.id === main.id && P.styleChosen ? h('span', { class: 'badge-word t-info' }, 'In use') : null),
           h('h2', { style: { fontSize: '24px', marginTop: '6px' } }, main.name), h('p', { class: 'sub' }, main.full + '. ' + main.line),
-          h('div', { class: 'facts' }, main.facts.map(function (f) { return h('div', { class: 'glass' }, h('div', { class: 'k' }, f[0]), h('div', { class: 'v' }, f[1])) })),
-          h('div', { class: 'row' },
+          h('div', { class: 'row', style: { marginBottom: '12px' } },
             h('button', { class: 'btn primary', onclick: function () { useStyle(main) } }, cur.id === main.id && P.styleChosen ? 'Continue with ' + main.name : 'Use ' + main.name),
             h('button', { class: 'btn', onclick: function () { PREVIEW = main.id; render() } }, 'Show demo'),
-            h('span', { class: 'muted', style: { fontSize: '12px' } }, 'Asset library: kept for this style only')))));
+            h('span', { class: 'muted', style: { fontSize: '12px' } }, 'Asset library: kept for this style only')),
+          h('div', { class: 'facts' }, main.facts.map(function (f) { return h('div', { class: 'glass' }, h('div', { class: 'k' }, f[0]), h('div', { class: 'v' }, f[1])) })))));
     var head = h('div', { class: 'collapse-head' + (asideOpen ? ' open' : '') }, icon('chev', 'chev'), h('b', null, 'Set aside'), h('span', { class: 'muted' }, aside.length + ' older styles, not finished'));
     var body = h('div', { class: 'aside-list', style: { display: asideOpen ? '' : 'none', marginTop: '10px' } }, aside.map(function (s) {
       return h('div', { class: 'mini' + (prev.id === s.id ? ' on' : ''), onclick: function () { PREVIEW = s.id; render() } }, h('div', { class: 'thumb' }, art(s.art)),
@@ -276,7 +281,7 @@
     return h('div', { class: 'page fit' },
       h('div', { class: 'titlebar' }, backBtn(), h('div', null, h('h1', null, '1. Pick a style'), h('p', null, 'Every video in a style looks the same, and each style keeps its own assets.'))),
       h('div', { class: 'cols fitcols fill' }, h('div', { class: 'stack scrollbox' }, mainCard, h('div', { class: 'card' }, head, body)), demo),
-      nextBar(null, P.styleChosen ? { label: 'Next: Script & audio', go: 'audio' } : { label: 'Pick a style to go on', off: true }));
+      nextBar(null, P.styleChosen ? { label: 'Next: Script & audio', go: 'audio' } : { label: 'Continue with ' + main.name, act: function () { useStyle(main) } }));
   }
 
   /* ================= shared page pieces ================= */
@@ -285,7 +290,7 @@
     return h('div', { class: 'nextbar' },
       back ? h('button', { class: 'btn quiet', onclick: function () { go(P.id + '/' + back.go) } }, h('span', { style: { display: 'inline-flex', transform: 'rotate(180deg)' } }, icon('chev')), back.label) : h('button', { class: 'btn quiet', onclick: function () { go('') } }, h('span', { style: { display: 'inline-flex', transform: 'rotate(180deg)' } }, icon('chev')), 'Your videos'),
       h('div', { class: 'grow' }),
-      next ? h('button', { class: 'btn' + (next.off ? '' : ' primary'), disabled: next.off ? true : null, onclick: function () { if (!next.off) go(P.id + '/' + next.go) } }, next.label, next.off ? null : icon('chev')) : null);
+      next ? h('button', { class: 'btn' + (next.off ? '' : ' primary'), disabled: next.off ? true : null, onclick: function () { if (next.off) return; if (next.act) next.act(); else go(P.id + '/' + next.go) } }, next.label, next.off ? null : icon('chev')) : null);
   }
 
   /* ================= playback: one player, every play button shows its real state ================= */
@@ -365,15 +370,17 @@
   }
   var paintPlayhead = function () {};
 
+  var WROTE = {};
   function audioPage() {
+    if (!WROTE[P.id]) { WROTE[P.id] = true; if (!(P.script || '').trim() && !P.audio) AUDIOTAB = 'write' }
     var T = P.timing, parts = T ? AU.parts(T.words, P.cuts || [], T.duration) : [];
     var pg = h('div', { class: 'page fit' },
       h('div', { class: 'titlebar' }, backBtn(), h('div', null, h('h1', null, '2. Script & audio'), h('p', null, 'Write the script by prompt, then the app listens to your narration, matches every word to the script and splits it into parts.')), h('div', { class: 'grow' }),
         T ? h('button', { class: 'btn', onclick: function (e) { e.stopPropagation(); menu(e.currentTarget, [
           { label: 'Copy the plan (JSON)', icon: 'copy', do: copyPlan }, { label: 'Download the plan', icon: 'download', do: downloadPlan }, '-', { label: 'Undo: earlier versions', icon: 'undo', do: versions }]) } }, icon('more'), 'More') : null),
-      h('div', { class: 'toolbar' }, tabs([{ id: 'write', label: 'Write the script' }, { id: 'inputs', label: 'Script & audio' }, { id: 'parts', label: 'Timing & parts', count: T ? parts.length : null }], AUDIOTAB, function (t) { if (t === 'parts' && !T) { toast('Press "Listen and split" first.', 'warn'); return } AUDIOTAB = t; render() }), h('div', { class: 'grow' }), P.audio ? playerBar(parts) : null));
+      h('div', { class: 'toolbar' }, tabs([{ id: 'write', label: '1 · Write the script' }, { id: 'inputs', label: '2 · Voice & audio' }, { id: 'parts', label: '3 · Timing & parts', count: T ? parts.length : null }], AUDIOTAB, function (t) { if (t === 'parts' && !T) { toast('Press "Listen and split" first.', 'warn'); return } AUDIOTAB = t; render() }), h('div', { class: 'grow' }), P.audio ? playerBar(parts) : null));
     var pane = AUDIOTAB === 'parts' && T ? partsPane(T, parts) : AUDIOTAB === 'write' ? writePane() : inputsPane(); pane.classList.add('fill'); pg.appendChild(pane);
-    pg.appendChild(nextBar({ label: 'Style', go: 'style' }, T ? { label: 'Next: Prompts', go: 'prompts' } : { label: 'Listen and split first', off: true }));
+    pg.appendChild(nextBar({ label: 'Style', go: 'style' }, T ? { label: 'Next: Prompts', go: 'prompts' } : AUDIOTAB === 'write' ? { label: 'Next: Voice & audio', act: function () { AUDIOTAB = 'inputs'; render() } } : { label: 'Listen and split first', off: true }));
     return pg;
   }
 
@@ -395,26 +402,60 @@
       } }, icon('check'), 'Save blueprint'))),
       h('div', { class: 'fieldgroup' }, h('span', { class: 'label' }, 'Your blueprints'), mine)), actions: [] });
   }
-  function wcfg() { var w = P.write || (P.write = { story: '', words: 328, reply: '' }); if (!w.words) w.words = 328; return w }
+  function wcfg() { var w = P.write || (P.write = { story: '', words: window.SCRIPTW.defaultWords(P.format), reply: '', pick: -1 }); if (!w.words) w.words = window.SCRIPTW.defaultWords(P.format); if (w.pick == null) w.pick = -1; return w }
   function writePane() {
     var Wr = window.SCRIPTW, w = wcfg(), checkBox = h('div', { class: 'stack', style: { gap: '6px' } });
     if (SCRIPTBP === null) loadBps().then(function () { if (STAGE === 'audio' && AUDIOTAB === 'write') render() });
-    var bp = curBp(), five = bp.id === 'nyenz5';
-    var story = h('textarea', { class: 'area', style: { minHeight: '120px' }, placeholder: 'A topic ("the boy who survived sixty-six minutes under ice"), a story, your notes, links or a transcript. The prompt tells the model to research it first and to use only real facts.' }, w.story || '');
-    story.addEventListener('input', function () { w.story = story.value; save() });
-    var custom = h('input', { class: 'input mono', type: 'number', min: 60, max: 3000, step: 5, value: w.words, style: { width: '96px' }, 'aria-label': 'Words' });
+    var bp = curBp(), five = bp.id === 'nyenz5', long = P.format === 'long', L = Wr.lengthsFor(P.format);
+    var sugs = w.sugs || [], pick = sugs[w.pick] || null, topicDone = !!(pick || (w.own && (w.story || '').trim()));
+    function stepHead(n, title, done, extra) { return h('div', { class: 'wr-head' }, h('span', { class: 'wr-n' + (done ? ' done' : '') }, done ? icon('check') : String(n)), h('b', null, title), h('div', { class: 'grow' }), extra || null) }
+    /* step 1 · format */
+    var s1 = h('div', { class: 'fieldgroup wr-step' }, stepHead(1, 'Format', true),
+      h('div', { class: 'row', style: { gap: '10px' } }, seg([{ id: 'short', label: 'Short 9:16' }, { id: 'long', label: 'Long video 16:9' }], P.format, function (f) {
+        if (f === P.format) return; var wasPreset = w.lenMode !== 'custom'; P.format = f; if (wasPreset) w.words = Wr.defaultWords(f); save(true); render() }),
+        h('span', { class: 'muted', style: { fontSize: '12px' } }, long ? 'For YouTube.' : 'For Shorts, TikTok and Reels.')));
+    /* step 2 · topic and 6 ideas */
+    var topic = h('input', { class: 'input', placeholder: 'A broad topic, e.g. Chinese dynasties', value: w.story || '', 'aria-label': 'Topic' });
+    topic.addEventListener('input', function () { w.story = topic.value; save() });
+    function needTopic() { if (topic.value.trim()) return false; topic.classList.remove('field-bad'); void topic.offsetWidth; topic.classList.add('field-bad'); topic.focus(); toast('Write a topic first.', 'warn'); return true }
+    var sugIn = h('textarea', { class: 'area', style: { minHeight: '64px' }, placeholder: 'Paste the reply with the 6 ideas here.' }, w.sugReply || '');
+    var cards = h('div', { class: 'wr-sugs' });
+    function paintSugs() {
+      cards.replaceChildren.apply(cards, (w.sugs || []).map(function (sg, i) { return h('button', { class: 'wr-sug' + (w.pick === i ? ' on' : ''), 'aria-pressed': String(w.pick === i), onclick: function () { w.pick = i; w.own = false; w.sugOpen = false; save(true); render() } },
+        h('b', null, sg.title), sg.hook ? h('span', { class: 'wr-hook' }, '“' + sg.hook + '”') : null, sg.angle ? h('span', { class: 'muted' }, sg.angle) : null, sg.facts ? h('span', { class: 'muted mono wr-facts' }, sg.facts) : null) }));
+    }
+    sugIn.addEventListener('input', function () { w.sugReply = sugIn.value; var l = Wr.parseSuggestions(sugIn.value); if (l.length) { w.sugs = l; w.pick = -1 } save(); paintSugs(); sugNote.textContent = l.length ? l.length + ' ideas. Press the one you want.' : sugIn.value.trim() ? 'No ideas found in that reply yet.' : '' });
+    var sugNote = h('div', { class: 'muted', style: { fontSize: '12px', margin: '6px 0' } }, sugs.length ? sugs.length + ' ideas. Press the one you want.' : '');
+    paintSugs();
+    var s2;
+    if (topicDone && !w.sugOpen) s2 = h('div', { class: 'fieldgroup wr-step' }, stepHead(2, 'Topic', true, h('button', { class: 'btn small', onclick: function () { w.sugOpen = true; render() } }, 'Change')),
+      h('div', { class: 'wr-chosen' }, h('b', null, pick ? pick.title : w.story), pick && pick.angle ? h('div', { class: 'muted', style: { fontSize: '12.5px', marginTop: '3px' } }, pick.angle) : h('div', { class: 'muted', style: { fontSize: '12.5px', marginTop: '3px' } }, pick ? 'Under "' + w.story + '"' : 'Your own topic, as it is')));
+    else s2 = h('div', { class: 'fieldgroup wr-step' }, stepHead(2, 'Topic', false),
+      topic,
+      h('div', { class: 'row', style: { gap: '8px', margin: '8px 0' } },
+        h('button', { class: 'btn primary', onclick: function () { if (needTopic()) return; copyText(Wr.suggestPrompt({ topic: topic.value, format: P.format, words: w.words }), 'The ideas prompt (T01) is copied', 'Paste it into Opus with web search on, then paste the reply here and press the idea you want.') } }, icon('copy'), 'Copy ideas prompt T01'),
+        h('button', { class: 'btn', title: 'Skip the ideas and write about this topic as it is', onclick: function () { if (needTopic()) return; w.own = true; w.pick = -1; w.sugOpen = false; save(true); render() } }, 'Use my topic as it is')),
+      sugIn, sugNote, cards);
+    /* step 3 · length */
+    var mode = w.lenMode === 'custom' ? 'custom' : (L.filter(function (x) { return x.words === w.words })[0] || { id: 'custom' }).id;
+    var secs0 = Math.round(Wr.secs(w.words)), mIn = h('input', { class: 'input mono', type: 'number', min: 0, max: 30, value: Math.floor(secs0 / 60), style: { width: '64px' }, 'aria-label': 'Minutes' }), sIn = h('input', { class: 'input mono', type: 'number', min: 0, max: 59, value: secs0 % 60, style: { width: '64px' }, 'aria-label': 'Seconds' });
     var lenNote = h('div', { class: 'muted', style: { fontSize: '12px', marginTop: '8px' } });
+    function fromCustom() { var t = Math.max(0, +mIn.value || 0) * 60 + Math.max(0, Math.min(59, +sIn.value || 0)); if (t < 20 || t > 1800) { lenNote.textContent = 'Pick between 0:20 and 30:00.'; lenNote.className = 't-warn'; return } w.words = Math.round(t * Wr.WPS); w.lenMode = 'custom'; save(); paintLen(); paintChecks() }
+    [mIn, sIn].forEach(function (x) { x.addEventListener('input', fromCustom) });
+    var s3 = h('div', { class: 'fieldgroup wr-step' }, stepHead(3, 'Length', true),
+      h('div', { class: 'row', style: { gap: '10px' } }, seg(L.map(function (p) { return { id: p.id, label: p.label } }).concat([{ id: 'custom', label: 'Custom' }]), mode, function (id) { var p = L.filter(function (x) { return x.id === id })[0]; if (p) { w.words = p.words; w.lenMode = 'preset' } else w.lenMode = 'custom'; save(true); render() }),
+        mode === 'custom' ? h('span', { class: 'row wr-time', style: { gap: '6px' } }, mIn, h('span', { class: 'muted' }, 'min'), sIn, h('span', { class: 'muted' }, 'sec')) : null), lenNote);
     var beatBox = h('div'); function paintBeats() { var st = Wr.stepTimes(bp, w.words); beatBox.replaceChildren(h('div', { class: 'fl-cap', style: { marginTop: '14px' } }, 'The ' + st.length + (five ? ' beats' : ' steps') + ' for ' + Wr.fmt(Wr.secs(w.words)) + (bp.peak_placement ? ' · peak at ' + Wr.fmt(bp.peak_placement.target_pct / 100 * Wr.secs(w.words)) : '')), h('div', { class: 'stack', style: { gap: '6px' } }, st.map(function (b) { return h('div', { class: 'glass' }, h('div', { class: 'row', style: { gap: '8px' } }, h('span', { class: 'mono', style: { color: 'var(--gold)' } }, b.from + '–' + b.to), h('b', null, b.name), h('span', { class: 'muted mono', style: { marginLeft: 'auto', fontSize: '11.5px' } }, '~' + b.words + ' words · ' + b.intensity + '/10')), h('div', { class: 'muted', style: { fontSize: '12.5px', marginTop: '3px' } }, b.what)) }))) }
-    function paintLen() { paintBeats(); var p = Wr.PRESETS.filter(function (x) { return x.words === w.words })[0]; lenNote.textContent = w.words + ' words ≈ ' + Wr.fmt(Wr.secs(w.words)) + ' with your voice (162 words a minute)' + (p ? ' · ' + p.use : '') + '.' }
-    custom.addEventListener('input', function () { var v = Math.round(+custom.value); if (v >= 60 && v <= 3000) { w.words = v; save(); paintLen(); paintChecks() } });
-    var presetSeg = seg(Wr.PRESETS.map(function (p) { return { id: p.id, label: p.label } }).concat([{ id: 'custom', label: 'Custom' }]), (Wr.PRESETS.filter(function (p) { return p.words === w.words })[0] || { id: 'custom' }).id, function (id) { var p = Wr.PRESETS.filter(function (x) { return x.id === id })[0]; if (p) { w.words = p.words; custom.value = p.words } save(); render() });
-    var reply = h('textarea', { class: 'area', style: { minHeight: '140px' }, placeholder: 'Paste the whole reply here. The app takes the script out of it and checks it against the guide.' }, w.reply || '');
+    function paintLen() { paintBeats(); var p = L.filter(function (x) { return x.words === w.words })[0]; lenNote.className = 'muted'; lenNote.style.fontSize = '12px'; lenNote.textContent = w.words + ' words ≈ ' + Wr.fmt(Wr.secs(w.words)) + ' with your voice (162 words a minute)' + (p && w.lenMode !== 'custom' ? ' · ' + p.use : '') + '.' }
+    /* step 4 · write */
+    var reply = h('textarea', { class: 'area', style: { minHeight: '120px' }, placeholder: 'Paste the whole reply here. The app takes the script out of it and checks it against the guide.' }, w.reply || '');
     var t0 = 0; reply.addEventListener('input', function () { w.reply = reply.value; save(); clearTimeout(t0); t0 = setTimeout(paintChecks, 150) });
-    var useBtn = h('button', { class: 'btn primary', onclick: useIt }, icon('check'), 'Use this script');
+    var useBtn = h('button', { class: 'btn primary', onclick: useIt }, icon('check'), 'Use this script'), status = h('div', { class: 'muted', style: { fontSize: '12.5px', marginTop: '8px' } });
     function paintChecks() {
       var txt = Wr.clean(reply.value); useBtn.disabled = !Wr.words(txt).length;
-      if (!Wr.words(txt).length) { checkBox.replaceChildren(h('div', { class: 'muted', style: { fontSize: '12.5px' } }, 'Paste a reply to check it against the guide.')); return }
+      if (!Wr.words(txt).length) { status.textContent = ''; checkBox.replaceChildren(h('div', { class: 'muted', style: { fontSize: '12.5px' } }, 'Paste a reply to check it against the guide.')); return }
       var r = Wr.check(txt, w.words, { blueprint: bp, plan: Wr.plan(reply.value) });
+      status.textContent = (r.bad ? r.bad + ' to fix' + (r.warn ? ', ' + r.warn + ' to look at' : '') : r.warn ? 'Good · ' + r.warn + ' to look at' : 'Follows the guide') + ' · ' + r.words + ' words · about ' + Wr.fmt(r.secs) + '. Details on the right.'; status.className = r.bad ? 't-bad' : r.warn ? 't-warn' : 't-ok'; status.style.fontSize = '12.5px'; status.style.marginTop = '8px';
       checkBox.replaceChildren.apply(checkBox, [h('div', { class: 'glass' }, h('b', { class: r.bad ? 't-bad' : r.warn ? 't-warn' : 't-ok' }, r.bad ? r.bad + ' to fix' + (r.warn ? ', ' + r.warn + ' to look at' : '') : r.warn ? 'Good · ' + r.warn + ' to look at' : 'Follows the guide'), h('div', { class: 'muted mono', style: { fontSize: '12px', marginTop: '3px' } }, r.words + ' words · about ' + Wr.fmt(r.secs) + ' of speech'))
         ].concat(r.lines.map(function (l) { return h('div', { class: 'wr-check ' + (l.level === 'ok' ? 't-ok' : l.level === 'warn' ? 't-warn' : 't-bad') }, h('span', null, (l.level === 'ok' ? 'PASS ' : l.level === 'warn' ? 'LOOK ' : 'FIX ') + l.label), h('span', { class: 'mono' }, l.val)) })));
     }
@@ -429,18 +470,21 @@
       if (r.bad) { modal({ title: 'The script has ' + r.bad + ' thing' + (r.bad > 1 ? 's' : '') + ' to fix', body: h('div', { class: 'stack', style: { gap: '6px' } }, r.lines.filter(function (l) { return l.level === 'bad' }).map(function (l) { return h('div', { class: 't-bad', style: { fontSize: '13px' } }, l.label + ': ' + l.val) }), h('p', { class: 'muted', style: { fontSize: '12.5px' } }, 'Best: ask the model to fix these and paste the new reply. Or use it as it is.')), actions: [{ label: 'Use it anyway', do: put }] }); return }
       put();
     }
-    var left = h('div', { class: 'card' },
-      h('div', { class: 'fieldgroup' }, h('span', { class: 'label' }, 'Topic or story'), story),
-      h('div', { class: 'fieldgroup' }, h('span', { class: 'label' }, 'Story shape'), h('div', { class: 'row', style: { gap: '10px' } },
+    var s4 = h('div', { class: 'fieldgroup wr-step' + (topicDone ? '' : ' wr-wait') }, stepHead(4, 'Write the script', !!(P.script && P.script.trim() && w.reply && Wr.clean(w.reply).trim() === P.script.trim())),
+      h('div', { class: 'row', style: { gap: '10px', marginBottom: '8px' } },
+        h('button', { class: 'btn primary', onclick: function () { if (!topicDone) { toast('Pick a topic in step 2 first.', 'warn'); return } copyText(Wr.prompt({ words: w.words, story: Wr.storyFor(w.story, pick), blueprint: bp, format: P.format }), 'The script prompt (W01) is copied', 'Paste it into the same Opus chat (web search on), then paste the reply below.') } }, icon('copy'), 'Copy script prompt W01'),
+        h('span', { class: 'muted', style: { fontSize: '12px' } }, topicDone ? 'Same Opus chat is fine.' : 'Pick a topic in step 2 first.')),
+      reply, status, h('div', { class: 'row', style: { gap: '8px', marginTop: '8px' } }, useBtn, h('button', { class: 'btn', onclick: function () { reply.value = ''; w.reply = ''; save(); paintChecks() } }, 'Clear')));
+    /* more options (most people never need them) */
+    var moreOpen = !!w.moreOpen, moreBody = h('div', { style: { display: moreOpen ? '' : 'none', marginTop: '10px' } },
+      h('span', { class: 'label' }, 'Story shape'), h('div', { class: 'row', style: { gap: '10px' } },
         seg(allBps().map(function (b) { return { id: b.id, label: b.id === 'nyenz5' ? '5 beats (true stories)' : b.id === 'rescue8' ? '8 steps (broken-rule rescue)' : b.blueprint_name } }), bp.id, function (id) { w.bp = id; save(); render() }),
         h('button', { class: 'btn small', title: 'Make a blueprint from reference shorts, or manage yours', onclick: blueprintModal }, icon('plus'), 'Blueprints')),
-        h('div', { class: 'muted', style: { fontSize: '12px', marginTop: '6px' } }, bp.archetype_summary)),
-      h('div', { class: 'fieldgroup' }, h('span', { class: 'label' }, 'Length'), h('div', { class: 'row', style: { gap: '10px' } }, presetSeg, h('span', { class: 'row', style: { gap: '6px' } }, custom, h('span', { class: 'muted', style: { fontSize: '12px' } }, 'words'))), lenNote),
-      h('div', { class: 'fieldgroup' }, h('span', { class: 'label' }, 'Prompt'), h('div', { class: 'row', style: { gap: '10px' } },
-        h('button', { class: 'btn primary', onclick: function () { if (!story.value.trim()) { story.classList.remove('field-bad'); void story.offsetWidth; story.classList.add('field-bad'); story.focus(); toast('Write the topic or paste the story first.', 'warn'); return } copyText(Wr.prompt({ words: w.words, story: story.value, blueprint: bp }), 'The script prompt (W01) is copied', 'Paste it into Opus or Sonnet with web search on, then paste the reply below.') } }, icon('copy'), 'Copy script prompt W01'),
-        h('span', { class: 'muted', style: { fontSize: '12px' } }, 'Paste it into Opus or Sonnet with web search on.'))),
-      h('div', { class: 'fieldgroup' }, h('span', { class: 'label' }, 'Reply'), reply, h('div', { class: 'row', style: { gap: '8px', marginTop: '8px' } }, useBtn, h('button', { class: 'btn', onclick: function () { reply.value = ''; w.reply = ''; save(); paintChecks() } }, 'Clear'))));
-    var right = h('div', { class: 'panel' }, h('h2', null, 'Guide checks'), h('p', { class: 'sub' }, 'The NYENZ LEARN guide, the story blueprint and the Zack D. Films lessons, checked on the pasted script.'), checkBox, beatBox);
+      h('div', { class: 'muted', style: { fontSize: '12px', marginTop: '6px' } }, bp.archetype_summary));
+    var moreHead = h('div', { class: 'collapse-head' + (moreOpen ? ' open' : '') }, icon('chev', 'chev'), h('b', null, 'More options'), h('span', { class: 'muted' }, 'Story shape: ' + (five ? '5 beats (default)' : bp.blueprint_name)));
+    moreHead.addEventListener('click', function () { w.moreOpen = !w.moreOpen; save(); render() });
+    var left = h('div', { class: 'card' }, s1, s2, s3, s4, h('div', { class: 'fieldgroup' }, moreHead, moreBody));
+    var right = h('div', { class: 'panel' }, h('h2', null, 'Guide checks'), h('p', { class: 'sub' }, 'The NYENZ LEARN guide, the story shape and the Zack D. Films lessons, checked on the pasted script.'), checkBox, beatBox);
     paintLen(); paintChecks();
     left.classList.add('scrollbox'); right.classList.add('scrollbox');
     return h('div', { class: 'cols fitcols tabpane' }, left, right);

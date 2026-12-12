@@ -86,14 +86,45 @@
     var m = String(text || '').match(/```plan\s*([\s\S]*?)```/) || String(text || '').match(/```json\s*([\s\S]*?)```/); if (!m) return null;
     try { var j = JSON.parse(m[1]); return { planted: (Array.isArray(j.planted) ? j.planted : []).map(function (p) { return { element: String(p.element || p.item || '').slice(0, 60), keyword: String(p.keyword || p.element || '').toLowerCase().split(/[^a-z']+/).filter(function (w) { return w.length > 2 })[0] || '' } }).filter(function (p) { return p.keyword }), hero_name: String(j.hero_name || '').trim(), question: String(j.question || ''), raw: j } } catch (e) { return null }
   };
+  /* ---------- lengths by format (short: your cheat sheet; long: minutes at 162 words a minute) ---------- */
+  W.LONG = [300, 480, 600, 720, 900].map(function (s) { return { id: 'l' + s, label: fmt(s), words: Math.round(s * W.WPS), use: s <= 300 ? 'Short long-form' : s >= 900 ? 'Deep dive' : 'Standard YouTube video' } });
+  W.lengthsFor = function (format) { return format === 'long' ? W.LONG : W.PRESETS };
+  W.defaultWords = function (format) { return format === 'long' ? W.LONG[1].words : 328 };
+  /* ---------- T01: six topic suggestions under a broad topic ---------- */
+  W.suggestPrompt = function (o) {
+    o = o || {}; var long = o.format === 'long', T = W.secs(o.words || W.defaultWords(o.format));
+    return 'PROMPT T01 · SIX STORY IDEAS (NYENZ LEARN)\nYou find stories for NYENZ LEARN, an educational storytelling channel in the style of Zack D. Films: true, surprising, visual stories told as a narrated animation.\n\n' +
+      'BROAD TOPIC: ' + (String(o.topic || '').trim() || '[TOPIC]') + '\nFORMAT: ' + (long ? 'a long YouTube video (16:9), about ' + fmt(T) : 'a YouTube Short / TikTok (9:16), about ' + fmt(T)) + '\n\n' +
+      'Use web search. Give exactly 6 different story ideas inside this topic that would make viewers stop scrolling and watch to the end. Rules:\n' +
+      '- Specific beats general: one event, one person, one object, one strange fact, not a history overview ("the emperor who ate mercury to live forever", not "the Qin dynasty").\n' +
+      '- True and checkable, with a date and a place. Little-known beats famous.\n' +
+      '- Each must be something you can SHOW: objects, places, actions, a number changing.\n' +
+      '- It must fit ' + (long ? 'about ' + fmt(T) + ': enough events for a full story with 3 or 4 turns' : 'about ' + fmt(T) + ': one clear question answered fast') + '.\n' +
+      '- Six different kinds: e.g. a survival story, a strange invention, a deadly mistake, a hidden mechanism or science, a mystery, an unlikely hero.\n' +
+      '- No human voices needed to tell it (it is narrated).\n\n' +
+      'Reply with one ```json code block only:\n```json\n{"suggestions": [{"title": "short title, max 60 characters", "hook": "the first line of the narration: an ultra-specific detail or number", "angle": "what makes it surprising, in one sentence", "facts": "when, where, who (real)", "why": "why people will watch to the end"}]}\n```';
+  };
+  W.parseSuggestions = function (text) {
+    var t = String(text || ''), f = t.match(/```(?:json)?\s*([\s\S]*?)```/), body = f ? f[1] : t, a = body.indexOf('{'), z = body.lastIndexOf('}'), list = null;
+    try { var j = JSON.parse(body.slice(a, z + 1)); list = Array.isArray(j) ? j : j.suggestions || j.ideas || null } catch (e) { }
+    if (!list) { var a2 = body.indexOf('['), z2 = body.lastIndexOf(']'); try { list = JSON.parse(body.slice(a2, z2 + 1)) } catch (e) { } }
+    if (!Array.isArray(list)) { // a plain numbered list
+      list = t.split('\n').map(function (l) { var m = l.match(/^\s*(\d+)[.)]\s+\**(.+?)\**\s*$/); return m ? { title: m[2].replace(/\*\*/g, '') } : null }).filter(Boolean);
+    }
+    return list.map(function (s) { s = typeof s === 'string' ? { title: s } : s || {}; return { title: String(s.title || s.name || '').slice(0, 90), hook: String(s.hook || '').slice(0, 240), angle: String(s.angle || s.summary || '').slice(0, 300), facts: String(s.facts || '').slice(0, 240), why: String(s.why || '').slice(0, 240) } }).filter(function (s) { return s.title }).slice(0, 8);
+  };
+  W.storyFor = function (topic, s) {
+    if (!s) return String(topic || '');
+    return 'Broad topic: ' + topic + '\nChosen story: ' + s.title + (s.hook ? '\nIdea for the first line: ' + s.hook : '') + (s.angle ? '\nThe angle: ' + s.angle : '') + (s.facts ? '\nThe facts to check: ' + s.facts : '') + (s.why ? '\nWhy people watch: ' + s.why : '');
+  };
   W.prompt = function (o) {
-    o = o || {}; var n = Math.max(60, Math.min(3000, Math.round(o.words || 328))), T = W.secs(n), long = n > 400;
+    o = o || {}; var n = Math.max(60, Math.min(5000, Math.round(o.words || 328))), T = W.secs(n), long = n > 400;
     var bp = o.blueprint || W.BLUEPRINTS[0], five = bp.id === 'nyenz5', lr = bp.language_rules, fr = bp.foreshadowing_rules;
     var beats = W.stepTimes(bp, n).map(function (b) { return b.n + '. ' + (five ? 'Beat ' + b.n + ' — ' : '') + b.name + ' (' + b.from + '–' + b.to + ', about ' + b.words + ' words, intensity ' + b.intensity + '/10): ' + b.what + (/\.$/.test(b.what) ? '' : '.') + (b.constraints && b.constraints.length ? ' ' + b.constraints.join(' ') : '') }).join('\n');
     return 'PROMPT W01 · NARRATION SCRIPT (NYENZ LEARN)\n\n' +
       'Role: You are a viral short-form documentary scriptwriter for an educational storytelling channel called NYENZ LEARN.\n\n' +
       'Task: Rewrite the story below into a high-retention narration script formatted strictly for a Text-To-Speech (TTS) voiceover generator.\n\n' +
-      'Target Length: Exactly ' + n + ' words (about ' + fmt(T) + ' — the voice reads about 162 words per minute, 2.7 words per second). Count your words before you answer and fix the script if it is more than 10 words off.\n\n' +
+      (o.format ? 'Format: ' + (o.format === 'long' ? 'a long YouTube video (16:9)' : 'a YouTube Short / TikTok (9:16)') + '.\n\n' : '') + 'Target Length: Exactly ' + n + ' words (about ' + fmt(T) + ' — the voice reads about 162 words per minute, 2.7 words per second). Count your words before you answer and fix the script if it is more than 10 words off.\n\n' +
       'STEP 0 · RESEARCH FIRST (use web search). If the source is a topic or a short story, research it: the real people, the exact date and place, the real numbers, the science behind it. For a true story use only facts you can confirm; never invent names, numbers or quotes, and if two sources disagree use the most reliable one. For an invented world (a story idea), invent freely but keep the physics believable.\n\n' +
       'Style & Pacing Rules:\n' +
       '1. The Cold Open Hook: Start immediately with a bizarre, ultra-specific physical detail, number, or object (e.g., "Seven degrees Celsius." or "One loose shoelace."). Never start with "Imagine...", "Have you ever...", or "In this video...".\n' +

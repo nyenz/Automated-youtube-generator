@@ -7,7 +7,7 @@ const promptOf=t=>t.includes('</project_file>')?t.slice(t.indexOf('</project_fil
 const toasts=async()=>(await p.locator('.toast').allInnerTexts()).join(' | ');
 const clear=()=>p.evaluate(()=>document.querySelectorAll('.toast').forEach(t=>t.remove()));
 async function paste(btnText,text){await clear();await p.click('button:has-text("'+btnText+'")');await p.fill('.modal textarea',text);await p.click('.modal .btn.primary');await p.waitForSelector('.veil',{state:'detached',timeout:60000});await p.waitForTimeout(300)}
-async function newVideo(name,script,audio){await p.goto('http://localhost:8125/');await p.waitForTimeout(700);await p.click('.newcard');await p.fill('.modal input',name);await p.press('.modal input','Enter');await p.waitForTimeout(700);await p.click('text=Use Gilded');await p.waitForTimeout(600);
+async function newVideo(name,script,audio){await p.goto('http://localhost:8125/');await p.waitForTimeout(700);await p.click('.newcard');await p.fill('.modal input',name);await p.press('.modal input','Enter');await p.waitForTimeout(700);await p.click('text=Use Gilded');await p.waitForTimeout(600);await p.click('.tabs button:has-text("Voice & audio")');await p.waitForTimeout(300);
  await p.fill('textarea',fs.readFileSync(SP+'/'+script,'utf8'));await p.setInputFiles('input[type=file]',SP+'/'+audio);await p.waitForTimeout(1200);await p.click('text=Listen and split into parts');await p.waitForSelector('.tl',{timeout:120000});await p.waitForTimeout(500)}
 await newVideo('Pipeline','script-long.txt','long.wav');
 await p.addScriptTag({path:SP+'/fixtures.js'});
