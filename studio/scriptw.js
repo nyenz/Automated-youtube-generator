@@ -90,19 +90,29 @@
   W.LONG = [300, 480, 600, 720, 900].map(function (s) { return { id: 'l' + s, label: fmt(s), words: Math.round(s * W.WPS), use: s <= 300 ? 'Short long-form' : s >= 900 ? 'Deep dive' : 'Standard YouTube video' } });
   W.lengthsFor = function (format) { return format === 'long' ? W.LONG : W.PRESETS };
   W.defaultWords = function (format) { return format === 'long' ? W.LONG[1].words : 328 };
-  /* ---------- T01: six topic suggestions under a broad topic ---------- */
+  /* ---------- T01: the story finder, an interactive session in one chat (angles -> 6 stories -> one finished story) ---------- */
   W.suggestPrompt = function (o) {
-    o = o || {}; var long = o.format === 'long', T = W.secs(o.words || W.defaultWords(o.format));
-    return 'PROMPT T01 · SIX STORY IDEAS (NYENZ LEARN)\nYou find stories for NYENZ LEARN, an educational storytelling channel in the style of Zack D. Films: true, surprising, visual stories told as a narrated animation.\n\n' +
-      'BROAD TOPIC: ' + (String(o.topic || '').trim() || '[TOPIC]') + '\nFORMAT: ' + (long ? 'a long YouTube video (16:9), about ' + fmt(T) : 'a YouTube Short / TikTok (9:16), about ' + fmt(T)) + '\n\n' +
-      'Use web search. Give exactly 6 different story ideas inside this topic that would make viewers stop scrolling and watch to the end. Rules:\n' +
-      '- Specific beats general: one event, one person, one object, one strange fact, not a history overview ("the emperor who ate mercury to live forever", not "the Qin dynasty").\n' +
-      '- True and checkable, with a date and a place. Little-known beats famous.\n' +
-      '- Each must be something you can SHOW: objects, places, actions, a number changing.\n' +
-      '- It must fit ' + (long ? 'about ' + fmt(T) + ': enough events for a full story with 3 or 4 turns' : 'about ' + fmt(T) + ': one clear question answered fast') + '.\n' +
-      '- Six different kinds: e.g. a survival story, a strange invention, a deadly mistake, a hidden mechanism or science, a mystery, an unlikely hero.\n' +
-      '- No human voices needed to tell it (it is narrated).\n\n' +
-      'Reply with one ```json code block only:\n```json\n{"suggestions": [{"title": "short title, max 60 characters", "hook": "the first line of the narration: an ultra-specific detail or number", "angle": "what makes it surprising, in one sentence", "facts": "when, where, who (real)", "why": "why people will watch to the end"}]}\n```';
+    o = o || {}; var long = o.format === 'long', n = o.words || W.defaultWords(o.format), T = W.secs(n), topic = String(o.topic || '').trim() || '[TOPIC]';
+    var fit = long ? 'a long YouTube video (16:9) of about ' + fmt(T) + ' (' + n + ' words of narration). A story for this length needs enough real events for 3 or 4 turns: a setup, rising trouble, a big turn near the middle, a race or climax, and an ending that lands. It needs a new small question about every minute.'
+      : 'a YouTube Short / TikTok (9:16) of about ' + fmt(T) + ' (' + n + ' words of narration). A story for this length is ONE clear question answered fast: one strange fact, one turn, one sharp ending.';
+    return 'PROMPT T01 · STORY FINDER (NYENZ LEARN)\n' +
+      'We are going to choose ONE story for a narrated NYENZ LEARN video together, in this chat, in 3 rounds. NYENZ LEARN tells true, surprising, visual stories like Zack D. Films: animated, narrated, no talking heads.\n\n' +
+      'BROAD TOPIC: ' + topic + '\nTHE VIDEO: ' + fit + '\nKeep this length in mind in every round: only offer stories that fit it.\n\n' +
+      'HOW THIS SESSION WORKS (follow it exactly):\n' +
+      '- Do ONE round per reply, then STOP and wait for my choice. Never skip a round, never choose for me, never write the script.\n' +
+      '- Show the choices as tappable options if you have a tool for that (a choice / poll / ask-the-user widget). If you do not, show a numbered list and end your reply with: "Reply with a number."\n' +
+      '- Use web search in every round. Only real, checkable events, with a date and a place. Little-known beats famous. Specific beats general (one event, one person, one object, not an overview).\n' +
+      '- Rank everything by how likely it is to get views and be watched to the end: unique, strange, high stakes, easy to show in pictures, and it needs no human voices to tell.\n\n' +
+      'ROUND 1 · ANGLES. Research "' + topic + '" and give me 10 angles to look at it from, each with a short label and one line of what kind of stories live there. For example: War, Founding, One person, A clever trick or invention, Weird but true, Disaster, Mystery, Betrayal or crime, Hidden science, Survival. Adapt them to the topic. Say for each one if it has stories that fit ' + fmt(T) + '. Then stop and let me choose.\n\n' +
+      'ROUND 2 · SIX STORIES. For the angle I choose, research and give 6 specific true stories that fit ' + fmt(T) + '. For each: a title (60 characters at most); the hook (the first line of the narration: an ultra-specific detail or number); "what the story is about": 3 to 5 sentences in order (the setup, the trouble, the turn, the climax, the ending); the facts (when, where, who); why it will go viral; and why it fits ' + fmt(T) + ' (enough events, or one sharp twist). Then stop and let me choose.\n\n' +
+      'ROUND 3 · THE FINISHED STORY. For the story I choose, check the facts again with web search, then reply with ONLY this block, ready to paste into my app:\n```json\n{"chosen_story": {"title": "", "angle": "", "hook": "", "breakdown": "5 to 8 sentences, the whole story in order, with the real details", "key_facts": ["date", "place", "people", "numbers"], "sources": ["links"], "why_viral": "", "length_fit": "why it fits ' + fmt(T) + '"}}\n```\n\n' +
+      'Start now with ROUND 1.';
+  };
+  /* what came back: the finished story (round 3), or a list of stories (round 2) */
+  W.parseStory = function (text) {
+    var t = String(text || ''), f = t.match(/```(?:json)?\s*([\s\S]*?)```/), body = f ? f[1] : t, a = body.indexOf('{'), z = body.lastIndexOf('}');
+    try { var j = JSON.parse(body.slice(a, z + 1)), c = j.chosen_story || (j.title && j.breakdown ? j : null); if (c) return { title: String(c.title || '').slice(0, 90), angle: String(c.angle || '').slice(0, 80), hook: String(c.hook || '').slice(0, 240), breakdown: String(c.breakdown || c.angle_text || '').slice(0, 1600), facts: (Array.isArray(c.key_facts) ? c.key_facts.join(' · ') : String(c.key_facts || c.facts || '')).slice(0, 400), sources: (Array.isArray(c.sources) ? c.sources : []).map(String).slice(0, 8), why: String(c.why_viral || c.why || '').slice(0, 300), fit: String(c.length_fit || '').slice(0, 300) } } catch (e) { }
+    return null;
   };
   W.parseSuggestions = function (text) {
     var t = String(text || ''), f = t.match(/```(?:json)?\s*([\s\S]*?)```/), body = f ? f[1] : t, a = body.indexOf('{'), z = body.lastIndexOf('}'), list = null;
@@ -115,7 +125,7 @@
   };
   W.storyFor = function (topic, s) {
     if (!s) return String(topic || '');
-    return 'Broad topic: ' + topic + '\nChosen story: ' + s.title + (s.hook ? '\nIdea for the first line: ' + s.hook : '') + (s.angle ? '\nThe angle: ' + s.angle : '') + (s.facts ? '\nThe facts to check: ' + s.facts : '') + (s.why ? '\nWhy people watch: ' + s.why : '');
+    return 'Broad topic: ' + topic + '\nChosen story: ' + s.title + (s.angle ? '\nThe angle: ' + s.angle : '') + (s.hook ? '\nIdea for the first line: ' + s.hook : '') + (s.breakdown ? '\nWhat the story is about: ' + s.breakdown : '') + (s.facts ? '\nThe facts to check: ' + s.facts : '') + (s.sources && s.sources.length ? '\nSources: ' + s.sources.join(' ') : '') + (s.why ? '\nWhy people watch: ' + s.why : '') + (s.fit ? '\nWhy it fits the length: ' + s.fit : '');
   };
   W.prompt = function (o) {
     o = o || {}; var n = Math.max(60, Math.min(5000, Math.round(o.words || 328))), T = W.secs(n), long = n > 400;

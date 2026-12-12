@@ -39,25 +39,26 @@ ok(await p.locator('.side .stage.done:has-text("Style") svg').count()===1&&/Gild
 ok(/1 · Write the script/.test(await p.locator('.tabs button[aria-selected="true"], .tabs button.on').first().innerText().catch(()=>''))||(await p.locator('.wr-step').count())===4,'a new video opens on Write the script (4 steps)');
 // step 1 format
 await p.click('.wr-step >> nth=0 >> button:has-text("Long video 16:9")');await p.waitForTimeout(300);
-ok(/Long video, 16:9/.test(await p.locator('.side').innerText())&&/8:00/.test(await p.locator('.wr-step').nth(2).innerText()),'step 1: Long video is shown here and in the sidebar; lengths switch to long ones (8:00 default)');
-ok(/1296 words ≈ 8:00/.test(await p.locator('.wr-step').nth(2).innerText()),'long default: 8:00 = 1296 words');
+ok(/Long video, 16:9/.test(await p.locator('.side').innerText())&&/8:00/.test(await p.locator('.wr-step').nth(1).innerText()),'step 1: Long video is shown here and in the sidebar; lengths switch to long ones (8:00 default)');
+ok(/1296 words ≈ 8:00/.test(await p.locator('.wr-step').nth(1).innerText())&&/Length/.test(await p.locator('.wr-step').nth(1).innerText())&&/Topic/.test(await p.locator('.wr-step').nth(2).innerText()),'step 2 is Length, step 3 is Topic; long default 8:00 = 1296 words');
 // step 2 topic and ideas
-await p.click('button:has-text("Copy ideas prompt T01")');ok(/Write a topic first/.test(await toasts()),'asks for a topic first');
-await p.fill('.wr-step >> nth=1 >> input','Chinese dynasties');await clear();await p.click('button:has-text("Copy ideas prompt T01")');await p.waitForTimeout(300);
-const tp=await p.evaluate(()=>navigator.clipboard.readText());ok(/SIX STORY IDEAS/.test(tp)&&/Chinese dynasties/.test(tp)&&/long YouTube video \(16:9\), about 8:00/.test(tp)&&/exactly 6/.test(tp)&&/web search/.test(tp),'T01: topic, format and length, 6 ideas, web search');
-await p.click('button:has-text("Copy script prompt W01")');ok(/Pick a topic in step 2 first/.test(await toasts()),'the script prompt waits for a topic');
+await p.click('button:has-text("Copy story finder T01")');ok(/Write a topic first/.test(await toasts()),'asks for a topic first');
+await p.fill('.wr-step >> nth=2 >> input','Chinese dynasties');await clear();await p.click('button:has-text("Copy story finder T01")');await p.waitForTimeout(300);
+const tp=await p.evaluate(()=>navigator.clipboard.readText());ok(/STORY FINDER/.test(tp)&&/Chinese dynasties/.test(tp)&&/long YouTube video \(16:9\) of about 8:00/.test(tp)&&/ROUND 1 · ANGLES/.test(tp)&&/10 angles/.test(tp)&&/ROUND 2 · SIX STORIES/.test(tp)&&/ROUND 3 · THE FINISHED STORY/.test(tp)&&/STOP and wait for my choice/.test(tp)&&/tappable options/.test(tp)&&/Reply with a number/.test(tp)&&/chosen_story/.test(tp)&&/Start now with ROUND 1/.test(tp),'T01: one chat in 3 rounds (10 angles, 6 stories, finished story), stops for my choice each round, knows the length');
+await p.click('button:has-text("Copy script prompt W01")');ok(/Choose the story in step 3 first/.test(await toasts()),'the script prompt waits for the story');
 const IDEAS={suggestions:[1,2,3,4,5,6].map(i=>({title:'Idea '+i+(i===3?': the emperor who drank mercury':''),hook:'Hook '+i,angle:'Angle '+i,facts:'210 BC, Xianyang',why:'Why '+i}))};
-await p.fill('.wr-step >> nth=1 >> textarea','Here are six:\n```json\n'+JSON.stringify(IDEAS)+'\n```');await p.waitForTimeout(400);
+await p.fill('.wr-step >> nth=2 >> textarea','Here are six:\n```json\n'+JSON.stringify(IDEAS)+'\n```');await p.waitForTimeout(400);
 ok(await p.locator('.wr-sug').count()===6,'the 6 ideas show as cards');
-await p.locator('.wr-sug').nth(2).click();await p.waitForTimeout(400);
-ok(/the emperor who drank mercury/.test(await p.locator('.wr-step').nth(1).innerText())&&await p.locator('.wr-step >> nth=1 >> .wr-n.done').count()===1,'pick one: step 2 closes with a check and shows the pick');
+const FIN={chosen_story:{title:'The emperor who drank mercury',angle:'Weird but true',hook:'Hook 3',breakdown:'Qin Shi Huang wanted to live forever. His doctors gave him mercury pills. He died on a journey in 210 BC.',key_facts:['210 BC','Shaqiu'],sources:['https://example.com/qin'],why_viral:'Why 3',length_fit:'enough events'}};
+await p.fill('.wr-step >> nth=2 >> textarea','Final:\n```json\n'+JSON.stringify(FIN)+'\n```');await p.waitForTimeout(600);
+ok(/Story in: The emperor who drank mercury/.test(await toasts())&&/The emperor who drank mercury/.test(await p.locator('.wr-step').nth(2).innerText())&&/His doctors gave him mercury pills/.test(await p.locator('.wr-step').nth(2).innerText())&&await p.locator('.wr-step >> nth=2 >> .wr-n.done').count()===1,'paste the finished story: step 3 closes with a check and shows the story');
 // step 3 length: custom works
-await p.click('.wr-step >> nth=2 >> button:has-text("Custom")');await p.waitForTimeout(300);
+await p.click('.wr-step >> nth=1 >> button:has-text("Custom")');await p.waitForTimeout(300);
 await p.fill('.wr-time input >> nth=0','6');await p.fill('.wr-time input >> nth=1','30');await p.waitForTimeout(300);
-ok(/1053 words ≈ 6:30/.test(await p.locator('.wr-step').nth(2).innerText())&&/for 6:30/i.test(await p.locator('.panel').innerText()),'custom length 6:30 = 1053 words; the beats follow');
+ok(/1053 words ≈ 6:30/.test(await p.locator('.wr-step').nth(1).innerText())&&/for 6:30/i.test(await p.locator('.panel').innerText()),'custom length 6:30 = 1053 words; the beats follow');
 // step 4
 await clear();await p.click('button:has-text("Copy script prompt W01")');await p.waitForTimeout(300);const cp=await p.evaluate(()=>navigator.clipboard.readText());
-ok(/Exactly 1053 words/.test(cp)&&/long YouTube video \(16:9\)/.test(cp)&&/Chosen story: Idea 3: the emperor who drank mercury/.test(cp)&&/Hook 3/.test(cp)&&/re-hook/.test(cp),'W01: the picked idea, the custom length, the format, re-hooks for long');
+ok(/Exactly 1053 words/.test(cp)&&/long YouTube video \(16:9\)/.test(cp)&&/Chosen story: The emperor who drank mercury/.test(cp)&&/Hook 3/.test(cp)&&/His doctors gave him mercury pills/.test(cp)&&/example.com\/qin/.test(cp)&&/re-hook/.test(cp),'W01: the picked idea, the custom length, the format, re-hooks for long');
 const reply=()=>p.locator('.wr-step >> nth=3 >> textarea');
 await reply().fill('Imagine a boy. [VISUAL: ice] He was 7 years old. Subscribe!');await p.waitForTimeout(400);
 ok(/to fix/.test(await p.locator('.panel').innerText())&&await p.locator('.wr-check.t-bad').count()>=3&&/Details on the right/.test(await p.locator('.wr-step').nth(3).innerText()),'checks: a short summary under the reply, details on the right');
@@ -80,12 +81,12 @@ await p.click('button:has-text("Blueprints")');await p.waitForTimeout(300);
 await p.click('.modal button:has-text("Copy blueprint prompt B01")');ok(/Paste at least one link/.test(await toasts()),'blueprint prompt asks for references first');
 await p.keyboard.press('Escape');await p.waitForTimeout(300);
 // change the topic again
-await p.click('.wr-step >> nth=1 >> button:has-text("Change")');await p.waitForTimeout(300);ok(await p.locator('.wr-sug').count()===6&&await p.locator('.wr-sug.on').count()===1,'Change reopens the ideas with the pick marked');
-await p.click('button:has-text("Use my topic as it is")');await p.waitForTimeout(300);ok(/Your own topic, as it is/.test(await p.locator('.wr-step').nth(1).innerText()),'use my own topic as it is');
+await p.click('.wr-step >> nth=2 >> button:has-text("Change")');await p.waitForTimeout(300);ok(await p.locator('.wr-step >> nth=2 >> input').isVisible(),'Change reopens the topic step');
+await p.click('button:has-text("Use my topic as it is")');await p.waitForTimeout(300);ok(/Your own topic, as it is/.test(await p.locator('.wr-step').nth(2).innerText()),'use my own topic as it is');
 // kept
 await p.reload();await p.waitForTimeout(1200);
 const kept=await p.evaluate(()=>STORE.list().then(a=>{const P=a.filter(x=>x.name==='Script test')[0];return {s:P.script.slice(0,18),f:P.format,st:P.write.story,own:P.write.own,n:P.write.sugs.length,lm:P.write.lenMode}}));
-ok(kept.s==='Sixty-six minutes.'&&kept.f==='long'&&kept.st==='Chinese dynasties'&&kept.own===true&&kept.n===6&&kept.lm==='custom','kept after reload (script, format, topic, ideas, custom length)');
+ok(kept.s==='Sixty-six minutes.'&&kept.f==='long'&&kept.st==='Chinese dynasties'&&kept.own===true&&kept.n===1&&kept.lm==='custom','kept after reload (script, format, topic, ideas, custom length)');
 await p.click('.tabs button:has-text("Write the script")').catch(()=>{});await p.waitForTimeout(400);
 ok(await p.evaluate(()=>{const m=document.querySelector('.main');return m.scrollHeight<=m.clientHeight+2}),'page fits the window');
 await p.screenshot({path:SP+'/script-write-desktop.png'});
