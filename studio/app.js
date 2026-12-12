@@ -490,18 +490,124 @@
     left.classList.add('scrollbox'); right.classList.add('scrollbox');
     return h('div', { class: 'cols fitcols tabpane' }, left, right);
   }
+  /* ================= narration in parts: several audio files of one video, joined into one ================= */
+  var PARTPLAY = null, JOINING = false;
+  function audioParts() { return P.audioParts && P.audioParts.length ? P.audioParts : (P.audio ? [{ name: P.audio.name, size: P.audio.size, type: P.audio.type, duration: P.audio.duration, key: P.id + ':audio', legacy: true }] : []) }
+  function isAudio(f) { return /^audio\//.test(f.type) || /\.(wav|mp3|m4a|ogg|webm|aac|flac)$/i.test(f.name) }
+  function partKey() { return P.id + ':audio:p:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) }
+  /* make sure every part has its own copy (the old single file becomes part 1) */
+  function ownParts() {
+    var list = audioParts();
+    if (!list.length || !list[0].legacy) return Promise.resolve(list.slice());
+    var k = partKey();
+    return S.getBlob(P.id + ':audio').then(function (b) { if (!b) return []; return S.putBlob(k, b).then(function () { var x = Object.assign({}, list[0]); delete x.legacy; x.key = k; return [x] }) });
+  }
+  function addAudioParts(files, replaceAt) {
+    files = Array.prototype.slice.call(files || []);
+    var bad = files.filter(function (f) { return !isAudio(f) }); if (bad.length) { toast(bad[0].name + ' is not audio. Pick WAV, MP3 or M4A files.', 'bad'); return Promise.resolve() }
+    if (!files.length) return Promise.resolve();
+    if (replaceAt == null && !audioParts().length && files.length === 1) { takeAudio(files[0]); return Promise.resolve() } // one file: exactly as before
+    files.sort(function (a, b) { return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }) });
+    return ownParts().then(function (list) {
+      return files.reduce(function (pr, f) { return pr.then(function (acc) { var k = partKey(); return S.putBlob(k, f).then(function () { acc.push({ name: f.name, size: f.size, type: f.type, key: k }); return acc }) }) }, Promise.resolve([])).then(function (added) {
+        var old = null;
+        if (replaceAt != null) { old = list[replaceAt]; list.splice(replaceAt, 1, added[0]) } else list = list.concat(added);
+        P.audioParts = list;
+        return joinAudio().then(function () { if (old && old.key && old.key !== P.id + ':audio') S.delBlob && S.delBlob(old.key) });
+      });
+    }).catch(function (e) { JOINING = false; render(); toast('The audio parts could not be added: ' + (e && e.message || e) + '.', 'bad', 9000) });
+  }
+  /* join: trim the silence at the ends, match the loudness of every part, 0.6 s pause between parts, one WAV (44.1 kHz mono) */
+  function joinAudio() {
+    var list = P.audioParts || [];
+    if (!list.length) { P.audio = null; P.audioParts = null; return save(true).then(render) }
+    JOINING = true; render();
+    var had = !!P.timing;
+    function done(blob, dur, name, meta) {
+      return S.putBlob(P.id + ':audio', blob).then(function () {
+        P.audio = { name: name, size: blob.size, type: blob.type || 'audio/wav', duration: Math.round(dur * 100) / 100, parts: list.length };
+        if (had) { S.snapshot(P, 'Before new audio parts'); P.timing = null; P.cuts = [] }
+        JOINING = false; loadAudio(); return save(true);
+      }).then(function () { render(); toast(list.length === 1 ? 'Audio ready.' : 'Joined ' + list.length + ' parts into one narration (' + fmtLen(dur) + ')' + (meta || '') + '.' + (had ? ' Press "Listen and split" again.' : ''), 'ok', 9000) });
+    }
+    if (list.length === 1) return S.getBlob(list[0].key).then(function (b) { return probeDur(b).then(function (d) { list[0].duration = d; return done(b, d, list[0].name) }) });
+    var dec = new OfflineAudioContext(1, 1, 44100);
+    return Promise.all(list.map(function (p) { return S.getBlob(p.key).then(function (b) { if (!b) throw new Error(p.name + ' is missing; add it again'); return b.arrayBuffer() }).then(function (ab) { return dec.decodeAudioData(ab) }) })).then(function (bufs) {
+      var info = bufs.map(function (b) {
+        var d = b.getChannelData(0), n = d.length, sr = b.sampleRate, pk = 0, i; for (i = 0; i < n; i++) pk = Math.max(pk, Math.abs(d[i]));
+        var thr = pk * .02, w = Math.max(1, Math.floor(sr * .01)), first = 0, last = n, levels = [];
+        for (i = 0; i + w <= n; i += w) { var e = 0; for (var j = i; j < i + w; j++) e += d[j] * d[j]; var r = Math.sqrt(e / w); if (r > thr) { if (!first) first = i || 1; last = i + w } if (r > pk * .05) levels.push(r) }
+        var a = Math.max(0, (first || 1) / sr - .08), z = Math.min(b.duration, last / sr + .15), lv = levels.length ? levels.reduce(function (x, y) { return x + y }, 0) / levels.length : pk;
+        return { buf: b, a: a, len: Math.max(.05, z - a), lv: lv || 1e-6 };
+      });
+      var sorted = info.map(function (x) { return x.lv }).sort(function (x, y) { return x - y }), target = sorted[sorted.length >> 1], gap = .6, total = 0;
+      info.forEach(function (x, i) { x.gain = Math.max(.5, Math.min(3, target / x.lv)); x.at = total; total += x.len + (i < info.length - 1 ? gap : 0); list[i].duration = Math.round(x.buf.duration * 100) / 100; list[i].gain = Math.round(x.gain * 100) / 100 });
+      var ctx = new OfflineAudioContext(1, Math.ceil(total * 44100), 44100);
+      info.forEach(function (x) { var s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = x.buf; g.gain.value = x.gain; s.connect(g); g.connect(ctx.destination); s.start(x.at, x.a, x.len) });
+      return ctx.startRendering().then(function (out) {
+        var d = out.getChannelData(0), pk = 0, i; for (i = 0; i < d.length; i++) pk = Math.max(pk, Math.abs(d[i]));
+        if (pk > .89) for (i = 0; i < d.length; i++) d[i] *= .89 / pk; // never clip
+        var moved = info.filter(function (x) { return Math.abs(x.gain - 1) > .12 }).length;
+        return done(window.FORGE.wav(out), out.duration, 'Narration · ' + list.length + ' parts joined', moved ? ', loudness matched' : '');
+      });
+    }).catch(function (e) { JOINING = false; render(); toast('The parts could not be joined: ' + (e && e.message || e) + '. Check that every file plays.', 'bad', 10000) });
+  }
+  function probeDur(blob) { return new Promise(function (res) { var a = new Audio(), u = URL.createObjectURL(blob); a.preload = 'metadata'; a.src = u; a.onloadedmetadata = function () { URL.revokeObjectURL(u); res(isFinite(a.duration) ? a.duration : 0) }; a.onerror = function () { URL.revokeObjectURL(u); res(0) } }) }
+  function playPart(p, btn) {
+    if (PARTPLAY && PARTPLAY.key === p.key) { PARTPLAY.el.pause(); PARTPLAY = null; render(); return }
+    if (PARTPLAY) PARTPLAY.el.pause();
+    S.getBlob(p.key).then(function (b) { if (!b) { toast('That part is missing. Replace it.', 'bad'); return } var el = new Audio(URL.createObjectURL(b)); PARTPLAY = { key: p.key, el: el }; el.onended = function () { PARTPLAY = null; render() }; el.play().catch(function () { PARTPLAY = null; toast('This browser could not play that part.', 'bad') }); render() });
+  }
+  function partsBox() {
+    var list = audioParts(); if (!list.length) return null;
+    var add = h('input', { type: 'file', multiple: true, accept: 'audio/*,.wav,.mp3,.m4a,.ogg,.webm', class: 'hidden-file', 'aria-label': 'Add audio parts' });
+    add.addEventListener('change', function () { if (add.files.length) addAudioParts(add.files) });
+    function move(i, d) { ownParts().then(function (l) { var j = i + d; if (j < 0 || j >= l.length) return; var t = l[i]; l[i] = l[j]; l[j] = t; P.audioParts = l; joinAudio() }) }
+    return h('div', { class: 'ap-box' },
+      h('div', { class: 'row', style: { gap: '8px' } }, h('b', { style: { fontSize: '12.5px' } }, list.length > 1 ? 'Audio parts, joined in this order' : 'Long video? Add the next part'), h('div', { class: 'grow' }),
+        JOINING ? h('span', { class: 't-warn', style: { fontSize: '12px' } }, 'Joining…') : null,
+        h('button', { class: 'btn small', disabled: JOINING ? true : null, title: 'Add part 2, part 3… of the same narration', onclick: function () { add.click() } }, icon('plus'), 'Add part'), add),
+      list.length > 1 ? h('div', { class: 'ap-list' }, list.map(function (p, i) {
+        var rep = h('input', { type: 'file', accept: 'audio/*,.wav,.mp3,.m4a,.ogg,.webm', class: 'hidden-file', 'aria-label': 'Replace part ' + (i + 1) });
+        rep.addEventListener('change', function () { if (rep.files[0]) addAudioParts([rep.files[0]], i) });
+        var on = PARTPLAY && PARTPLAY.key === p.key;
+        return h('div', { class: 'ap-row' }, h('span', { class: 'mono ap-n' }, String(i + 1)),
+          h('button', { class: 'btn small', 'aria-label': on ? 'Stop' : 'Play part ' + (i + 1), title: on ? 'Stop' : 'Hear this part', onclick: function () { playPart(p) } }, icon(on ? 'stop' : 'play')),
+          h('div', { style: { minWidth: 0, flex: 1 } }, h('div', { class: 'nm' }, p.name), h('div', { class: 'muted mono', style: { fontSize: '11px' } }, (p.duration ? fmtLen(p.duration) : '') + (p.gain && Math.abs(p.gain - 1) > .12 ? ' · loudness ×' + p.gain : ''))),
+          h('button', { class: 'btn small', disabled: i === 0 || JOINING ? true : null, 'aria-label': 'Move up', title: 'Move up', onclick: function () { move(i, -1) } }, h('span', { style: { display: 'inline-flex', transform: 'rotate(-90deg)' } }, icon('chev'))),
+          h('button', { class: 'btn small', disabled: i === list.length - 1 || JOINING ? true : null, 'aria-label': 'Move down', title: 'Move down', onclick: function () { move(i, 1) } }, h('span', { style: { display: 'inline-flex', transform: 'rotate(90deg)' } }, icon('chev'))),
+          h('button', { class: 'btn small', disabled: JOINING ? true : null, title: 'Put a new recording in place of this part', onclick: function () { rep.click() } }, 'Replace'), rep,
+          h('button', { class: 'btn small danger', disabled: JOINING ? true : null, 'aria-label': 'Remove part ' + (i + 1), title: 'Remove this part', onclick: function () {
+            modal({ title: 'Remove part ' + (i + 1) + ' (' + p.name + ')?', body: h('p', { style: { fontSize: '13px' } }, 'The other parts are joined again without it.'), actions: [{ label: 'Remove it', danger: true, primary: true, do: function () { ownParts().then(function (l) { var gone = l.splice(i, 1)[0]; P.audioParts = l; return joinAudio().then(function () { if (gone && S.delBlob) S.delBlob(gone.key) }) }) } }] });
+          } }, icon('trash')));
+      })) : h('div', { class: 'muted', style: { fontSize: '12px', marginTop: '4px' } }, 'If your voice tool spoils long texts, make the voice in parts (see "Voice it in parts" above) and add them here in order. The app joins them into one narration.'));
+  }
+  /* the script cut into voice parts of about 2.5 minutes, each ready to copy into the voice tool */
+  function voicePartsBox(text) {
+    var Wr = window.SCRIPTW; if (!Wr) return null;
+    var n = Wr.words(text).length, max = P.voiceMax || 405; if (n < 430) return null;
+    var vp = Wr.voiceParts(text, max), open = P.voiceOpen !== false;
+    var head = h('div', { class: 'collapse-head' + (open ? ' open' : '') }, icon('chev', 'chev'), h('b', null, 'Voice it in parts'), h('span', { class: 'muted' }, vp.length + ' parts · free voices often spoil after a few minutes'));
+    head.addEventListener('click', function () { P.voiceOpen = !open; save(); render() });
+    var body = open ? h('div', { style: { marginTop: '10px' } },
+      h('div', { class: 'row', style: { gap: '10px', marginBottom: '8px' } }, h('span', { class: 'muted', style: { fontSize: '12px' } }, 'Each part at most'), seg([{ id: '324', label: '2:00' }, { id: '405', label: '2:30' }, { id: '486', label: '3:00' }], String(max), function (id) { P.voiceMax = +id; save(); render() })),
+      h('div', { class: 'stack', style: { gap: '6px' } }, vp.map(function (v) { return h('div', { class: 'row glass', style: { gap: '10px', flexWrap: 'nowrap' } }, h('b', { class: 'mono' }, 'Part ' + v.n), h('span', { class: 'muted mono', style: { fontSize: '11.5px' } }, v.from + '–' + v.to + ' · ' + v.words + ' words'), h('span', { class: 'muted', style: { flex: 1, minWidth: 0, fontSize: '12px', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' } }, v.text.slice(0, 80)), h('button', { class: 'btn small', onclick: function () { copyText(v.text, 'Voice part ' + v.n + ' is copied', 'Make its voice, then add the file below as part ' + v.n + '.') } }, icon('copy'), 'Copy part ' + v.n)) })),
+      h('div', { class: 'muted', style: { fontSize: '12px', marginTop: '6px' } }, 'Cut only at paragraph ends (or sentence ends), so every part sounds complete. Use the same voice and settings for every part.')) : null;
+    return h('div', { class: 'fieldgroup' }, head, body);
+  }
   function inputsPane() {
     var area = h('textarea', { class: 'area', placeholder: 'Paste the exact script the narrator reads. Leave a blank line between paragraphs: the app likes to start a new part there.' }, P.script || '');
     var counts = h('div', { class: 'counts' });
     function paintCounts() { var n = words(area.value).length; counts.innerHTML = ''; counts.appendChild(h('span', { class: 'mono' }, n + ' words')); counts.appendChild(h('span', null, 'about ' + fmtLen(n / (window.SCRIPTW ? SCRIPTW.WPS : 2.7)) + ' of speech')) }
     area.addEventListener('input', function () { P.script = area.value; paintCounts(); save() }); paintCounts();
-    var file = h('input', { type: 'file', accept: 'audio/*,.wav,.mp3,.m4a,.ogg,.webm', class: 'hidden-file' });
+    var file = h('input', { type: 'file', multiple: true, accept: 'audio/*,.wav,.mp3,.m4a,.ogg,.webm', class: 'hidden-file' });
     var drop = h('div', { class: 'drop', tabindex: '0', role: 'button', onclick: function () { file.click() }, onkeydown: function (e) { if (e.key === 'Enter' || e.key === ' ') file.click() } },
-      h('div', { class: 'ico' }, icon('music')), h('div', null, h('div', { class: 'big' }, P.audio ? 'Replace the narration audio' : 'Drop the narration audio here'), h('div', { class: 'muted', style: { fontSize: '12px' } }, 'or click to pick a file (WAV, MP3, M4A)')), file);
+      h('div', { class: 'ico' }, icon('music')), h('div', null, h('div', { class: 'big' }, P.audio ? (P.audioParts && P.audioParts.length > 1 ? 'Drop more parts to add them at the end' : 'Replace the narration audio') : 'Drop the narration audio here'), h('div', { class: 'muted', style: { fontSize: '12px' } }, 'One file, or several parts of the same narration (part 1, part 2…) · WAV, MP3, M4A')), file);
     ['dragenter', 'dragover'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('over') }) });
     ['dragleave', 'drop'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('over') }) });
-    drop.addEventListener('drop', function (e) { var f = e.dataTransfer.files[0]; if (f) takeAudio(f) });
-    file.addEventListener('change', function () { if (file.files[0]) takeAudio(file.files[0]) });
+    function takeFiles(fs) { if (!fs || !fs.length) return; if (fs.length === 1 && !(P.audioParts && P.audioParts.length > 1)) { P.audioParts = null; takeAudio(fs[0]) } else addAudioParts(fs) }
+    drop.addEventListener('drop', function (e) { takeFiles(e.dataTransfer.files) });
+    file.addEventListener('change', function () { takeFiles(file.files) });
     var playBtn0 = playBtn('all', function () { return 0 }, function () { return (P.timing && P.timing.duration) || (P.audio && P.audio.duration) || 1e9 });
     var line = P.audio ? h('div', { class: 'audio-line' }, playBtn0, h('div', { style: { minWidth: 0, flex: 1 } }, h('div', { class: 'nm' }, P.audio.name), h('div', { class: 'muted mono', style: { fontSize: '11.5px' } }, (P.audio.duration ? fmtLen(P.audio.duration) + ' · ' : '') + (P.audio.size / 1048576).toFixed(1) + ' MB'))) : null;
 
@@ -513,7 +619,8 @@
         seg([{ id: 'short', label: 'Short', icon: h('span', { class: 'ratio', style: { width: '8px', height: '13px' } }) }, { id: 'long', label: 'Long video', icon: h('span', { class: 'ratio', style: { width: '15px', height: '9px' } }) }], P.format, function (f) { P.format = f; save(); render() }),
         h('div', { class: 'muted', style: { fontSize: '12px', marginTop: '8px' } }, P.format === 'long' ? 'Wide 16:9 for YouTube.' : 'Vertical 9:16 for Shorts and TikTok.')),
       h('div', { class: 'fieldgroup' }, h('span', { class: 'label' }, 'Script'), area, counts),
-      h('div', { class: 'fieldgroup' }, h('span', { class: 'label' }, 'Narration audio'), drop, line),
+      voicePartsBox(P.script || ''),
+      h('div', { class: 'fieldgroup' }, h('span', { class: 'label' }, 'Narration audio'), drop, line, partsBox()),
       h('div', { style: { marginTop: '16px' } }, go1, prog));
     var right = h('div', { class: 'panel' }, h('h2', null, 'What the app does'), h('p', { class: 'sub' }, 'You only paste and drop. The rest is automatic.'),
       h('div', { class: 'stack', style: { gap: '8px' } }, [
@@ -541,7 +648,7 @@
       URL.revokeObjectURL(url);
       S.putBlob(P.id + ':audio', f).then(function () {
         var changed = P.audio && (P.audio.name !== f.name || P.audio.size !== f.size);
-        P.audio = { name: f.name, size: f.size, type: f.type, duration: Math.round(dur * 100) / 100 };
+        P.audio = { name: f.name, size: f.size, type: f.type, duration: Math.round(dur * 100) / 100 }; P.audioParts = null;
         if (changed && P.timing) { S.snapshot(P, 'Before new audio'); P.timing = null; P.cuts = []; toast('New audio added. Press "Listen and split" again to time it.', 'info') }
         else toast('Audio added: ' + f.name + '.', 'ok');
         loadAudio(); save(true).then(render);

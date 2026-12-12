@@ -164,7 +164,7 @@
       '- Build the story as a chain of small developments, each one causing the next ("so", "but", "then" — not "and then, and then").\n' +
       '- Write for pictures: every sentence describes something that can be shown on screen (an object, an action, a place, a number changing), because the video changes picture about once a second and must match the words.\n' +
       '- Plain words an international audience understands at first hearing. One idea per sentence.\n' +
-      (long ? '- This is a longer video: add a small new question (a re-hook) about every 45 to 60 seconds so the viewer always has a reason to keep watching.\n' : '') + '\n' +
+      (long ? '- This is a longer video: add a small new question (a re-hook) about every 45 to 60 seconds so the viewer always has a reason to keep watching.\n- The voice is made in parts of about two and a half minutes (free voices spoil on long texts), so end a paragraph at a natural pause roughly every 400 words, and never end a paragraph in the middle of a thought.\n' : '') + '\n' +
       'Strict TTS Formatting Rules:\n' +
       '- Output ONLY clean, standard paragraphs (start a new paragraph at each beat; the app cuts the video into parts at paragraph breaks).\n' +
       '- NO timestamps, NO [Visual cues], NO sound effect tags, NO narrator labels, NO headings, and NO bolding/asterisks.\n' +
@@ -194,6 +194,25 @@
   function sentences(t) { return String(t || '').replace(/\n+/g, ' ').split(/(?<=[.!?…])\s+(?=[A-Z"“‘'(])/).map(function (s) { return s.trim() }).filter(function (s) { return words(s).length }) }
   W.words = words; W.sentences = sentences;
   var MONTHS = /\b(january|february|march|april|may|june|july|august|september|october|november|december)\b/i, YEARS = /\b(nineteen|two thousand|twenty)[- ](\w+)/i;
+  /* ---------- voice parts: long scripts are voiced in pieces (many free voices spoil after a few minutes) ---------- */
+  W.voiceParts = function (script, maxWords) {
+    maxWords = Math.max(5, maxWords || 405);
+    var paras = String(script || '').split(/\n\s*\n/).map(function (p) { return p.trim() }).filter(function (p) { return words(p).length }), out = [], cur = [], n = 0;
+    function flush() { if (cur.length) { out.push(cur.join('\n\n')); cur = []; n = 0 } }
+    paras.forEach(function (p) {
+      var pw = words(p).length;
+      if (pw > maxWords) { // a very long paragraph: cut it at sentence ends
+        flush(); var buf = [], bn = 0;
+        sentences(p).forEach(function (s) { var sw = words(s).length; if (bn && bn + sw > maxWords) { out.push(buf.join(' ')); buf = []; bn = 0 } buf.push(s); bn += sw });
+        if (buf.length) { cur = [buf.join(' ')]; n = bn } return;
+      }
+      if (n && n + pw > maxWords) flush();
+      cur.push(p); n += pw;
+    });
+    flush();
+    var at = 0;
+    return out.map(function (t, i) { var wn = words(t).length, r = { n: i + 1, text: t, words: wn, from: fmt(at / W.WPS), to: fmt((at + wn) / W.WPS) }; at += wn; return r });
+  };
   /* the guide as checks: ok = PASS, warn = worth a look, bad = fix it */
   W.check = function (script, target, opts) {
     opts = opts || {}; var bp = opts.blueprint || W.BLUEPRINTS[0], five = bp.id === 'nyenz5', plan = opts.plan || null;
