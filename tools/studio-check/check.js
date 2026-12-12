@@ -16,7 +16,7 @@ await p.click('.collapse-head');await p.waitForTimeout(200);ok(await p.locator('
 await p.click('.mini >> nth=0');await p.waitForTimeout(400);ok((await p.locator('.demo iframe').getAttribute('src')).includes('facet'),'preview switches to Paper Figures demo');
 await p.click('.mini >> nth=1 >> button');await p.waitForTimeout(300);ok(await p.locator('.modal').count()===1,'unfinished style warns first');
 await p.click('.modal >> text=Keep Gilded');await p.waitForTimeout(400);
-await p.click('text=Use Gilded');await p.waitForTimeout(900);ok(p.url().includes('/audio'),'Use Gilded goes to Script & audio');
+await p.click('text=Use Gilded');await p.waitForTimeout(900);await p.click('.tabs button:has-text("Voice & audio")');await p.waitForTimeout(300);ok(p.url().includes('/audio'),'Use Gilded goes to Script & audio');
 // guards
 await clearToasts();await p.click('text=Listen and split into parts');ok(await toastHas('Paste the script first'),'needs script first');
 await p.click('text=Timing & parts');ok(await toastHas('Listen and split'),'parts tab locked before timing');

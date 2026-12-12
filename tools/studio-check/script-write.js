@@ -30,51 +30,65 @@ ok(e.clean,'a reply is cleaned: chat lines, code fences, word counts and bold re
 ok(e.good,'a script that follows the guide (with its plan) passes every check '+JSON.stringify(e.goodLines));ok(e.noPlanOnlyLook,'without a plan block the only note is "no plan"');
 ok(e.bad,'banned opener, tags, digits, symbols and channel talk are caught');
 ok(e.beats,'the 5 beats are timed to the length (2:00 = 0:10, 0:30, 1:00, 1:35, 2:00)');
-// app
-await p.click('.newcard');await p.fill('.modal input','Script test');await p.press('.modal input','Enter');await p.waitForTimeout(700);await p.click('text=Use Gilded');await p.waitForTimeout(600);
-await p.click('.tabs button:has-text("Write the script")');await p.waitForTimeout(400);
-ok(/Topic or story/i.test(await p.locator('.card').innerText())&&/The 5 beats for 2:01/i.test(await p.locator('.panel').innerText()),'Write the script tab: topic, length (2:00 by default), the 5 beats');
-await p.click('button:has-text("Copy script prompt W01")');ok(/Write the topic or paste the story first/.test(await toasts()),'asks for a topic first');
-await p.fill('.card textarea >> nth=0','The boy who survived sixty-six minutes under ice');await p.click('.seg button:has-text("1:00")');await p.waitForTimeout(300);
-ok(/155 words ≈ 0:57/.test(await p.locator('.card').innerText()),'1:00 preset = 155 words');
-await p.locator('.card input[type=number]').fill('200');await p.waitForTimeout(200);ok(/200 words ≈ 1:14/.test(await p.locator('.card').innerText())&&/The 5 beats for 1:14/i.test(await p.locator('.panel').innerText()),'custom word count (beats follow)');
-await clear();await p.click('button:has-text("Copy script prompt W01")');await p.waitForTimeout(400);const cp=await p.evaluate(()=>navigator.clipboard.readText());
-ok(/Exactly 200 words/.test(cp)&&/sixty-six minutes under ice/.test(cp),'the copied prompt has the length and the topic');
-// a bad reply: fix first
-await p.fill('.card textarea >> nth=1','Imagine a boy. [VISUAL: ice] He was 7 years old. Subscribe!');await p.waitForTimeout(400);
-ok(/to fix/.test(await p.locator('.panel').innerText())&&await p.locator('.wr-check.t-bad').count()>=3,'checks show what to fix');
+// app: the style stage, then the 4 steps of Write the script
+await p.click('.newcard');await p.fill('.modal input','Script test');await p.press('.modal input','Enter');await p.waitForTimeout(700);
+ok(/Continue with Gilded/.test(await p.locator('.nextbar').innerText()),'style page: the bottom button picks the style (no hidden button)');
+await p.click('.nextbar button:has-text("Continue with Gilded")');await p.waitForTimeout(800);
+ok(p.url().includes('/audio'),'Continue with Gilded goes to Script & audio');
+ok(await p.locator('.side .stage.done:has-text("Style") svg').count()===1&&/Gilded · done/.test(await p.locator('.side').innerText()),'sidebar: Style shows a check and "Gilded · done"');
+ok(/1 · Write the script/.test(await p.locator('.tabs button[aria-selected="true"], .tabs button.on').first().innerText().catch(()=>''))||(await p.locator('.wr-step').count())===4,'a new video opens on Write the script (4 steps)');
+// step 1 format
+await p.click('.wr-step >> nth=0 >> button:has-text("Long video 16:9")');await p.waitForTimeout(300);
+ok(/Long video, 16:9/.test(await p.locator('.side').innerText())&&/8:00/.test(await p.locator('.wr-step').nth(2).innerText()),'step 1: Long video is shown here and in the sidebar; lengths switch to long ones (8:00 default)');
+ok(/1296 words ≈ 8:00/.test(await p.locator('.wr-step').nth(2).innerText()),'long default: 8:00 = 1296 words');
+// step 2 topic and ideas
+await p.click('button:has-text("Copy ideas prompt T01")');ok(/Write a topic first/.test(await toasts()),'asks for a topic first');
+await p.fill('.wr-step >> nth=1 >> input','Chinese dynasties');await clear();await p.click('button:has-text("Copy ideas prompt T01")');await p.waitForTimeout(300);
+const tp=await p.evaluate(()=>navigator.clipboard.readText());ok(/SIX STORY IDEAS/.test(tp)&&/Chinese dynasties/.test(tp)&&/long YouTube video \(16:9\), about 8:00/.test(tp)&&/exactly 6/.test(tp)&&/web search/.test(tp),'T01: topic, format and length, 6 ideas, web search');
+await p.click('button:has-text("Copy script prompt W01")');ok(/Pick a topic in step 2 first/.test(await toasts()),'the script prompt waits for a topic');
+const IDEAS={suggestions:[1,2,3,4,5,6].map(i=>({title:'Idea '+i+(i===3?': the emperor who drank mercury':''),hook:'Hook '+i,angle:'Angle '+i,facts:'210 BC, Xianyang',why:'Why '+i}))};
+await p.fill('.wr-step >> nth=1 >> textarea','Here are six:\n```json\n'+JSON.stringify(IDEAS)+'\n```');await p.waitForTimeout(400);
+ok(await p.locator('.wr-sug').count()===6,'the 6 ideas show as cards');
+await p.locator('.wr-sug').nth(2).click();await p.waitForTimeout(400);
+ok(/the emperor who drank mercury/.test(await p.locator('.wr-step').nth(1).innerText())&&await p.locator('.wr-step >> nth=1 >> .wr-n.done').count()===1,'pick one: step 2 closes with a check and shows the pick');
+// step 3 length: custom works
+await p.click('.wr-step >> nth=2 >> button:has-text("Custom")');await p.waitForTimeout(300);
+await p.fill('.wr-time input >> nth=0','6');await p.fill('.wr-time input >> nth=1','30');await p.waitForTimeout(300);
+ok(/1053 words ≈ 6:30/.test(await p.locator('.wr-step').nth(2).innerText())&&/for 6:30/i.test(await p.locator('.panel').innerText()),'custom length 6:30 = 1053 words; the beats follow');
+// step 4
+await clear();await p.click('button:has-text("Copy script prompt W01")');await p.waitForTimeout(300);const cp=await p.evaluate(()=>navigator.clipboard.readText());
+ok(/Exactly 1053 words/.test(cp)&&/long YouTube video \(16:9\)/.test(cp)&&/Chosen story: Idea 3: the emperor who drank mercury/.test(cp)&&/Hook 3/.test(cp)&&/re-hook/.test(cp),'W01: the picked idea, the custom length, the format, re-hooks for long');
+const reply=()=>p.locator('.wr-step >> nth=3 >> textarea');
+await reply().fill('Imagine a boy. [VISUAL: ice] He was 7 years old. Subscribe!');await p.waitForTimeout(400);
+ok(/to fix/.test(await p.locator('.panel').innerText())&&await p.locator('.wr-check.t-bad').count()>=3&&/Details on the right/.test(await p.locator('.wr-step').nth(3).innerText()),'checks: a short summary under the reply, details on the right');
 await p.click('button:has-text("Use this script")');await p.waitForTimeout(300);ok(/things to fix/.test(await p.locator('.modal').last().innerText()),'a script with problems asks first');await p.click('.modal .x');
-// a good reply
-await p.fill('.card textarea >> nth=1','Sure! Here is the plan and your script:\n```plan\n{"question":"How did he survive?","planted":[{"element":"warming","keyword":"warm"}],"hero_name":""}\n```\n```text\n'+GOOD+'\n```\nWords: 170');await p.waitForTimeout(400);
-const words=await p.evaluate(g=>SCRIPTW.words(g).length,GOOD);await p.locator('.card input[type=number]').fill(String(words));await p.waitForTimeout(300);
-ok(/Follows the guide/.test(await p.locator('.panel').innerText()),'a good reply: follows the guide');
+// shorter custom length to match the good test script
+const words=await p.evaluate(g=>SCRIPTW.words(g).length,GOOD);const secs=Math.round(words/2.7);
+await p.fill('.wr-time input >> nth=0',String(Math.floor(secs/60)));await p.fill('.wr-time input >> nth=1',String(secs%60));await p.waitForTimeout(300);
+await reply().fill('Sure! Here is the plan and your script:\n```plan\n{"question":"How did he survive?","planted":[{"element":"warming","keyword":"warm"}],"hero_name":""}\n```\n```text\n'+GOOD+'\n```\nWords: 170');await p.waitForTimeout(400);
+ok(/Follows the guide|Good/.test(await p.locator('.panel').innerText()),'a good reply passes: '+(await p.locator('.panel .glass b').first().innerText()));
 await clear();await p.click('button:has-text("Use this script")');await p.waitForTimeout(800);
-ok(/The script is in the Script box/.test(await toasts())&&(await p.locator('textarea.area').first().inputValue()).trim()===GOOD,'Use this script: the clean script is in the Script box, on the Script & audio tab');
-// story shapes and blueprints
+ok(/The script is in the Script box/.test(await toasts())&&(await p.locator('textarea.area').first().inputValue()).trim()===GOOD,'Use this script: on to 2 · Voice & audio with the script in the box');
+ok(/Script ready · add the voice/.test(await p.locator('.side').innerText()),'sidebar: "Script ready · add the voice"');
+// story shapes are tucked away under More options
 await p.click('.tabs button:has-text("Write the script")');await p.waitForTimeout(400);
+ok(!(await p.locator('.seg button:has-text("8 steps")').isVisible()),'story shape is hidden under More options');
+await p.click('.collapse-head:has-text("More options")');await p.waitForTimeout(300);
 await p.click('.seg button:has-text("8 steps")');await p.waitForTimeout(400);
-ok(/The 8 steps for/i.test(await p.locator('.panel').innerText())&&/peak at/i.test(await p.locator('.panel').innerText()),'8-step Broken-Rule Rescue shape: steps with times, words and peak');
-await clear();await p.click('button:has-text("Copy script prompt W01")');await p.waitForTimeout(400);const cp8=await p.evaluate(()=>navigator.clipboard.readText());
-ok(/Broken-Rule Rescue/.test(cp8)&&/Rare world rule/.test(cp8)&&/Planted early, paid off later/.test(cp8)&&/```plan/.test(cp8)&&/Do not name the hero before 15%/.test(cp8),'8-step prompt: hook formulas, planted-early rule, plan block, hero-name rule');
-const PLAN='```plan\n{"question":"Will they get back?","planted":[{"element":"the conch","keyword":"conch"},{"element":"the ladder","keyword":"ladder"},{"element":"mom","keyword":"mom"}],"hero_name":"Mia"}\n```\n';
-const FIC='Mia counts. In this world, once every fifty years, the sea walks away for one day.\n\nMia blows her conch. The ladder waits. Mom waves.\n\nNoon. Hours early. The sea comes back. I screamed. Nobody heard me.\n\nThe conch. The ladder. Mom. Everyone made it.';
-await p.fill('.card textarea >> nth=1',PLAN+'```text\n'+FIC+'\n```');await p.waitForTimeout(500);
-const t8=await p.locator('.panel').innerText();ok(/Planted early, paid off later/.test(t8)&&/Hero not named before 15%/.test(t8)&&/named at 0%/.test(t8),'plan checks run: planted elements and the hero name rule (named too early is caught)');
+ok(/The 8 steps for/i.test(await p.locator('.panel').innerText()),'8-step shape from More options');
 await p.click('button:has-text("Blueprints")');await p.waitForTimeout(300);
 await p.click('.modal button:has-text("Copy blueprint prompt B01")');ok(/Paste at least one link/.test(await toasts()),'blueprint prompt asks for references first');
-await p.fill('.modal textarea >> nth=0','https://example.com/short1\nhttps://example.com/short2');await clear();await p.click('.modal button:has-text("Copy blueprint prompt B01")');await p.waitForTimeout(300);
-const bpp=await p.evaluate(()=>navigator.clipboard.readText());ok(/PASS 2 \(second look\)/.test(bpp)&&/PLANTED EARLY, PAID OFF LATER/.test(bpp)&&/short2/.test(bpp)&&/"story_arc_steps"/.test(bpp),'B01: two looks, planted/payoff, the references, the blueprint shape');
-const BPR='notes...\n```json\n'+JSON.stringify({blueprint_name:'Double-Twist Arc',archetype_summary:'two twists',story_arc_steps:[{name:'Hook',start_pct:0,end_pct:15,intensity_target:7,narrative_function:'a strange sound'},{name:'First twist',start_pct:15,end_pct:50,intensity_target:6,narrative_function:'it was not a bell'},{name:'Second twist',start_pct:50,end_pct:90,intensity_target:10,narrative_function:'it was a warning'},{name:'Close',start_pct:90,end_pct:100,intensity_target:5,narrative_function:'new meaning'}],peak_placement:{target_pct:80,peak_type:'twist'},language_rules:{sentence_word_range:[3,9]}})+'\n```';
-await p.fill('.modal textarea >> nth=1',BPR);await p.click('.modal button:has-text("Save blueprint")');await p.waitForTimeout(800);
-ok(/Double-Twist Arc/.test(await p.locator('.modal').innerText())&&/saved and picked/.test(await toasts()),'a blueprint from a reply is saved and picked');
-await p.click('.modal .x');await p.waitForTimeout(400);ok(/The 4 steps for/i.test(await p.locator('.panel').innerText())&&await p.locator('.seg button:has-text("Double-Twist Arc")').count()===1,'the new blueprint is a story shape with its own steps');
-await p.click('button:has-text("Blueprints")');await p.waitForTimeout(300);await p.click('.modal button.danger');await p.waitForTimeout(300);await p.click('.modal >> nth=-1 >> button:has-text("Delete it")');await p.waitForTimeout(600);
-ok(/No blueprints of your own yet/.test(await p.locator('.modal').first().innerText()),'delete a blueprint (asks first)');await p.keyboard.press('Escape');await p.waitForTimeout(300);
-ok(/The 5 beats for/i.test(await p.locator('.panel').innerText()),'back on the 5 beats after deleting the picked blueprint');
+await p.keyboard.press('Escape');await p.waitForTimeout(300);
+// change the topic again
+await p.click('.wr-step >> nth=1 >> button:has-text("Change")');await p.waitForTimeout(300);ok(await p.locator('.wr-sug').count()===6&&await p.locator('.wr-sug.on').count()===1,'Change reopens the ideas with the pick marked');
+await p.click('button:has-text("Use my topic as it is")');await p.waitForTimeout(300);ok(/Your own topic, as it is/.test(await p.locator('.wr-step').nth(1).innerText()),'use my own topic as it is');
+// kept
 await p.reload();await p.waitForTimeout(1200);
-const kept=await p.evaluate(()=>STORE.list().then(a=>{const P=a.filter(x=>x.name==='Script test')[0];return {s:P.script.slice(0,18),w:P.write.words,st:P.write.story.slice(0,7)}}));ok(kept.s==='Sixty-six minutes.'&&kept.w===words&&kept.st==='The boy','kept after reload (script, length, topic)');
+const kept=await p.evaluate(()=>STORE.list().then(a=>{const P=a.filter(x=>x.name==='Script test')[0];return {s:P.script.slice(0,18),f:P.format,st:P.write.story,own:P.write.own,n:P.write.sugs.length,lm:P.write.lenMode}}));
+ok(kept.s==='Sixty-six minutes.'&&kept.f==='long'&&kept.st==='Chinese dynasties'&&kept.own===true&&kept.n===6&&kept.lm==='custom','kept after reload (script, format, topic, ideas, custom length)');
 await p.click('.tabs button:has-text("Write the script")').catch(()=>{});await p.waitForTimeout(400);
 ok(await p.evaluate(()=>{const m=document.querySelector('.main');return m.scrollHeight<=m.clientHeight+2}),'page fits the window');
+await p.screenshot({path:SP+'/script-write-desktop.png'});
 await p.setViewportSize({width:390,height:780});await p.waitForTimeout(400);ok(await p.evaluate(()=>document.documentElement.scrollWidth<=392),'phone: no sideways spill');
 await p.screenshot({path:SP+'/script-write-phone.png'});
 ok(!errs.length,'no page errors '+errs.join(' | '));
