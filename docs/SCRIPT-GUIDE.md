@@ -182,3 +182,24 @@ The length comes before the topic, so the story finder knows how long the video 
 3. **The finished story:** for the story you pick, it checks the facts again and replies with one `chosen_story` block. You paste that into the app.
 
 After that, step 4's script prompt (W01) carries the whole story into the same chat: the breakdown, the facts and the sources.
+
+---
+
+## 9. Long videos: the voice in parts (December 2026)
+
+Free voice tools often spoil after a few minutes of text: the voice drifts, mumbles or changes. So long videos are voiced in parts.
+
+**The script prompt (W01) for long videos:** the model ends a paragraph at a natural pause about every 400 words, and never mid-thought.
+
+**2 · Voice & audio → "Voice it in parts"** appears for scripts over about 2:40.
+- It cuts the script into parts of at most 2:00, 2:30 or 3:00. Cuts happen only at paragraph ends, or at sentence ends inside a very long paragraph, and no word is lost.
+- Each part has a **Copy part N** button. Use the same voice and settings for every part.
+
+**Narration audio** takes one file, or several parts at once.
+- The parts are joined in name order: part 1, part 2, … part 10.
+- The silence at the ends of each part is trimmed, and every part is brought to the same loudness (a quiet part is boosted, a loud one lowered).
+- A 0.6 s pause goes between parts.
+- The result is one 44.1 kHz WAV that never clips.
+- Each part can be heard alone, moved up or down, replaced or removed (it asks first), and **Add part** puts a new one at the end.
+- An old single file becomes part 1 when you add a part. One file on its own works exactly as before.
+- If the parts change after "Listen and split", the timing is cleared (an undo snapshot is kept) and the app tells you to listen again.
