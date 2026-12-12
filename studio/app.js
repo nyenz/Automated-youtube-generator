@@ -150,7 +150,7 @@
       sideEl.appendChild(h('div', { class: 'stage' + (s.id === STAGE ? ' on' : '') + (s.locked ? ' locked' : '') + (done ? ' done' : ''), title: s.locked ? 'Coming next' : '', onclick: function () { if (!s.locked) go(P.id + '/' + s.id) } },
         h('span', { class: 'n' }, s.locked ? icon('lock') : done ? icon('check') : String(i + 1)), h('span', { class: 'l' }, h('span', { class: 't' }, nm.t), h('span', { class: 's' }, s.locked ? 'Coming next' : s.id === 'style' && done ? window.styleById(P.style).name + ' · done' : s.id === 'audio' && !done && (P.script || '').trim() ? (P.audio ? 'Ready to listen' : 'Script ready · add the voice') : nm.s))));
     });
-    sideEl.appendChild(h('div', { class: 'foot' }, h('div', null, 'Style: ', h('b', null, window.styleById(P.style).name)), h('div', null, P.format === 'long' ? 'Long video, 16:9' : 'Short, 9:16')));
+    sideEl.appendChild(h('div', { class: 'foot' }, h('div', null, 'Style: ', h('b', null, window.styleById(P.style).name)), h('div', null, P.format === 'long' ? 'Long video, 16:9' : 'Short, 9:16'), twinOf(P) ? h('div', null, 'Twin: ', h('b', null, twinOf(P).name)) : null));
   }
   function stageDone(id) {
     if (id === 'style') return !!P.styleChosen;
@@ -180,7 +180,7 @@
     var load = have ? Promise.resolve(have) : S.get(id);
     load.then(function (p) {
       if (!p) { toast('That video was not found. It may have been deleted.', 'warn'); go(''); return }
-      if (!P || P.id !== p.id) { closeMaster(); SD.stop(); UNDO = []; CURKEY = ''; P = p; SELPART = 0; SELWORD = -1; AUDIOTAB = p.timing ? 'parts' : 'inputs'; PREVIEW = p.style; loadAudio() }
+      if (!P || P.id !== p.id) { closeMaster(); SD.stop(); UNDO = []; CURKEY = ''; P = p; SELPART = 0; SELWORD = -1; AUDIOTAB = p.timing ? 'parts' : 'inputs'; PREVIEW = p.style; loadAudio(); refreshShared() }
       STAGE = STAGES.some(function (s) { return s.id === stage && !s.locked }) ? stage : 'style';
       if (PICKVIEW && !(p.jobs && p.jobs[PICKVIEW])) PICKVIEW = null;
       render();
@@ -214,6 +214,7 @@
         { label: 'Open', icon: 'chev', do: function () { go(p.id + '/' + (p.styleChosen ? 'audio' : 'style')) } },
         { label: 'Rename', icon: 'copy', do: function () { rename(p) } },
         { label: 'Duplicate', icon: 'copy', do: function () { duplicate(p) } },
+        { label: twinOf(p) ? 'Open the ' + (p.format === 'long' ? 'short' : 'long') + ' version' : 'Make the ' + (p.format === 'long' ? 'short' : 'long') + ' version', icon: 'plus', do: function () { makeTwin(p) } },
         '-', { label: 'Move to trash', icon: 'trash', danger: true, do: function () { p.trashed = true; S.put(p).then(function () { toast('"' + p.name + '" moved to Trash. You can restore it there.', 'warn'); render() }) } }]) } }, icon('more'));
       grid.appendChild(h('div', { class: 'vcard', style: { animationDelay: (i * 40) + 'ms' }, onclick: function () { if (HOMETAB !== 'trash') go(p.id + '/' + (p.styleChosen ? 'audio' : 'style')) } },
         h('div', { class: 'thumb' }, art(sty.art)), h('div', { class: 'more' }, more),
@@ -238,6 +239,38 @@
   function rename(p) {
     var inp = h('input', { class: 'input', value: p.name, maxlength: 80 });
     modal({ title: 'Rename video', body: h('div', null, h('label', { class: 'label' }, 'Name'), inp), actions: [{ label: 'Save', primary: true, do: function () { var n = inp.value.trim(); if (!n) return false; p.name = n; S.put(p).then(function () { toast('Renamed to "' + n + '".', 'ok'); render() }) } }] });
+  }
+  /* ================= twin versions: the same story as a long video and a short, sharing people and assets ================= */
+  function twinOf(p) { return p && p.shared && p.shared.from ? ALL.filter(function (x) { return x.id === p.shared.from && !x.trashed })[0] || null : null }
+  function ownShare(src) {
+    var b = J.blocks(src, null, { own: true }), na = {}, nc = {};
+    b.assets.forEach(function (x) { GK.namesIn(x.code, 'assets').forEach(function (n) { na[n] = 1 }) });
+    b.cast.forEach(function (x) { GK.namesIn(x.code, 'cast').forEach(function (n) { nc[n] = 1 }) });
+    return { from: src.id, name: src.name, format: src.format, assets: b.assets, cast: b.cast, names: { assets: Object.keys(na), cast: Object.keys(nc) }, at: Date.now() };
+  }
+  /* pick up the twin's newest drawings (kept as a copy, so they stay even if the twin is deleted) */
+  function refreshShared() {
+    var t = twinOf(P); if (!t) return false;
+    var sh = ownShare(t);
+    if (JSON.stringify([sh.assets, sh.cast, sh.name]) === JSON.stringify([P.shared.assets, P.shared.cast, P.shared.name])) return false;
+    P.shared = sh; save(); return true;
+  }
+  function libHave() { var L = GK.libraryNames(), sh = P.shared && P.shared.names || { assets: [], cast: [] }; return { assets: Object.keys(L.assets).concat(sh.assets), cast: Object.keys(L.cast).concat(sh.cast) } }
+  function makeTwin(p) {
+    var t = twinOf(p); if (t) { go(t.id + '/audio'); return }
+    var other = p.format === 'long' ? 'short' : 'long', w = p.write || {}, Wr = window.SCRIPTW;
+    var c = { id: S.newId(), name: p.name + (other === 'long' ? ' · Long' : ' · Short'), created: Date.now(), style: p.style, styleChosen: !!p.styleChosen, format: other, script: '', cuts: [],
+      write: { story: w.story || '', sugs: (w.sugs || []).slice(), pick: w.pick == null ? -1 : w.pick, own: !!w.own, words: Wr.defaultWords(other), lenMode: 'preset', reply: '', bp: w.bp } };
+    c.shared = ownShare(p);
+    p.shared = Object.assign(ownShare(c), { assets: [], cast: [], names: { assets: [], cast: [] } });
+    S.put(c).then(function () { return S.put(p) }).then(function () {
+      ALL.push(c); toast('Made the ' + (other === 'long' ? 'long' : 'short') + ' version: "' + c.name + '". Same story; it reuses every person and asset already drawn.', 'ok', 9000); go(c.id + '/audio');
+    }).catch(function () { toast('The other version could not be made. Try again.', 'bad') });
+  }
+  function twinLine() {
+    var t = twinOf(P), other = P.format === 'long' ? 'Short' : 'Long';
+    if (t) return h('div', { class: 'row wr-twin', style: { gap: '8px', marginTop: '8px' } }, icon('copy'), h('span', { style: { fontSize: '12.5px' } }, 'Twin: ', h('b', null, t.name), ' (' + (t.format === 'long' ? 'long' : 'short') + ')' + (P.shared && P.shared.names && (P.shared.names.cast.length + P.shared.names.assets.length) ? ' · reuses ' + plural(P.shared.names.cast.length, 'person') + ' and ' + plural(P.shared.names.assets.length, 'asset') : '')), h('button', { class: 'btn small', onclick: function () { go(t.id + '/audio') } }, 'Open'));
+    return h('div', { class: 'row', style: { gap: '8px', marginTop: '8px' } }, h('button', { class: 'btn small', title: 'Make the same story as a ' + other.toLowerCase() + ' video too; it reuses the people and assets', onclick: function () { makeTwin(P) } }, icon('plus'), 'Make the ' + other + ' version too'), h('span', { class: 'muted', style: { fontSize: '12px' } }, 'Same story, same drawings, its own script and voice.'));
   }
   function duplicate(p) {
     var c = JSON.parse(JSON.stringify(p)); c.id = S.newId(); c.name = p.name + ' (copy)'; c.created = Date.now();
@@ -413,7 +446,7 @@
     var s1 = h('div', { class: 'fieldgroup wr-step' }, stepHead(1, 'Format', true),
       h('div', { class: 'row', style: { gap: '10px' } }, seg([{ id: 'short', label: 'Short 9:16' }, { id: 'long', label: 'Long video 16:9' }], P.format, function (f) {
         if (f === P.format) return; var wasPreset = w.lenMode !== 'custom'; P.format = f; if (wasPreset) w.words = Wr.defaultWords(f); save(true); render() }),
-        h('span', { class: 'muted', style: { fontSize: '12px' } }, long ? 'For YouTube.' : 'For Shorts, TikTok and Reels.')));
+        h('span', { class: 'muted', style: { fontSize: '12px' } }, long ? 'For YouTube.' : 'For Shorts, TikTok and Reels.')), twinLine());
     /* step 3 · topic: the story finder (T01: angles -> 6 stories -> one finished story, all in one chat) */
     var topic = h('input', { class: 'input', placeholder: 'A broad topic, e.g. Chinese dynasties', value: w.story || '', 'aria-label': 'Topic' });
     topic.addEventListener('input', function () { w.story = topic.value; save() });
@@ -473,7 +506,7 @@
     }
     var s4 = h('div', { class: 'fieldgroup wr-step' + (topicDone ? '' : ' wr-wait') }, stepHead(4, 'Write the script', !!(P.script && P.script.trim() && w.reply && Wr.clean(w.reply).trim() === P.script.trim())),
       h('div', { class: 'row', style: { gap: '10px', marginBottom: '8px' } },
-        h('button', { class: 'btn primary', onclick: function () { if (!topicDone) { toast('Choose the story in step 3 first.', 'warn'); return } copyText(Wr.prompt({ words: w.words, story: Wr.storyFor(w.story, pick), blueprint: bp, format: P.format }), 'The script prompt (W01) is copied', 'Paste it into the same Opus chat (web search on), then paste the reply below.') } }, icon('copy'), 'Copy script prompt W01'),
+        h('button', { class: 'btn primary', onclick: function () { if (!topicDone) { toast('Choose the story in step 3 first.', 'warn'); return } var tw = twinOf(P); copyText(Wr.prompt({ words: w.words, story: Wr.storyFor(w.story, pick), blueprint: bp, format: P.format, twin: tw && (tw.script || '').trim() ? { format: tw.format, script: tw.script, names: P.shared && P.shared.names } : null }), 'The script prompt (W01) is copied', 'Paste it into the same Opus chat (web search on), then paste the reply below.') } }, icon('copy'), 'Copy script prompt W01'),
         h('span', { class: 'muted', style: { fontSize: '12px' } }, topicDone ? 'Paste it into the same Opus chat.' : 'Choose the story in step 3 first.')),
       reply, status, h('div', { class: 'row', style: { gap: '8px', marginTop: '8px' } }, useBtn, h('button', { class: 'btn', onclick: function () { reply.value = ''; w.reply = ''; save(); paintChecks() } }, 'Clear')));
     /* more options (most people never need them) */
@@ -805,8 +838,8 @@
     return MASTER.job;
   }
   function closeMaster() { if (MASTER.host) MASTER.host.close(); MASTER = { key: '', host: null, info: null, job: null } }
-  function ensureJobs() { if (!P.jobs || !P.jobs.plan) J.build(P, { assets: Object.keys(GK.libraryNames().assets), cast: Object.keys(GK.libraryNames().cast) }) }
-  function rebuildJobs() { J.build(P, { assets: Object.keys(GK.libraryNames().assets), cast: Object.keys(GK.libraryNames().cast) }) }
+  function ensureJobs() { refreshShared(); if (!P.jobs || !P.jobs.plan) J.build(P, libHave()) }
+  function rebuildJobs() { refreshShared(); J.build(P, libHave()) }
   function download(name, blob) { var a = h('a', { href: URL.createObjectURL(blob), download: name }); document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove() }, 4000) }
   function safeName(n) { return String(n || 'video').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'video' }
   function fileForModel() {

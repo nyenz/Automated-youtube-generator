@@ -4,7 +4,7 @@ const { chromium } = require('playwright'); const SP=process.argv[2];
 const R=[]; const ok=(c,m)=>{R.push((c?'PASS ':'FAIL ')+m); if(!c) console.log('FAIL '+m)};
 const GOOD=`Sixty-six minutes.
 
-That is how long a seven-year-old boy lay under the ice of a frozen pond. This isn't a movie. It actually happened in January, in a small town in Michigan. His heart had stopped. His body was colder than a fridge.
+That is how long a seven-year-old boy lay under the ice of a frozen pond. January. A small town in Michigan. His heart had stopped. His body was colder than a fridge.
 
 Every instinct says warm him up. Wrong. A freezing brain works like a phone dropping into battery-saver mode — it shuts down everything it does not need, and that is what keeps it alive. Warm it too fast, and the cold blood rushes back to the heart like ice water into a hot engine.
 
@@ -22,13 +22,14 @@ const e=await p.evaluate(g=>{const W=SCRIPTW,o={};
   o.clean=W.clean('Here is your script:\n```text\n'+g+'\n```\nWords: 160')===g&&W.clean('**Sixty-six minutes.**\n\nWord count: 160')==='Sixty-six minutes.';
   const c=W.check(g,W.words(g).length,{plan:W.plan('```plan\n{"planted":[{"element":"warming","keyword":"warm"}]}\n```')});o.good=c.bad===0&&c.warn===0;const c0=W.check(g,W.words(g).length);o.noPlanOnlyLook=c0.bad===0&&c0.warn===1&&/plan/.test(c0.lines.filter(l=>l.level==='warn')[0].label);o.goodLines=c.lines.filter(l=>l.level!=='ok').map(l=>l.label+'='+l.val);
   const bad=W.check('Imagine a boy. [VISUAL: ice] He was 7 years old at -5°C. Subscribe for more!',100);o.bad=bad.bad>=4;
+  const cl=W.check('Sixty-six minutes. This isn\'t a movie. Think of a water filter. Historians say it was cold.',20);o.cliche=cl.lines.some(l=>l.level==='bad'&&/clich/.test(l.label));o.prompt2=/ANTI-CLICHÉ RULE/.test(pr)&&!/This isn.t a movie. It actually happened on/.test(pr);
   o.beats=W.beatTimes(328).map(b=>b.to).join(',')==='0:10,0:30,1:01,1:36,2:01';
   return o},GOOD);
 ok(e.prompt,'prompt W01: exact words and time, research first, the guide rules, the 5 beats, Zack D. lessons, the story');
 ok(e.long,'long videos get re-hooks, shorts do not');
 ok(e.clean,'a reply is cleaned: chat lines, code fences, word counts and bold removed');
 ok(e.good,'a script that follows the guide (with its plan) passes every check '+JSON.stringify(e.goodLines));ok(e.noPlanOnlyLook,'without a plan block the only note is "no plan"');
-ok(e.bad,'banned opener, tags, digits, symbols and channel talk are caught');
+ok(e.cliche&&e.prompt2,'anti-cliché: the prompt forbids meta-commentary and the check catches it');ok(e.bad,'banned opener, tags, digits, symbols and channel talk are caught');
 ok(e.beats,'the 5 beats are timed to the length (2:00 = 0:10, 0:30, 1:00, 1:35, 2:00)');
 // app: the style stage, then the 4 steps of Write the script
 await p.click('.newcard');await p.fill('.modal input','Script test');await p.press('.modal input','Enter');await p.waitForTimeout(700);

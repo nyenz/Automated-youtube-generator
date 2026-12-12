@@ -93,8 +93,10 @@
     return null;
   };
   /* the blocks that go into the file: picked versions only */
-  J.blocks = function (P, upTo) {
+  J.blocks = function (P, upTo, opts) {
     var out = { assets: [], cast: [], parts: [] };
+    /* the twin version's people and assets come first (this video's own ones, made later, win on the same name) */
+    if (P.shared && !(opts && opts.own)) { (P.shared.cast || []).forEach(function (b) { out.cast.push({ job: 'twin-' + b.job, code: b.code, full: !!b.full }) }); (P.shared.assets || []).forEach(function (b) { out.assets.push({ job: 'twin-' + b.job, code: b.code, full: !!b.full }) }) }
     J.list(P).forEach(function (j) {
       var v = J.picked(j); if (!v || j.kind === 'plan') return;
       if (upTo && upTo(j) === false) return;
@@ -260,6 +262,7 @@
       task = 'TASK\nPlan the whole video (rulebook sections 16, 20, 23, 24, 25). The app already did the audio work: the project plan in the file holds the stage, the audio words and every part\'s id, start, end and text. They are final; do not repeat them (that wastes tokens).\n' +
         'For EVERY part fill: title, place, time, moods, cast, assets, in, out, starts_on, ends_on, job, beats. Fill "continuity".' + (long ? ' This video is over 2 minutes: also fill "chapters" and "places" (section 20).' : '') + '\n' +
         'Reuse names already in CAST and the asset library when they fit. The same thing has the same name in every part.\n' +
+        (P.shared && ((P.shared.names && (P.shared.names.cast.length || P.shared.names.assets.length))) ? 'TWIN VERSION: this video is the ' + (P.format === 'long' ? 'long' : 'short') + ' version of the same story as "' + P.shared.name + '". These were already drawn for it and are in the file; REUSE them with exactly these names and do not list them as new: people: ' + (P.shared.names.cast.join(', ') || 'none') + '; assets: ' + (P.shared.names.assets.join(', ') || 'none') + '. Only add what this version needs in addition.\n' : '') +
         'List every NEW asset in "assets_info" and every NEW person in "cast_info" with a level: 1 simple, 2 medium, 3 hard. The app shares the drawing work between chats by level.\n' +
         'Every NEW person gets a full wardrobe in "cast_info" (role, outfit, signature, accent, silhouette). Every NEW asset gets its story detail and what moves.\n' + WARDROBE_RULES + STATE_RULES + SHOT_RULES +
         'The parts were cut at long pauses after sentences: ' + np + ', ids 1 to ' + plan.parts.length + '.\n\nFULL SCRIPT:\n' + (P.script || '').trim();
