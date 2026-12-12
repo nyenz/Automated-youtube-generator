@@ -163,3 +163,22 @@ David's second guide analysed how Creatorize reverse-engineers viral shorts. The
 - **Cuts:** the reference cuts about every 3.2 s. The Gilded Kasumi rule is **one continuous take**, so the same rhythm comes from a new camera move or reveal about every 3 s, not hard cuts.
 - **Sound:** the reference analysis can't hear sound. The app plans it: the sound plan prompt now asks for a silence drop 0.5–1.5 s before the big turn and before the peak, and the strongest sound on the peak moment.
 - **Not built:** an automatic in-app analysis of reference videos (download, cut detection, frames, two-pass vision). It needs a video downloader and a vision model, and this app uses only free tools that live inside it. Prompt B01 does that job in Gemini or Opus instead.
+
+---
+
+## 8. The order of "Write the script" and the story finder (December 2026)
+
+**Steps:**
+1. Format
+2. **Length**
+3. **Topic**
+4. Write
+
+The length comes before the topic, so the story finder knows how long the video is. Some stories only fit a Short; others need 10 minutes.
+
+**Prompt T01, the story finder**, is one Opus chat in 3 rounds. The prompt forces the model to do one round per reply and then stop for your choice. It uses tappable options if the model has them; otherwise it shows a numbered list and asks you to reply with a number.
+1. **Angles:** it researches your broad topic (e.g. Chinese dynasties) and offers 10 angles, such as war, founding, one person, a clever trick, weird but true, disaster, mystery, betrayal, hidden science or survival. They are ranked by how likely they are to get views, and each says if it has stories that fit your length.
+2. **Six stories:** for the angle you pick, it gives 6 true, specific stories that fit your length. Each has a title, the hook, what the story is about (3–5 sentences in order), the facts, why it will go viral and why it fits the length.
+3. **The finished story:** for the story you pick, it checks the facts again and replies with one `chosen_story` block. You paste that into the app.
+
+After that, step 4's script prompt (W01) carries the whole story into the same chat: the breakdown, the facts and the sources.
