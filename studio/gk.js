@@ -24,6 +24,8 @@
       var cb = block(t, '<script data-cast>'); (cb ? cb.body : '').replace(/CAST\.([A-Za-z_$][\w$]*)\s*=|CAST\[['"]([\w$]+)['"]\]\s*=/g, function (m, a, b) { out[a || b] = 1 }) }
     return out;
   }
+  /* the names an asset or cast reply defines (for the twin version's shared drawings) */
+  G.namesIn = function (code, kind) { var out = {}; code = String(code || ''); if (kind === 'assets') code.replace(/ASSET\(\s*['"]([\w$]+)['"]/g, function (m, n) { out[n] = 1 }); else code.replace(/CAST\.([A-Za-z_$][\w$]*)\s*=|CAST\[['"]([\w$]+)['"]\]\s*=|^\s{0,3}([A-Za-z_$][\w$]*)\s*:\s*\{/gm, function (m, a, b, c) { out[a || b || c] = 1 }); return Object.keys(out) };
   G.libraryNames = function () { return TPLNAMES || { assets: {}, cast: {} } };
 
   /* ---------- the plan: app times and words + the model's plan ---------- */

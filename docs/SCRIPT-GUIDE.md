@@ -203,3 +203,40 @@ Free voice tools often spoil after a few minutes of text: the voice drifts, mumb
 - Each part can be heard alone, moved up or down, replaced or removed (it asks first), and **Add part** puts a new one at the end.
 - An old single file becomes part 1 when you add a part. One file on its own works exactly as before.
 - If the parts change after "Listen and split", the timing is cleared (an undo snapshot is kept) and the app tells you to listen again.
+
+---
+
+## 10. Twin versions: one story as a long video and a Short (December 2026)
+
+**How to make one:** in step 1 of "Write the script", press **Make the Short version too** (or **Make the Long version too**). The video's menu on the home page has the same option.
+
+**The twin gets:**
+- the same style and the same story (topic and chosen story)
+- the other format and a length that fits it
+- its own script, voice and timing
+
+**The two are linked:**
+- the sidebar shows **Twin: name**
+- step 1 shows the twin and how many people and assets it reuses, with an **Open** button
+
+**Shared drawings:** every person and asset already drawn for one version goes into the other version's project file.
+- The app makes no new drawing jobs for them; only what is new gets a job.
+- The plan prompt tells the model to reuse them with exactly the same names.
+- Drawings added to one version later are picked up by the other when it opens.
+- If one version is deleted, the other keeps its own copy.
+
+**The twin's script prompt (W01)** includes the other version's script as a reference. It tells the same story with the same people, places and objects.
+- A short version keeps only the strongest question, the turn and the ending.
+- A long version goes deeper, with re-hooks.
+
+---
+
+## 11. Anti-cliché rule (David, December 2026)
+
+**The rule:** never use meta-commentary such as "This isn't a movie", "Here is the hidden machine", "Remember this name" or "Think of a water filter". Never include irrelevant textbook trivia or historians' names. Tell the story directly, with raw tension.
+
+**What changed:**
+- **The anchor:** this replaces the guide's old example ("This isn't a movie. It actually happened on…"). The real date and place are now woven into the action ("January, nineteen ninety-nine. A frozen pond in Michigan.").
+- **Analogies:** they are woven into the sentence ("like a dying phone"), never announced ("Think of…", "Imagine…").
+- **W01:** it includes the rule word for word, in strict form.
+- **New FIX check, "No clichés or meta-commentary":** it catches "this isn't a movie", "this actually happened", "here's the twist / hidden …", "remember this name", "think of a…", "imagine", "did you know", "fun fact", "let that sink in", "buckle up", "historians", "according to" and "scholars say".
