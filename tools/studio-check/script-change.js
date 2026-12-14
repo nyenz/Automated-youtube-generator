@@ -3,7 +3,7 @@ const { chromium } = require('playwright'); const SP=process.argv[2];
 await p.goto('http://localhost:8125/');await p.waitForTimeout(800);
 await p.click('.newcard');await p.fill('.modal input','Change test');await p.press('.modal input','Enter');await p.waitForTimeout(800);
 await p.click('text=Use Gilded');await p.waitForTimeout(700);await p.click('.tabs button:has-text("Voice & audio")');await p.waitForTimeout(300);await p.fill('textarea',require('fs').readFileSync(SP+'/script-short.txt','utf8'));
-await p.setInputFiles('input[type=file]',SP+'/a.wav');await p.waitForTimeout(1200);
+await p.setInputFiles('.drop input[type=file]',SP+'/a.wav');await p.waitForTimeout(1200);
 await p.click('text=Listen and split into parts');await p.waitForTimeout(400);const prog=await p.locator('.status-line').count();
 await p.waitForSelector('.tl',{timeout:120000});await p.waitForTimeout(500);const one=await p.locator('.pitem').count();
 await p.click('.tabs >> text=Voice & audio');await p.fill('textarea','Seven degrees Celsius. '+require('fs').readFileSync(SP+'/script-short.txt','utf8'));await p.waitForTimeout(700);

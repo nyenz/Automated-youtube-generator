@@ -22,9 +22,9 @@ await clearToasts();await p.click('text=Listen and split into parts');ok(await t
 await p.click('text=Timing & parts');ok(await toastHas('Listen and split'),'parts tab locked before timing');
 const script=fs.readFileSync(SP+'/script-long.txt','utf8');await p.fill('textarea',script);await p.waitForTimeout(700);
 await clearToasts();await p.click('text=Listen and split into parts');ok(await toastHas('Add the narration audio first'),'needs audio first');
-await clearToasts();await p.setInputFiles('input[type=file]',SP+'/notes.txt');ok(await toastHas('not audio'),'rejects a non-audio file');
+await clearToasts();await p.setInputFiles('.drop input[type=file]',SP+'/notes.txt');ok(await toastHas('not audio'),'rejects a non-audio file');
 await p.click('.seg >> text=Long video');await p.waitForTimeout(500);ok(await p.locator('.seg button.on').innerText()==='Long video','format switch');
-await p.setInputFiles('input[type=file]',SP+'/long.wav');await p.waitForTimeout(1500);
+await p.setInputFiles('.drop input[type=file]',SP+'/long.wav');await p.waitForTimeout(1500);
 {const wb=fs.readFileSync(SP+'/long.wav'),dur=Math.round((wb.length-44)/wb.readUInt32LE(28)),want=Math.floor(dur/60)+' min '+(dur%60)+' s',got=await p.locator('.audio-line').innerText();ok(got.includes(want),'audio length shown ('+want+')');}
 // persistence after reload
 await p.reload();await p.waitForTimeout(1200);

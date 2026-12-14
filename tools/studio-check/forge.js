@@ -46,7 +46,7 @@ ok(await p.evaluate(()=>['whoosh swish transition','impact hit boom cinematic','
 
 // ---------- the app ----------
 await p.click('.newcard');await p.fill('.modal input','Forge test');await p.press('.modal input','Enter');await p.waitForTimeout(700);await p.click('text=Use Gilded');await p.waitForTimeout(600);await p.click('.tabs button:has-text("Voice & audio")');await p.waitForTimeout(300);
-await p.fill('textarea',fs.readFileSync(SP+'/script-long.txt','utf8'));await p.setInputFiles('input[type=file]',SP+'/long.wav');await p.waitForTimeout(1200);await p.click('text=Listen and split into parts');await p.waitForSelector('.tl',{timeout:120000});
+await p.fill('textarea',fs.readFileSync(SP+'/script-long.txt','utf8'));await p.setInputFiles('.drop input[type=file]',SP+'/long.wav');await p.waitForTimeout(1200);await p.click('text=Listen and split into parts');await p.waitForSelector('.tl',{timeout:120000});
 await p.click('.side .stage:has-text("Sound")');await p.waitForTimeout(800);
 await p.click('.tabs button:has-text("Sound effects")');await p.waitForTimeout(400);
 await p.click('button:has-text("Sonnet prompt")');await p.waitForTimeout(700);const sp=await p.evaluate(()=>navigator.clipboard.readText());
