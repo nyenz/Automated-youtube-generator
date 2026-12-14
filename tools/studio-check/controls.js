@@ -7,7 +7,7 @@ await p.click('.newcard');await p.fill('.modal input','Controls');await p.press(
 ok(await p.locator('.titlebar .back').count()===1,'back button on style page');
 ok(await p.locator('.nextbar .btn[disabled]').count()===0&&/Continue with Gilded/.test(await p.locator('.nextbar').innerText()),'before a style is picked, the bottom button picks Gilded (never a dead button)');
 await p.click('text=Use Gilded');await p.waitForTimeout(700);await p.click('.tabs button:has-text("Voice & audio")');await p.waitForTimeout(300);
-await p.fill('textarea',fs.readFileSync(SP+'/script-long.txt','utf8'));await p.setInputFiles('input[type=file]',SP+'/long.wav');await p.waitForTimeout(1200);
+await p.fill('textarea',fs.readFileSync(SP+'/script-long.txt','utf8'));await p.setInputFiles('.drop input[type=file]',SP+'/long.wav');await p.waitForTimeout(1200);
 ok(await p.locator('.player').count()===1,'player bar shows once audio is added');
 await p.click('.audio-line .btn');await p.waitForTimeout(900);
 ok(await p.evaluate(()=>!document.querySelector('audio')&&true),'(audio element is internal)');

@@ -47,6 +47,23 @@ await p.reload();await p.waitForTimeout(1000);const tid=(await proj('Mercury · 
 ok((await proj('Mercury · Short')).shared.names.assets.sort().join()==='cup,lamp','a drawing added to the long video later is picked up by the short');
 await p.evaluate(()=>STORE.list().then(a=>{const P=a.filter(x=>x.name==='Mercury')[0];P.trashed=Date.now();return STORE.put(P)}));await p.reload();await p.waitForTimeout(1200);
 const T2=await proj('Mercury · Short');ok(T2.shared.names.assets.length===2&&(await p.evaluate(id=>STORE.list().then(a=>JOBS.blocks(a.filter(x=>x.id===id)[0]).assets.length),tid))===2,'the long video deleted: the short keeps its copy of the drawings');
+// your own two versions: upload the short script and audio from the long video's Voice & audio tab
+await p.goto('http://localhost:8125/');await p.waitForTimeout(800);await p.click('.newcard');await p.fill('.modal input','Two own');await p.press('.modal input','Enter');await p.waitForTimeout(700);await p.click('text=Use Gilded');await p.waitForTimeout(600);await p.click('.tabs button:has-text("Voice & audio")');await p.waitForTimeout(300);
+await p.click('.seg button:has-text("Long video")');await p.waitForTimeout(300);
+ok(/Long script/i.test(await p.locator('.main').innerText())&&/Long narration audio/i.test(await p.locator('.main').innerText()),'the labels say which version this is (Long script, Long narration audio)');
+fs.writeFileSync(SP+'/long-script.txt',fs.readFileSync(SP+'/script-long.txt','utf8'));
+await p.setInputFiles('input[aria-label="Load the script from a file"]',SP+'/long-script.txt');await p.waitForTimeout(400);
+ok((await p.locator('textarea.area').first().inputValue()).length>100,'Load .txt fills the script');
+await p.click('.collapse-head:has-text("Short version (optional)")');await p.waitForTimeout(300);
+const SHORT='Sixty-six minutes under the ice.\n\nHe lived. Warm and dead, or not dead at all.';
+await p.fill('.fieldgroup:has(.collapse-head:has-text("Short version")) textarea',SHORT);await p.waitForTimeout(1500);
+let T3=await proj('Two own · Short');ok(T3&&T3.script===SHORT&&T3.format==='short'&&T3.shared&&T3.shared.from===(await proj('Two own')).id,'typing a short script makes the linked short video and saves the script there');
+await p.setInputFiles('input[aria-label="The short audio"]',SP+'/narr-part-1.wav').catch(async()=>{await p.setInputFiles('input[aria-label="The short audio"]',SP+'/long.wav')});await p.waitForTimeout(1500);
+T3=await proj('Two own · Short');ok(T3.audio&&T3.audio.duration>5&&/Open it to listen and split/.test(await toasts()),'the short audio is kept in the short video ('+(T3.audio&&T3.audio.name)+')');
+ok(/Saved in its own linked video: "Two own · Short"/.test(await p.locator('.main').innerText()),'the box says where it is saved, with Open');
+await p.click('.fieldgroup:has(.collapse-head:has-text("Short version")) button:has-text("Open")');await p.waitForTimeout(1200);
+ok(/Short script/i.test(await p.locator('.main').innerText())&&(await p.locator('textarea.area').first().inputValue())===SHORT&&/narr-part-1|long\.wav/.test(await p.locator('.main').innerText()),'Open: the short video has its script and audio, ready to listen and split');
+await p.click('text=Listen and split into parts');await p.waitForSelector('.tl',{timeout:120000}).catch(()=>{});ok(!!(await proj('Two own · Short')).timing,'Listen and split works on the uploaded short version');
 ok(await p.evaluate(()=>{const m=document.querySelector('.main');return m.scrollHeight<=m.clientHeight+2}),'page fits the window');
 ok(!errs.length,'no page errors '+errs.join(' | '));
 console.log(R.join('\n'));await b.close()})();

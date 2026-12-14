@@ -258,14 +258,49 @@
   function libHave() { var L = GK.libraryNames(), sh = P.shared && P.shared.names || { assets: [], cast: [] }; return { assets: Object.keys(L.assets).concat(sh.assets), cast: Object.keys(L.cast).concat(sh.cast) } }
   function makeTwin(p) {
     var t = twinOf(p); if (t) { go(t.id + '/audio'); return }
+    createTwin(p).then(function (c) { toast('Made the ' + (c.format === 'long' ? 'long' : 'short') + ' version: "' + c.name + '". Same story; it reuses every person and asset already drawn.', 'ok', 9000); go(c.id + '/audio') }).catch(function () { toast('The other version could not be made. Try again.', 'bad') });
+  }
+  /* make the twin without leaving this page (returns it; an existing twin is returned as it is) */
+  function createTwin(p) {
+    var t = twinOf(p); if (t) return Promise.resolve(t);
     var other = p.format === 'long' ? 'short' : 'long', w = p.write || {}, Wr = window.SCRIPTW;
     var c = { id: S.newId(), name: p.name + (other === 'long' ? ' · Long' : ' · Short'), created: Date.now(), style: p.style, styleChosen: !!p.styleChosen, format: other, script: '', cuts: [],
       write: { story: w.story || '', sugs: (w.sugs || []).slice(), pick: w.pick == null ? -1 : w.pick, own: !!w.own, words: Wr.defaultWords(other), lenMode: 'preset', reply: '', bp: w.bp } };
     c.shared = ownShare(p);
     p.shared = Object.assign(ownShare(c), { assets: [], cast: [], names: { assets: [], cast: [] } });
-    S.put(c).then(function () { return S.put(p) }).then(function () {
-      ALL.push(c); toast('Made the ' + (other === 'long' ? 'long' : 'short') + ' version: "' + c.name + '". Same story; it reuses every person and asset already drawn.', 'ok', 9000); go(c.id + '/audio');
-    }).catch(function () { toast('The other version could not be made. Try again.', 'bad') });
+    return S.put(c).then(function () { return S.put(p) }).then(function () { ALL.push(c); return c });
+  }
+  /* 2 · Voice & audio: your own script and audio for the other version, uploaded here (it becomes the twin) */
+  var TWSAVE = 0;
+  function twinUploadBox() {
+    var t = twinOf(P), other = P.format === 'long' ? 'short' : 'long', Other = other === 'long' ? 'Long' : 'Short', open = P.twinOpen != null ? P.twinOpen : !!t;
+    var head = h('div', { class: 'collapse-head' + (open ? ' open' : '') }, icon('chev', 'chev'), h('b', null, Other + ' version (optional)'), h('span', { class: 'muted' }, t ? (t.script && t.script.trim() ? window.SCRIPTW.words(t.script).length + ' words' : 'no script') + ' · ' + (t.audio ? 'audio ' + fmtLen(t.audio.duration || 0) : 'no audio') : 'Your own ' + other + ' script and audio of the same story'));
+    head.addEventListener('click', function () { P.twinOpen = !open; save(); render() });
+    if (!open) return h('div', { class: 'fieldgroup' }, head);
+    var area = h('textarea', { class: 'area', style: { minHeight: '110px' }, placeholder: 'Paste the ' + other + ' script here (or load a .txt file).' }, t ? t.script || '' : '');
+    var note = h('div', { class: 'muted', style: { fontSize: '12px', marginTop: '6px' } }, t ? (window.SCRIPTW.words(t.script || '').length + ' words · about ' + fmtLen(window.SCRIPTW.words(t.script || '').length / window.SCRIPTW.WPS) + ' of speech') : 'It becomes a linked ' + other + ' video that reuses every person and asset drawn here.');
+    area.addEventListener('input', function () {
+      var v = area.value; clearTimeout(TWSAVE);
+      TWSAVE = setTimeout(function () { createTwin(P).then(function (c) { if (c.script !== v) { if (c.timing && (c.script || '').trim() !== v.trim()) { S.snapshot(c, 'Before a new script'); c.timing = null; c.cuts = [] } c.script = v } return S.put(c) }).then(function () { var n = window.SCRIPTW.words(v).length; note.textContent = n + ' words · about ' + fmtLen(n / window.SCRIPTW.WPS) + ' of speech · saved in "' + (twinOf(P) || {}).name + '"' }) }, 500);
+    });
+    var txt = h('input', { type: 'file', accept: '.txt,text/plain', class: 'hidden-file', 'aria-label': 'Load the ' + other + ' script from a file' });
+    txt.addEventListener('change', function () { var f = txt.files[0]; if (!f) return; f.text().then(function (v) { area.value = v; area.dispatchEvent(new Event('input')) }) });
+    var af = h('input', { type: 'file', accept: 'audio/*,.wav,.mp3,.m4a,.ogg,.webm', class: 'hidden-file', 'aria-label': 'The ' + other + ' audio' });
+    function takeTwinAudio(fl) {
+      if (!fl) return; if (!isAudio(fl)) { toast(fl.name + ' is not audio. Pick WAV, MP3 or M4A.', 'bad'); return }
+      createTwin(P).then(function (c) { return probeDur(fl).then(function (d) { return S.putBlob(c.id + ':audio', fl).then(function () {
+        if (c.timing) { S.snapshot(c, 'Before new audio'); c.timing = null; c.cuts = [] }
+        c.audio = { name: fl.name, size: fl.size, type: fl.type, duration: Math.round(d * 100) / 100 }; c.audioParts = null; return S.put(c) }) }) })
+        .then(function () { toast('The ' + other + ' audio is in "' + twinOf(P).name + '". Open it to listen and split.', 'ok', 8000); render() }).catch(function () { toast('Could not keep that audio. Try again.', 'bad') });
+    }
+    af.addEventListener('change', function () { takeTwinAudio(af.files[0]) });
+    var drop = h('div', { class: 'tdrop', tabindex: 0, onclick: function () { af.click() } }, h('div', { class: 'big', style: { fontSize: '14px' } }, t && t.audio ? 'Replace the ' + other + ' audio (' + t.audio.name + ')' : 'Drop the ' + other + ' audio here'), h('div', { class: 'muted', style: { fontSize: '12px' } }, 'or click to pick a file'), af);
+    drop.addEventListener('dragover', function (e) { e.preventDefault(); drop.classList.add('over') }); drop.addEventListener('dragleave', function () { drop.classList.remove('over') });
+    drop.addEventListener('drop', function (e) { e.preventDefault(); drop.classList.remove('over'); takeTwinAudio(e.dataTransfer.files[0]) });
+    return h('div', { class: 'fieldgroup' }, head, h('div', { style: { marginTop: '10px' } },
+      h('div', { class: 'row', style: { gap: '8px', marginBottom: '6px' } }, h('span', { class: 'label', style: { margin: 0 } }, Other + ' script'), h('div', { class: 'grow' }), h('button', { class: 'btn small', onclick: function () { txt.click() } }, icon('folder'), 'Load .txt'), txt), area, note,
+      h('span', { class: 'label', style: { marginTop: '10px', display: 'block' } }, Other + ' audio'), drop,
+      t ? h('div', { class: 'row', style: { gap: '8px', marginTop: '8px' } }, h('span', { class: 'muted', style: { fontSize: '12px' } }, 'Saved in its own linked video: "' + t.name + '". Listen and split it there.'), h('button', { class: 'btn small', onclick: function () { go(t.id + '/audio') } }, 'Open')) : null));
   }
   function twinLine() {
     var t = twinOf(P), other = P.format === 'long' ? 'Short' : 'Long';
@@ -651,9 +686,10 @@
       h('div', { class: 'fieldgroup' }, h('span', { class: 'label' }, 'Format'),
         seg([{ id: 'short', label: 'Short', icon: h('span', { class: 'ratio', style: { width: '8px', height: '13px' } }) }, { id: 'long', label: 'Long video', icon: h('span', { class: 'ratio', style: { width: '15px', height: '9px' } }) }], P.format, function (f) { P.format = f; save(); render() }),
         h('div', { class: 'muted', style: { fontSize: '12px', marginTop: '8px' } }, P.format === 'long' ? 'Wide 16:9 for YouTube.' : 'Vertical 9:16 for Shorts and TikTok.')),
-      h('div', { class: 'fieldgroup' }, h('span', { class: 'label' }, 'Script'), area, counts),
+      h('div', { class: 'fieldgroup' }, h('div', { class: 'row', style: { gap: '8px', marginBottom: '6px' } }, h('span', { class: 'label', style: { margin: 0 } }, (P.format === 'long' ? 'Long' : 'Short') + ' script'), h('div', { class: 'grow' }), (function () { var tf = h('input', { type: 'file', accept: '.txt,text/plain', class: 'hidden-file', 'aria-label': 'Load the script from a file' }); tf.addEventListener('change', function () { var f = tf.files[0]; if (!f) return; f.text().then(function (v) { area.value = v; area.dispatchEvent(new Event('input')) }) }); return h('span', null, h('button', { class: 'btn small', onclick: function () { tf.click() } }, icon('folder'), 'Load .txt'), tf) })()), area, counts),
       voicePartsBox(P.script || ''),
-      h('div', { class: 'fieldgroup' }, h('span', { class: 'label' }, 'Narration audio'), drop, line, partsBox()),
+      h('div', { class: 'fieldgroup' }, h('span', { class: 'label' }, (P.format === 'long' ? 'Long' : 'Short') + ' narration audio'), drop, line, partsBox()),
+      twinUploadBox(),
       h('div', { style: { marginTop: '16px' } }, go1, prog));
     var right = h('div', { class: 'panel' }, h('h2', null, 'What the app does'), h('p', { class: 'sub' }, 'You only paste and drop. The rest is automatic.'),
       h('div', { class: 'stack', style: { gap: '8px' } }, [
