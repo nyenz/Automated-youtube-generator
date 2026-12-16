@@ -189,12 +189,16 @@
   function render() {
     PLAYBTNS = []; PLAYERUI = null;
     sidebar(); crumb();
+    var keep = {}; mainEl.querySelectorAll('[data-keep]').forEach(function (el) { keep[el.getAttribute('data-keep')] = el.scrollTop });
     mainEl.innerHTML = ''; mainEl.scrollTop = 0;
     if (!P) { saveEl.textContent = ''; mainEl.appendChild(home()); return }
     if (!saveEl.textContent) { saveEl.textContent = 'Saved'; saveEl.className = 'save-state ok' }
     var pages = { style: stylePage, audio: audioPage, prompts: promptsPage, pick: pickPage, sound: soundPage, thumbs: thumbsPage, export: exportPage };
     mainEl.appendChild((pages[STAGE] || stylePage)());
+    mainEl.querySelectorAll('[data-keep]').forEach(function (el) { var k = el.getAttribute('data-keep'); if (keep[k] != null) el.scrollTop = keep[k]; else if (SCROLLS[k] != null) el.scrollTop = SCROLLS[k] });
+    var cur = mainEl.querySelector('[data-keep] .cm-cur'); if (cur) { var box = cur.closest('[data-keep]'), top = cur.offsetTop - box.offsetTop; if (top < box.scrollTop || top + cur.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTop = Math.max(0, top - box.clientHeight / 3) }
   }
+  var SCROLLS = {};
 
   /* ================= home ================= */
   function home() {
@@ -1055,7 +1059,8 @@
       function (e) { toast(e && e.res ? 'It could not be saved in ' + J.tag(P, to) + ' either: ' + ((e.res.problems[0] || {}).title || 'see its card') + '.' : 'Could not save: ' + (e && e.message), 'bad', 8000) });
   }
 
-  function pasteBox(job, v) {
+  function pasteBox(job, v, opt) {
+    opt = opt || {};
     var mode = J.mode(P), one = mode === 'one' && !v, tag = J.tag(P, job), close;
     if (mode === 'single') v = 'A';
     var ta = h('textarea', { class: 'area', style: { minHeight: '170px' }, placeholder: 'Paste the whole Sonnet reply here.' }), out = h('div', { class: 'rep-stack' });
@@ -1088,6 +1093,7 @@
       chain.then(function () {
         restore(); render();
         var bad = shown.some(function (s) { return !s.saved || !job[s.v].check.ok }), notes = shown.reduce(function (n, s) { return n + (s.saved ? job[s.v].check.notes || 0 : 0) }, 0);
+        if (!bad && opt.onSaved) setTimeout(function () { opt.onSaved(job) }, 0);
         if (!bad) { close(); toast(tag + ' saved and checked: it draws and passes.' + (mode === 'single' ? ' It is in use.' : '') + (notes ? ' ' + plural(notes, 'note') + ' about the format.' : ''), notes ? 'warn' : 'ok', notes ? 8000 : 6000, notes ? { label: 'See notes', do: function () { detailsModal(job) } } : null); return }
         shown.forEach(function (s) {
           out.appendChild(h('div', null, shown.length > 1 ? h('div', { class: 'rep-k', style: { margin: '0 0 6px' } }, 'Version ' + s.v) : null,
@@ -1098,14 +1104,106 @@
       return false;
     }
     close = modal({ title: title, body: body, actions: [{ label: label, primary: true, do: run }] });
+    if (opt.text) { ta.value = opt.text; setTimeout(run, 30) }
   }
+
+  /* ================= copy mode: one prompt at a time, copy -> paste -> next, with a short history ================= */
+  var COPYMODE = false, LASTCOPY = null;
+  try { COPYMODE = localStorage.getItem('studio.copyMode') === '1' } catch (e) {}
+  function copyModeBtn() {
+    return h('button', { class: 'btn small cm-toggle' + (COPYMODE ? ' on' : ''), title: COPYMODE ? 'Back to the full list' : 'Only what you need to copy and paste, one prompt at a time', onclick: function () { COPYMODE = !COPYMODE; try { localStorage.setItem('studio.copyMode', COPYMODE ? '1' : '0') } catch (e) {} render() } },
+      h('span', { class: 'cm-sw' }, h('i')), 'Copy mode');
+  }
+  function ago(t) { var s = Math.max(0, (Date.now() - t) / 1000); return s < 50 ? 'just now' : s < 3600 ? Math.round(s / 60) + ' min ago' : s < 86400 ? Math.round(s / 3600) + ' h ago' : new Date(t).toLocaleDateString() }
+  function clock(t) { var d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') }
+  function replyAt(job) { return Math.max(job.A && job.A.at || 0, job.B && job.B.at || 0, job.fail && job.fail.at || 0) }
+  /* copied, and no reply pasted since */
+  function copiedOpen(job) { return !!(job.copied && job.copied.at > replyAt(job)) }
+  function copyStamp(job) {
+    if (!job.copied) return null;
+    var open = copiedOpen(job);
+    return h('span', { class: 'cm-stamp' + (open ? ' open' : ''), title: 'Copied ' + job.copied.n + (job.copied.n === 1 ? ' time' : ' times') }, (open ? 'Copied ' : 'Last copied ') + clock(job.copied.at) + (open && job.copied.n > 1 ? ' · ' + job.copied.n + '×' : ''));
+  }
+  function doCopy(job, after) {
+    var mode = J.mode(P), tag = J.tag(P, job), again = copiedOpen(job), t = J.prompt(P, job, mode);
+    return copyPrompt(t, tag).then(function () {
+      job.copied = { at: Date.now(), n: again ? (job.copied.n || 1) + 1 : 1 };
+      P.copyLog = [{ id: job.id, at: job.copied.at }].concat((P.copyLog || []).filter(function (x) { return x.id !== job.id })).slice(0, 30);
+      LASTCOPY = { id: job.id, head: t.slice(0, 200) };
+      if (again) setTimeout(function () { toast(tag + ' was already copied at ' + clock(job.copied.at) + ' with no reply yet. This is copy number ' + job.copied.n + '.', 'warn', 6000) }, 60);
+      save(true); render(); if (after) after();
+    });
+  }
+  function pasteVersion(job) { var m = J.mode(P); return m === 'single' ? 'A' : m === 'one' ? null : (job.A && !job.B ? 'B' : 'A') }
+  /* the reply straight from the clipboard; warns when the clipboard still holds a prompt */
+  function pasteClip(job, onSaved) {
+    if (!navigator.clipboard || !navigator.clipboard.readText) { pasteBox(job, pasteVersion(job), { onSaved: onSaved }); return }
+    navigator.clipboard.readText().then(function (txt) {
+      if (!txt || !txt.trim()) { toast('The clipboard is empty. Copy Sonnet’s whole reply first.', 'warn', 6000); return }
+      if ((LASTCOPY && txt.indexOf(LASTCOPY.head) >= 0) || /PROJECT FILE|^You are /m.test(txt.slice(0, 400)) && txt.length > 4000 && !/```/.test(txt.slice(-200))) { toast('The clipboard still holds a prompt, not Sonnet’s reply. Copy the reply in the Sonnet chat first.', 'warn', 8000); return }
+      pasteBox(job, pasteVersion(job), { text: txt, onSaved: onSaved });
+    }, function () { pasteBox(job, pasteVersion(job), { onSaved: onSaved }) });
+  }
+  function copyModePage() {
+    var L = J.list(P), mode = J.mode(P), T = jobTabs('copy', L, 'To do'), list = T.list;
+    var sel = list.filter(function (j) { return j.id === P.copySel })[0] || list.filter(function (j) { return !J.picked(j) && !J.blockedBy(P, j) })[0] || list[0];
+    function pick(j) { P.copySel = j.id; save(); render() }
+    function nextAfter(j) { var i = list.indexOf(j); for (var k = 1; k <= list.length; k++) { var x = list[(i + k) % list.length]; if (!J.picked(x) && !J.blockedBy(P, x)) return x } return null }
+    function saved(j) { if (mode === 'two' && !(j.A && j.B)) { render(); toast('Version A is in. Copy the prompt into a second chat for B.', 'ok', 6000); return } var n = nextAfter(j);
+      if (!n) { ensureJobs(); n = J.list(P).filter(function (x) { return x !== j && !J.picked(x) && !J.blockedBy(P, x) })[0]; if (n) JTAB.copy = J.group(n) || 'todo' }
+      if (n) { P.copySel = n.id; save(true); render(); toast(J.tag(P, j) + ' is done. Next up: ' + J.tag(P, n) + ' · ' + n.title + '.', 'ok', 5000) } else { save(true); render(); toast('Every prompt has a reply. Well done. Next: ' + stageNames().t + '.', 'ok', 6000) } }
+    var done = L.filter(function (j) { return J.picked(j) }).length;
+    var pg = h('div', { class: 'page fit copymode' }, pageHead(3, 'Prompts · copy mode', done + ' of ' + L.length + ' done. Copy, paste the reply, and it moves on by itself.', copyModeBtn()));
+    pg.appendChild(h('div', { class: 'toolbar' }, T.el));
+    var queue = h('div', { class: 'cm-queue scrollbox', 'data-keep': 'cm-q-' + T.cur }, list.length ? list.map(function (j) {
+      var st = J.state(j, P);
+      return h('button', { class: 'cm-item ' + st.key + (sel && j.id === sel.id ? ' cm-cur' : ''), style: { borderLeftColor: BORDER[st.key] || 'var(--line-2)' }, onclick: function () { pick(j) } },
+        h('span', { class: 'num' }, J.tag(P, j)), h('span', { class: 'cm-t' }, h('b', null, j.title), h('span', { class: st.cls }, st.text)), copiedOpen(j) ? h('span', { class: 'cm-dot', title: 'Copied, waiting for its reply' }) : null);
+    }) : h('div', { class: 'muted', style: { padding: '14px' } }, 'Nothing here.'));
+    queue.addEventListener('scroll', function () { SCROLLS['cm-q-' + T.cur] = queue.scrollTop });
+    var right = h('div', { class: 'cm-right' });
+    if (sel) {
+      var st = J.state(sel, P), tag = J.tag(P, sel), block = J.blockedBy(P, sel), open = copiedOpen(sel), has = sel.A || sel.B, i = list.indexOf(sel);
+      var prompt = block ? '' : J.prompt(P, sel, mode);
+      var steps = block ? h('div', { class: 'cm-block muted' }, block) : h('div', { class: 'cm-steps' },
+        h('button', { class: 'btn cm-big' + (open ? '' : ' primary'), onclick: function () { doCopy(sel) } }, h('span', { class: 'cm-n' }, '1'), icon('copy'), open ? 'Copy again' : 'Copy prompt ' + tag),
+        h('button', { class: 'btn cm-big' + (open ? ' primary' : ''), title: 'Reads the reply from your clipboard and checks it', onclick: function () { pasteClip(sel, saved) } }, h('span', { class: 'cm-n' }, '2'), icon('paste'), has ? 'Replace with the reply' : 'Paste the reply'),
+        h('button', { class: 'btn small', title: 'Paste it yourself into a box', onclick: function () { pasteBox(sel, pasteVersion(sel), { onSaved: saved }) } }, 'Paste by hand'));
+      var line = h('div', { class: 'cm-line' + (open ? ' open' : '') }, block ? '' : open ? 'Copied ' + ago(sel.copied.at) + ' (' + clock(sel.copied.at) + ')' + (sel.copied.n > 1 ? ', ' + sel.copied.n + ' times' : '') + '. Next: copy Sonnet’s reply, then press 2.' : sel.copied ? 'Last copied ' + clock(sel.copied.at) + '. ' + (has ? 'It has a reply.' : '') : 'Not copied yet.');
+      var pv = h('pre', { class: 'cm-prompt scrollbox', 'data-keep': 'cm-pv-' + sel.id }, prompt ? prompt : '');
+      right.appendChild(h('div', { class: 'card cm-card' },
+        h('div', { class: 'row', style: { gap: '10px', alignItems: 'flex-start' } }, h('span', { class: 'num big' }, tag), h('div', { class: 'grow' }, h('h3', null, sel.title), h('div', { class: 'muted', style: { fontSize: '12px' } }, jobDetail(sel))),
+          h('button', { class: 'btn small', disabled: i > 0 ? null : true, title: 'Previous', onclick: function () { pick(list[i - 1]) } }, h('span', { style: { display: 'inline-flex', transform: 'rotate(180deg)' } }, icon('chev'))),
+          h('button', { class: 'btn small', disabled: i < list.length - 1 ? null : true, title: 'Next', onclick: function () { pick(list[i + 1]) } }, icon('chev'))),
+        h('div', { class: 'cm-state' }, h('span', { class: st.cls }, st.text), h('span', { class: 'muted' }, ' · '), mode === 'single' ? verInfo(sel, 'A') : [verInfo(sel, 'A'), ' ', verInfo(sel, 'B')],
+          has ? h('button', { class: 'btn small', style: { marginLeft: 'auto' }, onclick: function () { PICKBACK = 'prompts'; go(P.id + '/pick/' + encodeURIComponent(sel.id)) } }, icon('play'), 'See the result') : null),
+        steps, block ? null : line,
+        prompt ? h('div', { class: 'cm-pv' }, h('div', { class: 'row', style: { gap: '8px' } }, h('span', { class: 'label', style: { margin: 0 } }, 'The prompt'), h('span', { class: 'muted', style: { fontSize: '11.5px' } }, fmtN(prompt.length) + ' characters' + (J.embed() ? ' + project file ' + J.stamp(P) + ' added when copied' : ''))), pv) : null));
+    }
+    var log = (P.copyLog || []).map(function (x) { return { x: x, j: P.jobs[x.id] } }).filter(function (o) { return o.j }).slice(0, 5);
+    right.appendChild(h('div', { class: 'card cm-hist' }, h('span', { class: 'label', style: { margin: '0 0 6px' } }, 'Last copied'),
+      log.length ? log.map(function (o) { var j = o.j, wait = copiedOpen(j); return h('button', { class: 'cm-h' + (sel && j.id === sel.id ? ' on' : ''), onclick: function () { pick(j) } },
+        h('span', { class: 'mono' }, clock(o.x.at)), h('span', { class: 'num' }, J.tag(P, j)), h('span', { class: 'cm-ht' }, j.title), h('span', { class: wait ? 't-warn' : J.picked(j) ? 't-ok' : 'muted' }, wait ? 'waiting for reply' : J.picked(j) ? 'done' : 'reply pasted')) })
+        : h('div', { class: 'muted', style: { fontSize: '12px' } }, 'Nothing copied yet.')));
+    pg.appendChild(h('div', { class: 'cm-wrap' }, queue, right));
+    pg.appendChild(nextBar({ label: 'Script & audio', go: 'audio' }, { label: 'Next: ' + stageNames().t, go: 'pick' }));
+    return pg;
+  }
+  /* keys in copy mode: C copy, V paste the reply, arrows move */
+  document.addEventListener('keydown', function (e) {
+    if (!COPYMODE || !P || STAGE !== 'prompts' || e.ctrlKey || e.metaKey || e.altKey) return;
+    var tg = (e.target && e.target.tagName) || ''; if (/INPUT|TEXTAREA|SELECT/.test(tg) || e.target.isContentEditable || document.querySelector('.veil')) return;
+    var b = mainEl.querySelectorAll('.cm-steps .cm-big');
+    if (e.key === 'c' && b[0]) { e.preventDefault(); b[0].click() } else if (e.key === 'v' && b[1]) { e.preventDefault(); b[1].click() }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { var it = Array.prototype.slice.call(mainEl.querySelectorAll('.cm-item')), k = it.findIndex(function (x) { return x.classList.contains('cm-cur') }); var n = it[k + (e.key === 'ArrowDown' ? 1 : -1)]; if (n) { e.preventDefault(); n.click() } }
+  });
 
   /* ================= stage 3: prompts ================= */
   var GROUPS = [['plan', 'The plan', 'Sonnet plans places, people, assets and beats for every part. The times and words are already fixed by the app.'],
     ['make', 'Assets and people', 'Hard things get a prompt of their own; simple ones are bunched. They can run in many chats at the same time.'],
     ['scene', 'Scenes', 'One part per prompt, in any order, each in its own chat with the same project file.']];
   /* job tabs and job tables, shared by Prompts and Results: little scrolling, the list scrolls inside its own box */
-  var JTAB = { prompts: null, pick: null }, HOWOPEN = false;
+  var JTAB = { prompts: null, pick: null, copy: null }, HOWOPEN = false;
   try { HOWOPEN = localStorage.getItem('studio.howOpen') === '1' } catch (e) {}
   function groupShort(g) { return g[0] === 'make' ? 'Assets & people' : g[1] }
   function jobTabs(page, L, todoLabel) {
@@ -1122,14 +1220,16 @@
     var g = GROUPS.filter(function (x) { return x[0] === cur })[0];
     return g ? g[2] : cur === 'todo' ? 'Prompts that still need a reply, or a reply that needs a fix.' : 'Every prompt, in order. Do them top to bottom: the plan first, then assets and people, then scenes.';
   }
-  function jobTable(cls, head, rows, empty) {
+  function jobTable(cls, head, rows, empty, key) {
+    var k = 'jt-' + cls + '-' + (key || ''), body = h('div', { class: 'jt-body scrollbox', 'data-keep': k }, rows.length ? rows : h('div', { class: 'jt-empty muted' }, empty));
+    body.addEventListener('scroll', function () { SCROLLS[k] = body.scrollTop });
     return h('div', { class: 'jtable fill ' + cls },
-      h('div', { class: 'jt-row jt-head' }, head.map(function (x) { return h('div', null, x) })),
-      h('div', { class: 'jt-body scrollbox' }, rows.length ? rows : h('div', { class: 'jt-empty muted' }, empty)));
+      h('div', { class: 'jt-row jt-head' }, head.map(function (x) { return h('div', null, x) })), body);
   }
   function promptsPage() {
     var nt = needTiming(); if (nt) return h('div', { class: 'page' }, pageHead(3, 'Prompts', 'Numbered prompts for Sonnet.'), nt);
     ensureJobs();
+    if (COPYMODE) return copyModePage();
     var mode = J.mode(P), single = mode === 'single', L = J.list(P), done = L.filter(function (j) { return J.picked(j) }).length;
     var MODES = [{ id: 'single', label: 'One prompt' }, { id: 'two', label: 'Compare: two chats' }, { id: 'one', label: 'Compare: one chat' }];
     var pg = h('div', { class: 'page fit' }, pageHead(3, 'Prompts', 'Copy a numbered prompt, paste it in a new Sonnet chat with the project file, paste the reply back.',
@@ -1146,12 +1246,12 @@
     var howBtn = h('button', { class: 'btn small' + (HOWOPEN ? ' on' : ''), onclick: function () { HOWOPEN = !HOWOPEN; try { localStorage.setItem('studio.howOpen', HOWOPEN ? '1' : '0') } catch (e) {} howBox.style.display = HOWOPEN ? '' : 'none'; howBtn.classList.toggle('on', HOWOPEN) } }, icon('spark'), 'How it works');
     var modeBtn = h('button', { class: 'btn small', title: 'How many versions Sonnet makes of each job', onclick: function (e) { e.stopPropagation(); menu(e.currentTarget, MODES.map(function (m) { return { label: m.label, icon: m.id === mode ? 'check' : null, do: function () { if (m.id !== mode) { P.abMode = m.id; save(); render() } } } })) } },
       h('span', { class: 'muted' }, 'Mode:'), MODES.filter(function (m) { return m.id === mode })[0].label, h('span', { style: { display: 'inline-flex', transform: 'rotate(90deg)' } }, icon('chev')));
-    pg.appendChild(h('div', { class: 'toolbar' }, T.el, h('div', { class: 'grow' }), howBtn, modeBtn));
+    pg.appendChild(h('div', { class: 'toolbar' }, T.el, h('div', { class: 'grow' }), copyModeBtn(), howBtn, modeBtn));
     pg.appendChild(howBox);
     pg.appendChild(h('div', { class: 'muted note-line' }, groupNote(T.cur)));
     var rows = T.list.map(jobRow);
     var empty = T.cur === 'make' && J.picked(P.jobs.plan) ? 'Nothing new to make: every planned person and asset is already in the library.' : T.cur === 'todo' ? 'Nothing to do here: every prompt has a reply in use.' : 'These prompts appear when the plan is done.';
-    pg.appendChild(jobTable('prompts', ['No.', 'Prompt', 'Status', 'Reply', ''], rows, empty));
+    pg.appendChild(jobTable('prompts', ['No.', 'Prompt', 'Status', 'Reply', ''], rows, empty, T.cur));
     pg.appendChild(nextBar({ label: 'Script & audio', go: 'audio' }, { label: 'Next: ' + stageNames().t, go: 'pick' }));
     return pg;
   }
@@ -1175,16 +1275,17 @@
     var acts = h('div', { class: 'jt-acts' });
     if (block) acts.appendChild(h('span', { class: 'muted', style: { fontSize: '12px' } }, block));
     else {
-      acts.appendChild(h('button', { class: 'btn small', title: 'Copy prompt ' + tag, onclick: function () { var t = J.prompt(P, job, mode); copyPrompt(t, tag) } }, icon('copy'), 'Copy prompt'));
+      acts.appendChild(h('button', { class: 'btn small', title: 'Copy prompt ' + tag, onclick: function () { doCopy(job) } }, icon('copy'), copiedOpen(job) ? 'Copy again' : 'Copy prompt'));
       if (single) acts.appendChild(h('button', { class: 'btn small' + (job.A && job.A.check && job.A.check.ok ? '' : ' primary'), onclick: function () { pasteBox(job, 'A') } }, icon('paste'), job.A ? 'Replace reply' : 'Paste reply'));
       else if (mode === 'two') { acts.appendChild(h('button', { class: 'btn small' + (job.A ? '' : ' primary'), onclick: function () { pasteBox(job, 'A') } }, icon('paste'), job.A ? 'Replace A' : 'Paste A')); acts.appendChild(h('button', { class: 'btn small' + (job.A && !job.B ? ' primary' : ''), onclick: function () { pasteBox(job, 'B') } }, icon('paste'), job.B ? 'Replace B' : 'Paste B')) }
       else acts.appendChild(h('button', { class: 'btn small primary', onclick: function () { pasteBox(job, null) } }, icon('paste'), job.A ? 'Replace reply' : 'Paste reply'));
       if (job.A || job.B) acts.appendChild(h('button', { class: 'btn small', title: 'Open ' + tag + ' on its own page', onclick: function () { PICKBACK = 'prompts'; go(P.id + '/pick/' + encodeURIComponent(job.id)) } }, icon('play'), 'Preview'));
     }
-    return h('div', { class: 'jt-row job ' + st.key, style: { borderLeftColor: BORDER[st.key] || 'var(--line-2)' } },
+    var lastC = (P.copyLog || [])[0];
+    return h('div', { class: 'jt-row job ' + st.key + (lastC && lastC.id === job.id ? ' lastcopy' : ''), style: { borderLeftColor: BORDER[st.key] || 'var(--line-2)' } },
       h('div', null, h('span', { class: 'num' }, tag)),
       h('div', { class: 'jt-name' }, h('b', null, job.title), h('span', { class: 'muted' }, jobDetail(job))),
-      h('div', null, h('span', { class: st.cls }, st.text)),
+      h('div', null, h('span', { class: st.cls }, st.text), copyStamp(job)),
       h('div', { class: 'jt-reply' }, single ? verInfo(job, 'A') : [verInfo(job, 'A'), verInfo(job, 'B')], fail ? h('span', { class: 't-bad' }, 'Last paste NOT saved · ' + plural(REPLY.counts(fail.problems || []).errors || 1, 'problem')) : null,
         hasProblems ? h('button', { class: 'linkbtn' + (hasErrors ? '' : ' soft'), onclick: function () { detailsModal(job) } }, hasErrors ? 'See problems' : 'See notes') : null),
       acts);
@@ -1225,7 +1326,7 @@
         h('div', { class: 'jt-reply' }, has ? (single ? verInfo(j, 'A') : [verInfo(j, 'A'), verInfo(j, 'B')]) : h('span', { class: 'muted' }, 'No reply yet')),
         h('div', { class: 'jt-acts' }, has ? h('button', { class: 'btn small', onclick: function (e) { e.stopPropagation(); openResult(j, 'list') } }, icon('play'), 'Preview') : h('button', { class: 'btn small', onclick: function (e) { e.stopPropagation(); go(P.id + '/prompts') } }, 'Go to prompt')));
     });
-    pg.appendChild(jobTable('results', ['No.', 'Result', 'Status', 'Reply', ''], rows, 'Nothing here: every result in this list is in use.'));
+    pg.appendChild(jobTable('results', ['No.', 'Result', 'Status', 'Reply', ''], rows, 'Nothing here: every result in this list is in use.', T.cur));
     pg.appendChild(nextBar({ label: 'Prompts', go: 'prompts' }, { label: 'Next: Sound', go: 'sound' }));
     return pg;
   }

@@ -31,10 +31,10 @@ await p.locator('.jt-body .jt-row',{hasText:'The plan'}).locator('button:has-tex
 ok((await p.locator('table.sheet tbody tr').count())===3&&/wet, cold/.test(await p.locator('table.sheet').innerText()),'plan result has a State sheet tab: people x scenes');
 await p.screenshot({path:SP+'/o-state.png'});await p.click('.titlebar .back');await p.waitForTimeout(600);await p.click('.tabs button:has-text("All")');await p.waitForTimeout(300);
 const titles=await p.locator('.jt-body .num').allInnerTexts();{const cnt={};const okN=titles.every(t=>{const L=t[0],n=+t.slice(1);cnt[L]=(cnt[L]||0)+1;return /^[PACS]\d\d$/.test(t)&&(L==='S'||n===cnt[L])});ok(okN&&titles[0]==='P01'&&titles.includes('A01')&&titles.includes('C01')&&titles.includes('S01'),'numbers start at 1 in each group (P, A, C, S): '+titles.join(' '));}
-await p.locator('.jt-body .jt-row',{hasText:'Assets: crate'}).locator('text=Copy prompt').click();const ap=await clipP();
+await p.locator('.jt-body .jt-row',{hasText:'Assets: crate'}).locator('button[title^="Copy prompt"]').click();const ap=await clipP();
 ok(/^PROMPT A01 of A\d\d · ASSETS/.test(ap)&&/\/\/ REPLY A01 assets-crate/.test(ap)&&/ONLY the ASSET/.test(ap),'asset prompt: number, REPLY line, only the asset');
 await pasteIn('Assets: crate',await p.evaluate(()=>FIX.asset('crate','#C8402F')));if(await p.locator('.veil').count())await p.click('.modal .x');
-await p.locator('.jt-body .jt-row',{hasText:'People: nurse'}).locator('text=Copy prompt').click();const cp=await clipP();ok(/WARDROBE RULES/.test(cp)&&/OUTFIT\(\)/.test(cp)&&/signature colour above/.test(cp),'people prompt: wardrobe rules, new OUTFIT when the type does not fit');
+await p.locator('.jt-body .jt-row',{hasText:'People: nurse'}).locator('button[title^="Copy prompt"]').click();const cp=await clipP();ok(/WARDROBE RULES/.test(cp)&&/OUTFIT\(\)/.test(cp)&&/signature colour above/.test(cp),'people prompt: wardrobe rules, new OUTFIT when the type does not fit');
 ok(/CREATIVE BAR/.test(ap),'asset prompt has the creative bar');
 // clean code copied with the code box's own button (no ``` marks): no note
 await pasteIn('Assets: crate',(await p.evaluate(()=>FIX.asset('crate','#C8402F'))).match(/```[a-z]*\n([\s\S]*?)```/)[1]);if(await p.locator('.veil').count())await p.click('.modal .x');
@@ -47,11 +47,11 @@ await pasteIn('Assets: crate',"// REPLY A01 assets-crate\nASSET('crate',{band:'s
 ok(await p.evaluate(()=>STORE.list().then(a=>{const A=a[0].jobs['assets-crate'].A;return A&&A.check&&!(A.check.problems||[]).some(x=>x.id==='still-asset')})),'an asset that moves with LIFE passes the motion check');
 // Settings: turn the file off and on
 await p.click('button:has-text("Settings")');await p.click('.modal button:has-text("Off: attach the file")');await p.click('.modal .x');await p.waitForTimeout(400);
-await p.locator('.jt-body .jt-row',{hasText:'Assets: crate'}).locator('text=Copy prompt').click();const offP=await clipRaw();ok(!/<project_file/.test(offP)&&/FILE: attach/.test(offP)&&await p.locator('.titlebar button:has-text("Project file")').count()===1,'file off: prompt says attach, Project file button is back');
+await p.locator('.jt-body .jt-row',{hasText:'Assets: crate'}).locator('button[title^="Copy prompt"]').click();const offP=await clipRaw();ok(!/<project_file/.test(offP)&&/FILE: attach/.test(offP)&&await p.locator('.titlebar button:has-text("Project file")').count()===1,'file off: prompt says attach, Project file button is back');
 await p.click('button:has-text("Settings")');await p.click('.modal button:has-text("On: one paste")');await p.click('.modal .x');await p.waitForTimeout(400);
 await pasteIn('People: nurse',await p.evaluate(()=>FIX.cast('#2F7F7A')));if(await p.locator('.veil').count())await p.click('.modal .x');
 ok((await p.locator('.jt-body .jt-row',{hasText:'People: nurse'}).innerText()).includes('Done'),'person passes and is used');
-await p.locator('.jt-body .jt-row',{hasText:'Part 2:'}).locator('text=Copy prompt').click();const sp=await clipP();
+await p.locator('.jt-body .jt-row',{hasText:'Part 2:'}).locator('button[title^="Copy prompt"]').click();const sp=await clipP();
 ok(/STATE SHEET ROW FOR PART 2/.test(sp)&&/COND:\{boy:\{wet:1, cold:1\}/.test(sp)&&/nurse: \[0,'worried'\]/.test(sp)&&/the ice hole stays broken/.test(sp),'scene prompt carries its state sheet row (COND, arcs, world)');
 ok(/· SCENE · PART 2 of \d+ · ONE PROMPT/.test(sp)&&/^PROMPT S02 of S\d\d · SCENE/.test(sp)&&/<!-- REPLY S02 scene-2 -->/.test(sp)&&/<script data-part="2">/.test(sp),'scene prompt names part 2 and its block');
 // the mistake from the screenshot: part 1 code pasted into part 2, with chat around it

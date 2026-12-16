@@ -59,7 +59,7 @@ ok((await p.locator('.panel').first().innerText()).includes('Sonnet picks B'),'c
 // scenes
 await p.click('.side .stage:has-text("Prompts")');await p.waitForTimeout(700);
 ok(!(await p.locator('.jt-body .jt-row:has-text("Part 1")').innerText()).includes('Finish the assets'),'scenes unlock after assets and people are picked');
-await p.locator('.jt-body .jt-row',{hasText:'Part 1'}).locator('text=Copy prompt').click();await p.waitForTimeout(1200);const sp=promptOf(await p.evaluate(()=>navigator.clipboard.readText()));ok(/MODE: SCENE/.test(sp)&&/SCRIPT FOR THIS PART/.test(sp)&&/AUDIO_START \(0\)/.test(sp),'scene prompt has the part, words and times');
+await p.locator('.jt-body .jt-row',{hasText:'Part 1'}).locator('button[title^="Copy prompt"]').click();await p.waitForTimeout(1200);const sp=promptOf(await p.evaluate(()=>navigator.clipboard.readText()));ok(/MODE: SCENE/.test(sp)&&/SCRIPT FOR THIS PART/.test(sp)&&/AUDIO_START \(0\)/.test(sp),'scene prompt has the part, words and times');
 const fx=await p.evaluate(async()=>{const tpl=await (await fetch('styles/gilded-kasumi/project.html')).text();const P=(await STORE.list())[0];const plan=GK.plan(P);return plan.parts.map(pt=>[FIX.scene(tpl,pt,P.timing.words,plan,1),FIX.scene(tpl,pt,P.timing.words,plan,.85)])});
 for(let i=0;i<fx.length;i++){await pasteIn('Part '+(i+1)+':','A',fx[i][0]);await pasteIn('Part '+(i+1)+':','B',fx[i][1]);}
 const s1=await p.locator('.jt-body .jt-row',{hasText:'Part 1:'}).innerText();ok(/A: (checks pass|\d+ problem)/.test(s1),'scene A checked: '+s1.split('\n').slice(-1)[0]);
