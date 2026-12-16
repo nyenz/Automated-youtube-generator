@@ -1683,14 +1683,17 @@
       h('button', { class: 'btn', onclick: function () { copyText(SD.cuePrompt(P), 'The sound prompt is copied') } }, icon('copy'), 'Sonnet prompt'),
       h('button', { class: 'btn', onclick: pasteCues }, icon('paste'), 'Paste cues'),
       h('button', { class: 'btn', title: 'Fill moments that have no sound with your folder, code-made sounds or Freesound', onclick: findAll, disabled: Sx.cues.length ? null : true }, icon('music'), 'Find sounds')));
+    card.appendChild(planBar(Sx));
     var nWeb = Sx.cues.filter(function (c) { return c.opts && c.opts.length }).length, nWebNo = Sx.cues.filter(function (c) { return c.opts && c.opts.length && !c.off && c.pickFrom !== 'file' }).length, cr = SD.credits(P);
+    var nFs = Sx.cues.filter(function (c) { return !c.off && c.pickFrom !== 'file' && (c.opts || []).some(function (o) { return SD.fsId(o.url) }) }).length;
     var many = h('input', { type: 'file', multiple: true, accept: 'audio/*,.wav,.mp3,.ogg,.m4a,.flac', class: 'hidden-file', 'aria-label': 'Drop the downloaded sound files' });
     many.addEventListener('change', function () { dropMany(Array.prototype.slice.call(many.files)); many.value = '' });
     var webBox = h('div', { class: 'fieldgroup web-sfx' }, h('span', { class: 'label' }, 'Real sounds from free libraries'),
-      h('div', { class: 'muted', style: { fontSize: '12.5px', marginBottom: '8px' } }, '1. Copy prompt S6 into a chat that can search the web. It picks the moments and finds real sounds on Pixabay, Mixkit, Freesound, Sonniss and more (only free for YouTube). 2. Paste its list. 3. Download the sounds and drop them here: each goes to its moment, cut to the useful part.'),
+      h('div', { class: 'muted', style: { fontSize: '12.5px', marginBottom: '8px' } }, '1. Copy prompt S6 into a chat that can search the web: it picks the moments and finds 2 or 3 real sounds for each (Pixabay, Mixkit, Freesound and more, only free for YouTube). 2. Paste its list. 3. On each moment pick a sound: Freesound ones download by themselves (with your key); for the others press Open, download, and drop the file here.'),
       h('div', { class: 'row', style: { gap: '8px' } },
         h('button', { class: 'btn primary', onclick: function () { copyText(SD.findPrompt(P), 'Prompt S6 (real sounds) is copied', 'Paste it in a chat with web search on.') } }, icon('copy'), 'Copy prompt S6'),
         h('button', { class: 'btn', onclick: pasteFind }, icon('paste'), 'Paste the list'),
+        h('button', { class: 'btn', disabled: nFs ? null : true, title: 'Download the Freesound choice of every moment that has no file yet', onclick: getAllFs }, icon('download') || icon('upload'), 'Get Freesound sounds' + (nFs ? ' (' + nFs + ')' : '')),
         h('button', { class: 'btn', disabled: nWeb ? null : true, onclick: function () { many.click() } }, icon('upload'), 'Drop downloaded files'), many,
         h('div', { class: 'grow' }), nWeb ? h('span', { class: nWebNo ? 't-warn' : 't-ok', style: { fontSize: '12px' } }, nWebNo ? nWebNo + ' of ' + nWeb + ' still need their file' : 'All ' + nWeb + ' have their file') : null),
       cr.length ? h('div', { class: 'row', style: { gap: '8px', marginTop: '8px', fontSize: '12px' } }, h('span', { class: 't-warn' }, plural(cr.length, 'credit') + ' needed in the description'), h('button', { class: 'btn small', onclick: function () { copyText('Sound effects:\n' + cr.join('\n'), 'The credits are copied') } }, icon('copy'), 'Copy credits'), h('span', { class: 'muted' }, 'Send to YouTube adds them by itself.')) : null);
@@ -1815,7 +1818,7 @@
       g2.appendChild(h('div', { class: 'row dz-group', style: { gap: '8px', flexWrap: 'nowrap' } }, h('b', { class: 'mono' }, g.tag),
         h('span', { style: { flex: 1, minWidth: 0, fontSize: '12.5px' } }, g.needs.map(function (n) { return n.id }).join(', ')),
         h('span', { class: all ? 't-ok' : 't-warn', style: { fontSize: '12px', whiteSpace: 'nowrap' } }, all ? 'In the library' : done + ' of ' + g.needs.length + ' made'),
-        h('button', { class: 'btn small' + (all ? '' : ' primary'), onclick: function () { copyText(SFXD.designPrompt(P, g.needs, g.tag), 'The sound design prompt ' + g.tag + ' is copied', 'Paste it into a Sonnet chat with web search on, then paste the reply here.') } }, icon('copy'), 'Copy ' + g.tag)));
+        h('button', { class: 'btn small' + (all ? '' : ' primary'), onclick: function () { copyText(SFXD.designPrompt(P, g.needs, g.tag, { made: (LIBLIST || []).filter(function (d) { return !g.needs.some(function (n) { return n.id === d.id }) }).slice(0, 20).map(function (d) { return d.id + ' (' + (d.layers || []).map(function (l) { return (l.source && l.source.type) || l.type || '?' }).join('+') + ')' }) }), 'The sound design prompt ' + g.tag + ' is copied', 'Paste it into a Sonnet chat with web search on, then paste the reply here.') } }, icon('copy'), 'Copy ' + g.tag)));
     });
     card.appendChild(g2);
     card.appendChild(h('div', { class: 'fieldgroup' }, h('span', { class: 'label' }, '3 · On the timeline'),
@@ -2021,10 +2024,11 @@
         if (x.t > dur + .5) return; if (!x.opts.length) noOpt++;
         var c = Sx.cues.filter(function (y) { return Math.abs(y.t - x.t) < .6 && !y.off })[0];
         if (c && c.from !== 'design') { c.opts = x.opts; c.label = x.label; if (c.pickFrom !== 'file') { c.query = x.query; c.from = 'web'; c.pickName = null; c.err = null; c.warn = null } c.vol = x.vol; upd++ }
-        else { Sx.cues.push({ id: newCueId(), t: x.t, label: x.label, query: x.query, vol: x.vol, from: 'web', opts: x.opts }); added++ }
+        else { Sx.cues.push({ id: newCueId(), t: x.t, label: x.label, query: x.query, vol: x.vol, from: 'web', opts: x.opts, fresh: 1 }); added++ }
       });
+      var th = SD.thin(P, Sx.cues), cut = th.drop.filter(function (c) { return c.fresh }); Sx.cues = Sx.cues.filter(function (c) { return cut.indexOf(c) < 0 }); Sx.cues.forEach(function (c) { delete c.fresh }); added -= cut.length;
       save(true).then(render);
-      toast((added ? plural(added, 'new moment') : '') + (added && upd ? ', ' : '') + (upd ? upd + ' updated' : '') + '. Now download the sounds and press Drop downloaded files (or Add file on a row).' + (noOpt ? ' ' + noOpt + ' had no usable free sound (no link or a non-commercial licence).' : ''), 'ok', 10000);
+      toast((added ? plural(added, 'new moment') : '') + (added && upd ? ', ' : '') + (upd ? upd + ' updated' : '') + '. Now download the sounds and press Drop downloaded files (or Add file on a row).' + (noOpt ? ' ' + noOpt + ' had no usable free sound (no link or a non-commercial licence).' : '') + (cut.length ? ' ' + cut.length + ' left out to keep it to "' + SD.density(P).key + '" (How many).' : ''), 'ok', 10000);
     } }] });
   }
   function sWords(s) { return String(s || '').toLowerCase().replace(/\.[a-z0-9]{2,4}$/, '').split(/[^a-z0-9]+/).filter(function (w) { return w.length > 2 && !/^(the|and|sound|effect|effects|sfx|free|mp3|wav|with|for|from)$/.test(w) }) }
@@ -2041,7 +2045,7 @@
       c.cut = { a: Math.round(cut.a * 100) / 100, b: Math.round(cut.b * 100) / 100, fi: 0, fo: cut.b < buf.duration - .05 ? .25 : .03 };
       c.pickName = f.name; c.pickFrom = 'file'; c.pickKey = key; c.pickVia = null; c.err = null; c.warn = null; delete c.code;
       var needs = (c.opts || []).some(function (o) { return o.credit });
-      c.credit = m ? m.credit || '' : '';
+      c.credit = m ? m.credit || '' : ''; c.optUrl = m ? m.url : null;
       if (!m && needs) c.warn = 'Which sound is this? If it needs a credit, press Edit and check it (the file name did not match a title in the list).';
       return save(true).then(function () { return true });
     }).catch(function () { c.err = 'This file could not be read. Try an MP3 or WAV.'; save(); return false });
@@ -2066,9 +2070,67 @@
   }
   function optList(c) {
     return h('div', { class: 'opt-list' }, c.opts.map(function (o, i) {
-      return h('div', { class: 'opt' }, h('span', { class: 'mono muted' }, String(i + 1)), h('div', { class: 'opt-t' }, h('b', null, o.title), h('span', { class: 'muted' }, o.source + (o.license ? ' · ' + o.license : '') + (o.credit ? ' · credit needed' : '') + (o.cut ? ' · use ' + o.cut.a + '–' + o.cut.b + ' s' : ''))),
-        h('button', { class: 'btn small', title: o.url, onclick: function () { window.open(o.url, '_blank', 'noopener') } }, 'Open'));
+      var fid = SD.fsId(o.url), on = c.pickFrom === 'file' && c.optUrl === o.url;
+      return h('div', { class: 'opt' + (on ? ' on' : '') }, h('span', { class: 'mono muted' }, on ? '✓' : String(i + 1)), h('div', { class: 'opt-t' }, h('b', null, o.title), h('span', { class: 'muted' }, o.source + (o.license ? ' · ' + o.license : '') + (o.credit ? ' · credit needed' : '') + (o.cut ? ' · use ' + o.cut.a + '–' + o.cut.b + ' s' : '') + (fid ? ' · downloads by itself' : ' · download by hand'))),
+        h('div', { class: 'row', style: { gap: '6px', flexWrap: 'nowrap' } },
+          fid ? h('button', { class: 'btn small', title: 'Hear it before choosing', onclick: function () { hearFs(fid) } }, icon('play'), 'Hear') : null,
+          fid ? h('button', { class: 'btn small' + (on ? '' : ' primary'), disabled: on ? true : null, onclick: function () { useFs(c, o).then(function (ok) { render(); if (ok) toast('Using "' + o.title + '" at ' + fmtT(c.t) + ', cut to ' + SDcutLen(c) + '.', 'ok', 6000) }) } }, on ? 'In use' : 'Use') : null,
+          h('button', { class: 'btn small', title: o.url, onclick: function () { window.open(o.url, '_blank', 'noopener') } }, 'Open')));
     }));
+  }
+  var FSPREV = {};
+  function hearFs(id) {
+    (FSPREV[id] ? Promise.resolve(FSPREV[id]) : SD.freesoundGet(id).then(function (r) { FSPREV[id] = r; return r })).then(function (r) { return SD.playOne('fs:' + id, r.blob, .8) }).catch(function (e) { toast(e.message, 'bad', 8000) });
+  }
+  function useFs(c, o) {
+    var id = SD.fsId(o.url); c.busy = true; render();
+    return (FSPREV[id] ? Promise.resolve(FSPREV[id]) : SD.freesoundGet(id).then(function (r) { FSPREV[id] = r; return r })).then(function (r) {
+      var f = new File([r.blob], r.name.replace(/[^\w .-]+/g, '') + '.mp3', { type: r.blob.type || 'audio/mpeg' });
+      return takeFile(c, f, Object.assign({}, o, { credit: r.credit, license: r.license })).then(function (ok) { if (ok) { c.optUrl = o.url; return save(true).then(function () { return true }) } return false });
+    }).catch(function (e) { c.err = e.message; save(); toast(e.message, 'bad', 9000); return false }).then(function (r) { c.busy = false; return r });
+  }
+  /* every moment without a file: its first Freesound choice not used by another moment */
+  function getAllFs() {
+    var Sx = SD.cfg(P), used = {}, todo = [];
+    Sx.cues.forEach(function (c) { if (c.optUrl) used[c.optUrl] = 1 });
+    Sx.cues.filter(function (c) { return !c.off && c.pickFrom !== 'file' && c.opts }).forEach(function (c) { var o = c.opts.filter(function (x) { return SD.fsId(x.url) && !used[x.url] })[0]; if (o) { used[o.url] = 1; todo.push([c, o]) } });
+    if (!todo.length) { toast('No moment has a Freesound choice left to get.', 'info'); return }
+    if (!SD.fsKey()) { toast('Add your free Freesound key in Settings first.', 'warn', 8000); return }
+    var ok = 0, bad = [];
+    toast('Getting ' + plural(todo.length, 'Freesound sound') + '…', 'info');
+    todo.reduce(function (pr, x) { return pr.then(function () { return useFs(x[0], x[1]).then(function (r) { if (r) ok++; else bad.push(fmtT(x[0].t)) }) }) }, Promise.resolve()).then(function () {
+      render(); if (SPLAY.on) liveRestart();
+      toast(plural(ok, 'sound') + ' downloaded and placed.' + (bad.length ? ' Not done at ' + bad.join(', ') + ' (see the red line on each).' : ''), bad.length ? 'warn' : 'ok', 9000);
+    });
+  }
+  /* the top of the effects card: how many, how varied, start over, thin out */
+  function planBar(Sx) {
+    var d = SD.density(P), on = Sx.cues.filter(function (c) { return !c.off }), every = on.length ? Math.round(d.dur / on.length) : 0, same = SD.sameness(P), tooMany = on.length > d.max;
+    var line = on.length ? plural(on.length, 'effect') + ' in ' + fmtT(d.dur) + ' · about 1 every ' + every + ' s' : 'No effects yet.';
+    return h('div', { class: 'fieldgroup plan-bar' },
+      h('div', { class: 'row', style: { gap: '10px' } }, h('span', { class: 'label', style: { margin: 0 } }, 'How many'),
+        seg([{ id: 'few', label: 'Few' }, { id: 'some', label: 'Some' }, { id: 'many', label: 'Many' }], d.key, function (v) { Sx.density = v; save(true).then(render) }),
+        h('span', { class: 'muted', style: { fontSize: '12px' } }, 'up to ' + SD.density(P).max + ', at least ' + d.gap + ' s apart'), h('div', { class: 'grow' }),
+        h('button', { class: 'btn small', disabled: tooMany ? null : true, title: 'Keep only the best ones, spaced out', onclick: thinOut }, icon('wave'), 'Thin out'),
+        h('button', { class: 'btn small', disabled: Sx.cues.length ? null : true, title: 'Remove every sound effect (you can undo it) and choose again', onclick: startOver }, icon('redo'), 'Start over')),
+      h('div', { class: 'row', style: { gap: '10px', marginTop: '8px', fontSize: '12.5px' } }, h('span', { class: tooMany ? 't-warn' : 'muted' }, line + (tooMany ? ': too many for "' + d.key + '" (up to ' + d.max + '). Press Thin out.' : '')),
+        same.repeats.length ? h('span', { class: 't-warn' }, plural(same.repeats.length, 'sound') + ' used twice (' + same.repeats.slice(0, 3).map(function (r) { return fmtT(r[0].t) + ' = ' + fmtT(r[1].t) }).join(', ') + '). Press Redo on one.') : null,
+        same.heavy ? h('span', { class: 't-warn' }, 'Too much of one kind: ' + same.topN + ' of ' + same.n + ' are "' + same.top + '".') : null,
+        !same.repeats.length && !same.heavy && on.length > 2 ? h('span', { class: 't-ok' }, 'Varied: no sound used twice.') : null));
+  }
+  function withUndoSfx(label, change) {
+    var before = JSON.stringify(SD.cfg(P).cues); S.snapshot(P, 'Before: ' + label).catch(function () { });
+    change(); save(true).then(render); if (SPLAY.on) liveRestart();
+    toast(label + '.', 'info', 9000, { label: 'Undo', do: function () { SD.cfg(P).cues = JSON.parse(before); AUTOSND.moments[P.id] = true; save(true).then(render); if (SPLAY.on) liveRestart() } });
+  }
+  function startOver() {
+    var Sx = SD.cfg(P);
+    modal({ title: 'Start over with sound effects?', body: h('div', null, h('p', null, 'This removes all ' + plural(Sx.cues.length, 'sound effect') + ' from this video. The downloaded files stay in the version history, and you can Undo straight after.'), h('p', { class: 'muted', style: { fontSize: '12.5px' } }, 'Then choose again: Copy prompt S6 (real sounds), Find moments (from the built scenes), or paste cues.')),
+      actions: [{ label: 'Remove all effects', primary: true, do: function () { withUndoSfx('All ' + Sx.cues.length + ' sound effects removed', function () { Sx.cues = []; AUTOSND.moments[P.id] = true; AUTOSND.tried = {} }) } }] });
+  }
+  function thinOut() {
+    var Sx = SD.cfg(P), t = SD.thin(P, Sx.cues), n = t.drop.length;
+    withUndoSfx(plural(n, 'effect') + ' removed, ' + t.keep.length + ' kept (the best ones, spaced out)', function () { Sx.cues = Sx.cues.filter(function (c) { return t.drop.indexOf(c) < 0 }) });
   }
   /* the part of the sound that is used, with soft ends */
   function cutModal(c) {
@@ -2099,6 +2161,7 @@
   function addCues(list) {
     var Sx = SD.cfg(P), n = 0;
     list.forEach(function (c) { if (Sx.cues.some(function (x) { return Math.abs(x.t - c.t) < .3 && x.query === c.query })) return; c.id = newCueId(); Sx.cues.push(c); n++ });
+    var th = SD.thin(P, Sx.cues); if (th.drop.length) { var added = th.drop.filter(function (c) { return list.indexOf(c) >= 0 }); Sx.cues = Sx.cues.filter(function (c) { return added.indexOf(c) < 0 }); n -= added.length }
     save(true).then(function () { render(); if (n) autoFind() }); return n;
   }
   function autoFind() {
@@ -2152,7 +2215,13 @@
     c.busy = true; if (!quiet) render();
     return (CANDS[c.id] && CANDS[c.id].q === key && CANDS[c.id].list.length ? Promise.resolve(CANDS[c.id].list) : candidates(c).then(function (l) { CANDS[c.id] = { q: key, list: l }; return l })).then(function (list) {
       if (!list.length) throw new Error(list.fsErr || (SFXFILES || SD.fsKey() ? 'No sound found for "' + c.query + '", nor for related words (' + (list.tried || []).slice(1).join(', ') + '). Press Edit to change the search words.' : 'No code-made sound fits "' + c.query + '", and there is no sound folder and no Freesound key yet. Press Edit and use simple sound words (e.g. "impact", "whoosh"), pick a sound folder, or add a free Freesound key in Settings.'));
+      var use = {}; SD.cfg(P).cues.forEach(function (o) { if (o === c || !o.pickName) return; var k = o.pickFrom === 'code' && o.code ? 'code:' + o.code.name : o.pickKey || o.pickName; use[k] = (use[k] || 0) + 1 });
+      function ck(x) { return x.kind === 'code' ? 'code:' + x.code.name : x.kind + ':' + (x.id || x.path) }
+      var via = list.via; if (!c.pickName) list = list.map(function (x, i) { return [x, i] }).sort(function (a, b) { return ((use[ck(a[0])] || 0) - (use[ck(b[0])] || 0)) || (a[1] - b[1]) }).map(function (x) { return x[0] }); list.via = via;
       var i = c.pickName ? (list.findIndex(function (x) { return x.name === c.pickName }) + 1) % list.length : 0, cand = list[i];
+      if (cand.kind === 'code' && use[ck(cand)]) { var n0 = use[ck(cand)], cp = JSON.parse(JSON.stringify(cand.code)), hsh = 0; String(c.id + c.label).split('').forEach(function (ch) { hsh = (hsh * 31 + ch.charCodeAt(0)) >>> 0 });
+        cp.p.take = (cp.p.take || 1) + n0 * 3; cp.p.size = Math.max(0, Math.min(1, (cp.p.size || .5) + ((hsh % 7) - 3) * .06)); cp.p.distance = Math.max(0, Math.min(1, (cp.p.distance || .15) + ((hsh >> 3) % 5) * .05)); cp.p.bright = Math.max(0, Math.min(1, (cp.p.bright || .5) + (((hsh >> 6) % 7) - 3) * .05));
+        cand = { kind: 'code', name: FORGE.label(cp), id: cp.name + '-v' + cp.p.take, code: cp } }
       return SD.fetchBlob(cand).then(function (b) { return S.putBlob(P.id + ':sfx:' + c.id, b) }).then(function () {
         c.pickName = cand.name; c.pickFrom = cand.kind; c.pickVia = list.via || null; c.pickKey = cand.kind === 'code' ? FORGE.key(cand.code) : cand.kind + ':' + (cand.id || cand.path); if (cand.kind === 'code') c.code = cand.code; else delete c.code; c.credit = cand.kind === 'freesound' ? cand.name + ' by ' + cand.by + ' (freesound.org, CC0)' : ''; c.err = null;
         return save(true);

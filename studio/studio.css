@@ -854,3 +854,6 @@ table.sheet td > div + div { margin-top: 3px; }
 .opt-t { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .opt-t b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
 .opt-t span { overflow-wrap: anywhere; }
+.plan-bar { margin-top: 10px; }
+.opt.on { border-color: rgba(111,191,115,.45); background: rgba(111,191,115,.07); }
+.opt.on .mono { color: var(--ok); }

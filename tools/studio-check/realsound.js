@@ -37,9 +37,9 @@ ok(/VARIETY/.test(pr)&&/Do not fall back on generic boom, bang/.test(pr),'S6 ask
 ok(/words: /.test(pr)&&/"options"/.test(pr)&&/cut_start/.test(pr),'S6 has the word times and asks for options with links, licence, credit and the part to cut');
 const reply='Here:\n```json\n'+JSON.stringify({sounds:[
  {time:3.1,label:'Boots on snow',search:'boots snow',volume:.5,options:[{source:'Pixabay',title:'Boots crunching on snow',url:'https://pixabay.com/sound-effects/boots-crunching-on-snow-1/',license:'Pixabay Content License',credit:'',length:3.5,cut_start:0,cut_end:0},{source:'X',title:'snow NC',url:'https://x.org/a',license:'CC BY-NC 4.0',credit:''}]},
- {time:9.6,label:'Heart monitor',search:'heart monitor beep',volume:.4,options:[{source:'Freesound',title:'Hospital heart monitor beep',url:'https://freesound.org/s/12345/',license:'CC BY 4.0',credit:'Heart monitor by Jane on Freesound.org (CC BY 4.0)',length:2}]},
- {time:15,label:'Wind',search:'cold wind',volume:.3,options:[{source:'BBC',title:'wind',url:'https://sound-effects.bbcrewind.co.uk/x',license:'RemArc'}]}]})+'\n```';
-await clear();await p.click('button:has-text("Paste the list")');await p.fill('.modal textarea',reply);await p.click('.modal .btn.primary');await p.waitForTimeout(800);
+ {time:12,label:'Heart monitor',search:'heart monitor beep',volume:.4,options:[{source:'Freesound',title:'Hospital heart monitor beep',url:'https://freesound.org/s/12345/',license:'CC BY 4.0',credit:'Heart monitor by Jane on Freesound.org (CC BY 4.0)',length:2}]},
+ {time:24,label:'Wind',search:'cold wind',volume:.3,options:[{source:'BBC',title:'wind',url:'https://sound-effects.bbcrewind.co.uk/x',license:'RemArc'}]}]})+'\n```';
+await p.click('.plan-bar .seg button:has-text("Many")');await p.waitForTimeout(300);await clear();await p.click('button:has-text("Paste the list")');await p.fill('.modal textarea',reply);await p.click('.modal .btn.primary');await p.waitForTimeout(800);
 A=await proj();const web=A.sound.cues.filter(c=>c.from==='web');
 ok(web.length===3,'the list makes 3 moments');
 ok(web[0].opts.length===1&&web[1].opts.length===1&&web[2].opts.length===0,'non-commercial and BBC options are thrown out');

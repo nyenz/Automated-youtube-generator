@@ -11,7 +11,7 @@
   SD.fsKey = function () { return get('studio.freesoundKey', '') };
   SD.setFsKey = function (k) { set('studio.freesoundKey', String(k || '').trim()) };
 
-  SD.defaults = function () { return { music: null, musicVol: 0.35, musicStart: 0, duckDb: -14, attack: .12, release: .45, fadeIn: 1.5, fadeOut: 2.5, loopMode: 'whole', loopA: null, loopB: null, xfade: 4, narrVol: 1, sfxVol: 0.8, cues: [], useHits: true, useWhips: true, listen: { voice: true, music: true, sfx: true } } };
+  SD.defaults = function () { return { music: null, musicVol: 0.35, musicStart: 0, duckDb: -14, attack: .12, release: .45, fadeIn: 1.5, fadeOut: 2.5, density: 'few', loopMode: 'whole', loopA: null, loopB: null, xfade: 4, narrVol: 1, sfxVol: 0.8, cues: [], useHits: true, useWhips: true, listen: { voice: true, music: true, sfx: true } } };
   SD.cfg = function (P) { // fills missing settings in place: the same object stays in use, so a change made while playing is never lost
     var d = SD.defaults(); if (!P.sound) P.sound = {}; Object.keys(d).forEach(function (k) { if (P.sound[k] === undefined) P.sound[k] = d[k] }); return P.sound };
 
@@ -49,9 +49,49 @@
     });
     return cues;
   };
+  /* how many effects: Few / Some / Many -> the smallest gap between two effects, and the most in this video */
+  SD.DENS = { short: { few: 9, some: 6, many: 4 }, long: { few: 20, some: 12, many: 7 } };
+  SD.density = function (P) {
+    var S = SD.cfg(P), dur = (P.timing && P.timing.duration) || 60, k = S.density || 'few', gap = SD.DENS[P.format === 'long' ? 'long' : 'short'][k] || 9;
+    return { key: k, gap: gap, max: Math.max(2, Math.floor(dur / gap)), dur: dur };
+  };
+  SD.densityRule = function (P) { var d = SD.density(P); return 'HOW MANY: at most ' + d.max + ' sound effects in this ' + Math.round(d.dur) + ' s video, at least ' + d.gap + ' s apart (fewer is fine). Quiet stretches are good: a sound only means something when it stands out.\n' };
+  /* keep at most d.max effects, at least d.gap apart; the loudest / most important stay (sound-plan moments and files first) */
+  SD.thin = function (P, cues) {
+    var d = SD.density(P), on = cues.filter(function (c) { return !c.off });
+    var rank = function (c) { return (c.from === 'design' ? 3 : 0) + (c.pickFrom === 'file' ? 2 : 0) + (c.from === 'web' ? 1 : 0) + (c.vol || .5) };
+    var keep = [];
+    on.slice().sort(function (a, b) { return rank(b) - rank(a) }).forEach(function (c) { if (keep.length < d.max && keep.every(function (k) { return Math.abs(k.t - c.t) >= d.gap * .85 })) keep.push(c) });
+    return { keep: keep, drop: on.filter(function (c) { return keep.indexOf(c) < 0 }) };
+  };
+  /* sameness: the same sound (file, Freesound id or code recipe) used again, and kinds that take over */
+  SD.sameness = function (P) {
+    var S = SD.cfg(P), seen = {}, rep = [], kinds = {}, on = S.cues.filter(function (c) { return !c.off && c.pickName });
+    on.forEach(function (c) { var k = c.pickFrom === 'code' && c.code ? 'code:' + c.code.name + ':' + (c.code.p && c.code.p.take) : c.pickKey || c.pickName; if (seen[k]) rep.push([c, seen[k]]); else seen[k] = c;
+      var kind = c.pickFrom === 'code' && c.code ? c.code.name : (c.query || c.label || '').toLowerCase().split(/\s+/).slice(-1)[0]; kinds[kind] = (kinds[kind] || 0) + 1 });
+    var top = Object.keys(kinds).sort(function (a, b) { return kinds[b] - kinds[a] })[0];
+    return { repeats: rep, top: top, topN: top ? kinds[top] : 0, n: on.length, heavy: on.length >= 5 && top && kinds[top] / on.length > .3 };
+  };
+  /* Freesound sound page -> its id */
+  SD.fsId = function (url) { var m = /freesound\.org\/(?:people\/[^/]+\/sounds|s|sounds)\/(\d+)/.exec(String(url || '')); return m ? m[1] : null };
+  /* download one Freesound sound by id (its high-quality preview), with its licence; non-commercial ones are refused */
+  SD.freesoundGet = function (id, key) {
+    var k = key || SD.fsKey(); if (!k) return Promise.reject(new Error('Add your free Freesound key in Settings so the app can download Freesound sounds by itself.'));
+    return fetch('https://freesound.org/apiv2/sounds/' + id + '/?fields=id,name,previews,license,username,duration&token=' + encodeURIComponent(k)).then(function (r) {
+      if (r.status === 404) throw new Error('This Freesound sound does not exist any more.'); if (!r.ok) throw new Error('Freesound answered ' + r.status + '.'); return r.json();
+    }).then(function (j) {
+      var lic = String(j.license || ''), u = j.previews && (j.previews['preview-hq-mp3'] || j.previews['preview-lq-mp3']);
+      if (/-nc|noncommercial|sampling\+/i.test(lic)) throw new Error('This Freesound sound is non-commercial: not allowed on a monetized video. Pick another.');
+      if (!u) throw new Error('Freesound gave no file for this sound.');
+      var cc0 = /publicdomain\/zero|cc0/i.test(lic), by = /\/by\//i.test(lic) || /licenses\/by/i.test(lic);
+      return fetch(u).then(function (r) { if (!r.ok) throw new Error('The Freesound file could not be downloaded.'); return r.blob() }).then(function (b) {
+        return { blob: b, name: j.name, by: j.username, dur: j.duration, license: cc0 ? 'CC0' : by ? 'CC BY' : lic, credit: cc0 ? '' : '"' + j.name + '" by ' + j.username + ' (freesound.org, CC BY 4.0)' };
+      });
+    });
+  };
   SD.cuePrompt = function (P) {
     var plan = window.GK.plan(P), W = (P.timing && P.timing.words) || [];
-    return 'PROMPT S5 \u00B7 SOUND MOMENTS\nYou are the sound designer of a narrated YouTube video. Pick sound effects that make the story feel real. Sounds only where something physical happens or for a strong emotional beat. Never on every sentence, never under every word. Usually 1 to 3 per 20 seconds.\n\n' +
+    return 'PROMPT S5 \u00B7 SOUND MOMENTS\nYou are the sound designer of a narrated YouTube video. Pick sound effects that make the story feel real. Sounds only where something physical happens or for a strong emotional beat. Never on every sentence, never under every word.\n' + SD.densityRule(P) + 'VARIETY: every sound different; never the same kind of sound twice in a row; at most 2 impacts and 3 whooshes in the whole video.\n\n' +
       'Here are the parts, with what is seen and the word times (seconds of the narration):\n' +
       plan.parts.map(function (p) {
         var ws = W.filter(function (w) { return w[1] >= p.start && w[1] < p.end }).map(function (w) { return w[0] + '@' + w[1].toFixed(2) }).join(' ');
@@ -78,7 +118,7 @@
       'WHERE TO LOOK (search several, not only one; use the one with the best matching sound for each moment):\n' + SD.SOURCES.map(function (x, i) { return (i + 1) + '. ' + x[0] + ' (' + x[1] + '): ' + x[2] }).join('\n') + '\n' +
       'NEVER use: anything "non-commercial" (NC), BBC Sound Effects (non-commercial licence), paid libraries, ripped movie or game sounds, or sounds with music or speech in them.\n\n' +
       'WHAT A GOOD CHOICE IS\n' +
-      '- Sounds only where something physical happens in the picture (a door, ice cracking, a heartbeat monitor, footsteps in snow, a car, wind, water) or for a few strong emotional beats. Not on every sentence. Usually 1 sound every 6 to 15 seconds; quiet stretches are fine.\n' +
+      '- Sounds only where something physical happens in the picture (a door, ice cracking, a heartbeat monitor, footsteps in snow, a car, wind, water) or for a few strong emotional beats. Not on every sentence.\n- ' + SD.densityRule(P) +
       '- VARIETY: no two moments use the same kind of sound unless the same thing happens again. Do not fall back on generic boom, bang, impact or whoosh; name the real thing (e.g. "wooden door creak, slow", "boots crunching on snow", "hospital heart monitor beeping"). At most 2 impacts and 3 whooshes in the whole video.\n' +
       '- Match the place and the distance: inside or outside, near or far, big or small.\n' +
       '- Short and clean: prefer single sounds of 0.3 to 6 s; ambiences (wind, room tone, crowd) may be 10 to 30 s.\n' +
@@ -92,7 +132,7 @@
       '\n\nANSWER with ONE ```json block and nothing else:\n' +
       '{"sounds": [{"time": seconds in the video (on the word where it happens), "label": "what happens, in a few words", "search": "2 to 4 plain sound words", "volume": 0.2 to 1, ' +
       '"options": [{"source": "library name", "title": "the sound’s exact title on the page", "url": "the direct page of that one sound", "license": "its licence", "credit": "the credit line to put in the description, or empty if none is needed", "length": seconds, "cut_start": seconds, "cut_end": seconds}]}]}\n' +
-      'Give 2 or 3 options per moment, from different libraries when you can, best first. Every url must be a real page you opened, never a guess.';
+      'Give 2 or 3 options per moment, from different libraries when you can, best first. Include a Freesound option (CC0 or CC BY) whenever a good one exists: the app downloads Freesound sounds by itself; the others are downloaded by hand. Every url must be a real page you opened, never a guess. Never the same sound for two moments.';
   };
   SD.parseFind = function (text) {
     text = String(text || ''); var m = /```(?:json)?\s*([\s\S]*?)```/.exec(text), src = m ? m[1] : text, a = src.indexOf('{'), b = src.lastIndexOf('}'), j = null;
