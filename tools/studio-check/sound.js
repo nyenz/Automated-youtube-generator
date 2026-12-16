@@ -16,16 +16,16 @@ await p.click('.side .stage:has-text("Sound")');await p.waitForTimeout(800);
 // music
 await p.setInputFiles('.card input[type=file]',SP+'/a.wav');await p.waitForTimeout(1500);
 ok(await p.locator('.songwave').count()===1,'song picture shown after adding music');
-await p.waitForFunction(()=>/Song length/.test(document.body.innerText),null,{timeout:15000}).catch(()=>{});
-ok(/Song length 0:22/.test(await p.locator('.card').innerText()),'song length read');
+await p.waitForFunction(()=>/Song 0:2/.test(document.body.innerText),null,{timeout:15000}).catch(()=>{});
+ok(/Song 0:22/.test(await p.locator('.card').innerText()),'song length read');
 const box=await p.locator('.songwave').boundingBox();await p.mouse.click(box.x+box.width*.5,box.y+box.height/2);await p.waitForTimeout(2000);
 const ms=await p.evaluate(()=>STORE.list().then(a=>a.filter(x=>x.name==='Sound test')[0].sound.musicStart));ok(ms>9&&ms<13,'click on the song sets where it starts ('+ms.toFixed(1)+' s)');
-await p.click('button:has-text("Hear the song from here")');await p.waitForTimeout(600);ok(!(await p.locator('.toast.bad').count()),'hear the song from here plays');await p.click('.fieldgroup button:has-text("Stop")');
+await p.click('button:has-text("Hear the start")');await p.waitForTimeout(600);ok(!(await p.locator('.toast.bad').count()),'hear the song from here plays');await p.click('.fieldgroup button:has-text("Stop")');
 // play the mix, change volume live
 await p.click('button:has-text("Play the mix")');await p.waitForFunction(()=>/Pause/.test(document.querySelector('.panel.short .btn.primary').innerText),null,{timeout:15000}).catch(()=>{});
 ok(/Pause/.test(await p.locator('.panel.short .btn.primary').innerText()),'play the mix starts');
 const t1=await p.evaluate(()=>SOUND.now());await p.waitForTimeout(1200);const t2=await p.evaluate(()=>SOUND.now());ok(t2>t1+.5,'mix time moves ('+t1.toFixed(1)+' to '+t2.toFixed(1)+')');
-await p.locator('.card input[type=range]').nth(1).fill('0.8');await p.waitForTimeout(2000);
+await p.locator('.card input[type=range]').nth(2).fill('0.8');await p.waitForTimeout(2000);
 const t3=await p.evaluate(()=>SOUND.now());ok(t3>t2,'still playing after the volume changed');
 {const mv=await p.evaluate(()=>STORE.list().then(a=>a.filter(x=>x.name==='Sound test')[0].sound.musicVol));const rv=await p.locator('.card input[type=range]').evaluateAll(l=>l.map(x=>x.value));ok(mv===0.8,'music volume saved ('+mv+') ranges '+rv.join(','));}
 await p.locator('.panel.short input[type=range]').fill('30');await p.waitForTimeout(900);const t4=await p.evaluate(()=>SOUND.now());ok(t4>=29&&t4<33,'seek bar moves the mix ('+t4.toFixed(1)+' s)');
