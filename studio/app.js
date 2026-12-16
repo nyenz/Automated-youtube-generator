@@ -15,7 +15,7 @@
     (function add(list) { list.forEach(function (c) { if (c == null || c === false) return; if (Array.isArray(c)) add(c); else el.appendChild(typeof c === 'object' ? c : document.createTextNode(String(c))) }) })(kids);
     return el;
   }
-  var ICONS = { x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  var ICONS = { x: '<path d="M6 6l12 12M18 6L6 18"/>', upload: '<path d="M12 16V4M7 9l5-5 5 5M5 20h14"/>',
     loop: '<path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/>',
     plus: '<path d="M12 5v14M5 12h14"/>', more: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
     music: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>', play: '<path d="M7 4l13 8-13 8z"/>', pause: '<path d="M7 4h4v16H7zM14 4h4v16h-4z"/>',
@@ -2160,7 +2160,7 @@
       'HASHTAGS: 3 to 5, all about this video. The FIRST 3 appear above the title, so put the strongest topic first' + (long ? '' : ' and include #Shorts') + '. No unrelated trending hashtags.\n\n' +
       'TAGS: 10 to 15 (YouTube says tags matter little; they help with misspellings and other names for the topic): the exact topic, 2 or 3 other ways or misspellings people write it, the science or medical term, the broader topic' + (ch ? ', the channel name' : '') + '. All together under 450 characters.\n\n' +
       'PINNED COMMENT: one or two lines that ask a question viewers want to answer about THIS story (an opinion, a "did you know", or what to cover next).\n\n' +
-      J.jsonRules() + '{"titles": [{"title": "", "angle": "why | number | question | story | science | free"}], "best": 1, "why_best": "one line", "description": "the full description with \\n between lines, hashtags on the last line", "hashtags": ["#..."], "tags": ["..."], "pinned_comment": "", "category": "Education or Science & Technology"' + (long ? ', "chapters": "0:00 ...\\n..."' : '') + '}';
+      J.jsonRules() + '{"titles": [{"title": "", "angle": "why | number | question | story | science | free"}], "best": 1, "why_best": "one line", "description": "the full description with \\n between lines, hashtags on the last line", "hashtags": ["#..."], "tags": ["..."], "playlist": "a short series name this video belongs in (2 to 4 words, e.g. Medical Miracles); reuse the same name for videos of the same kind", "pinned_comment": "", "category": "Education or Science & Technology"' + (long ? ', "chapters": "0:00 ...\\n..."' : '') + '}';
   }
   function parsePack(text) {
     var a = text.indexOf('{'), b = text.lastIndexOf('}'), j = null;
@@ -2170,6 +2170,7 @@
     j.hashtags = (j.hashtags || []).map(function (x) { x = String(x).trim().replace(/\s+/g, ''); return x.charAt(0) === '#' ? x : '#' + x });
     j.tags = (j.tags || []).map(function (x) { return String(x).trim() }).filter(Boolean);
     j.best = Math.max(1, Math.min(j.titles.length, +j.best || 1));
+    j.playlist = String(j.playlist || '').trim().slice(0, 150);
     return { pack: j };
   }
   function packChecks(j) {
@@ -2179,6 +2180,95 @@
     if (j.hashtags.length > 15) out.push(['bad', j.hashtags.length + ' hashtags; YouTube ignores more than 15. Keep 3 to 5.']); else if (j.hashtags.length > 5) out.push(['warn', j.hashtags.length + ' hashtags; 3 to 5 work best.']);
     if (j.description.length > 5000) out.push(['bad', 'The description is over 5,000 characters.']);
     return out;
+  }
+  /* ---------- send to YouTube: your channel, straight from the app ---------- */
+  var YTBUSY = null, YTFILE = null;
+  function ytGuide() {
+    var steps = [
+      ['Verify your channel (once)', 'Open studio.youtube.com, press Settings (bottom left) > Channel > Feature eligibility > Intermediate features > Verify phone number. This allows custom thumbnails and videos longer than 15 minutes.'],
+      ['Open Google Cloud', 'Go to console.cloud.google.com and sign in with the SAME Google account as your channel. Accept the terms if it asks.'],
+      ['Make a project', 'Top left, press the project picker > New project. Name it Nyenz Auto-Edit and press Create. Make sure it is picked at the top.'],
+      ['Turn on YouTube', 'In the search bar type YouTube Data API v3, open it and press Enable.'],
+      ['Sign-in screen', 'Search for Google Auth Platform (or OAuth consent screen) > Get started. App name: Nyenz Auto-Edit. Your email twice. Audience: External. Finish and Create.'],
+      ['Add yourself as a tester', 'In Google Auth Platform > Audience > Test users > Add users: type your own Gmail and Save.'],
+      ['Make the client ID', 'Google Auth Platform > Clients > Create client. Type: Web application. Under Authorized JavaScript origins press Add URI and type https://nyenz.github.io  then Create.'],
+      ['Paste it here', 'Copy the Client ID (it ends with .apps.googleusercontent.com), paste it in the box in this card and press Connect. In the Google window pick your channel’s account. If it says "Google hasn’t verified this app", press Continue (it is your own app).']];
+    modal({ title: 'Connect YouTube · one-time setup (about 10 minutes)', wide: true, body: h('div', { class: 'yt-guide' }, steps.map(function (st, i) { return h('div', { class: 'yt-step' }, h('span', { class: 'cm-n' }, String(i + 1)), h('div', null, h('b', null, st[0]), h('div', { class: 'muted' }, st[1]))) }),
+      h('div', { class: 'muted', style: { fontSize: '12px', marginTop: '8px' } }, 'The client ID is not a password: it only says which app is asking. Your Google password is typed only in Google’s own window. The app never keeps it.')), actions: [] });
+  }
+  function ytCard(repaint) {
+    var Y = window.YOUTUBE, UP = P.uploadPack, ch = Y.channel(), done = P.youtube, card = h('div', { class: 'card ws-card yt-card' });
+    card.appendChild(h('div', { class: 'row', style: { gap: '8px' } }, h('h2', { class: 'ws-h2', style: { margin: 0 } }, 'Send to YouTube'), h('div', { class: 'grow' }), h('button', { class: 'btn small', onclick: ytGuide }, icon('spark'), 'How to set it up')));
+    if (done) card.appendChild(h('div', { class: 'wr-from-audio' }, icon('check'), h('span', null, 'Uploaded ' + ago(done.at) + ' as ', h('b', null, done.privacy), (done.playlist ? ' · in playlist "' + done.playlist + '"' : '') + '. ', h('button', { class: 'linkbtn', onclick: function () { window.open(Y.studio(done.id), '_blank', 'noopener') } }, 'Open in YouTube Studio'))));
+    if (!Y.ready()) {
+      var idIn = h('input', { class: 'input mono', placeholder: '1234567890-abc....apps.googleusercontent.com', value: Y.clientId(), 'aria-label': 'YouTube client ID', style: { height: '34px', flex: 1, minWidth: '0' } });
+      var cBtn = h('button', { class: 'btn primary', onclick: function () {
+        var v = idIn.value.trim(); if (!Y.validId(v)) { idIn.classList.remove('field-bad'); void idIn.offsetWidth; idIn.classList.add('field-bad'); toast('That is not a client ID. It looks like 1234567890-abc123.apps.googleusercontent.com. Press How to set it up.', 'warn', 8000); return }
+        Y.clientId(v); cBtn.setAttribute('disabled', ''); cBtn.textContent = 'Waiting for Google…';
+        Y.connect().then(function (c) { toast('Connected to ' + c.title + '.', 'ok'); repaint() }, function (e) { toast(e.message, 'bad', 10000); repaint() });
+      } }, 'Connect');
+      card.appendChild(h('p', { class: 'sub muted', style: { fontSize: '12.5px' } }, Y.clientId() ? 'Press Connect and pick your channel’s account in Google’s window. The sign-in lasts about an hour.' : 'Upload, thumbnail, tags and playlist in one press. First a one-time setup: press How to set it up.'));
+      card.appendChild(h('div', { class: 'row', style: { gap: '8px', flexWrap: 'nowrap' } }, idIn, cBtn));
+      return card;
+    }
+    card.appendChild(h('div', { class: 'row yt-ch', style: { gap: '10px', margin: '4px 0 10px' } }, ch.thumb ? h('img', { src: ch.thumb, alt: '' }) : null, h('div', null, h('b', null, ch.title), h('div', { class: 'muted', style: { fontSize: '11.5px' } }, 'Connected')), h('div', { class: 'grow' }), h('button', { class: 'btn small', onclick: function () { Y.disconnect(); repaint() } }, 'Disconnect')));
+    if (!UP) { card.appendChild(h('div', { class: 'warnline' }, 'First make the upload package above (title, description, tags). Then send it here.')); return card }
+    var opt = P.ytOpt = P.ytOpt || { privacy: 'private', thumb: 0, synthetic: false };
+    if (opt.playlist == null) opt.playlist = UP.playlist || Y.playlistName() || '';
+    var title = UP.titles[UP.best - 1].title, desc = UP.description + (UP.pinned_comment ? '' : '');
+    var plIn = h('input', { class: 'input', value: opt.playlist, placeholder: 'Playlist (made if new), e.g. Medical Miracles', style: { height: '34px' }, 'aria-label': 'Playlist' });
+    plIn.addEventListener('input', function () { opt.playlist = plIn.value.trim(); save() });
+    var vidLine = h('span', { class: 'muted', style: { fontSize: '12px' } }), file = h('input', { type: 'file', accept: 'video/mp4,video/webm,.mp4,.webm', class: 'hidden-file', 'aria-label': 'Pick the video file' });
+    var picked = YTFILE && YTFILE.pid === P.id ? YTFILE.file : null;
+    function vid() { return picked || (LASTVIDEO && LASTVIDEO.pid === P.id ? LASTVIDEO.blob : null) }
+    function paintVid() { var v = vid(); vidLine.textContent = v ? (picked ? picked.name : LASTVIDEO.name) + ' · ' + (v.size / 1048576).toFixed(1) + ' MB' : 'No video yet: press Make the MP4 in Export, or pick the file.'; vidLine.className = v ? 't-ok' : 't-warn' }
+    file.addEventListener('change', function () { picked = file.files[0] || null; YTFILE = picked ? { pid: P.id, file: picked } : null; paintVid() });
+    paintVid();
+    var thumbs = ((P.thumbs && P.thumbs.concepts) || []).filter(function (c) { return c.has });
+    if (opt.thumb && !thumbs.some(function (c) { return c.n === opt.thumb })) opt.thumb = 0;
+    if (!opt.thumb && thumbs.length) opt.thumb = thumbs[0].n;
+    var tRow = h('div', { class: 'row', style: { gap: '8px' } }, thumbs.length ? thumbs.map(function (c) {
+      var b = h('button', { class: 'yt-thumb' + (opt.thumb === c.n ? ' on' : ''), title: c.name, onclick: function () { opt.thumb = c.n; save(); repaint() } }, h('span', { class: 'mono' }, 'T0' + c.n));
+      S.getBlob(P.id + ':thumb:' + c.n).then(function (bl) { if (bl) b.insertBefore(h('img', { src: URL.createObjectURL(bl), alt: c.name }), b.firstChild) }); return b;
+    }) : h('span', { class: 'muted', style: { fontSize: '12px' } }, 'No thumbnail picture yet (stage 6). YouTube will pick a frame.'));
+    var prog = h('div', { style: { display: YTBUSY ? '' : 'none', marginTop: '10px' } }, h('div', { class: 'status-line' }, YTBUSY ? YTBUSY.msg : ''), h('div', { class: 'progress' }, h('i', { style: { width: ((YTBUSY && YTBUSY.f) || 0) * 100 + '%' } })));
+    var go1 = h('button', { class: 'btn primary', disabled: YTBUSY ? true : null, onclick: send }, icon('upload'), done ? 'Upload again' : 'Upload to ' + ch.title);
+    var stop = h('button', { class: 'btn', style: { display: YTBUSY ? '' : 'none' }, onclick: function () { Y.cancel() } }, 'Stop');
+    card.appendChild(h('div', { class: 'yt-grid' },
+      h('span', { class: 'label' }, 'Title'), h('div', { class: 'yt-v' }, h('b', null, title), h('span', { class: 'muted' }, ' · ' + title.length + ' characters · change it in Open package')),
+      h('span', { class: 'label' }, 'Words'), h('div', { class: 'yt-v muted' }, UP.description.length + ' characters of description · ' + plural(UP.tags.length, 'tag') + ' · ' + UP.hashtags.join(' ')),
+      h('span', { class: 'label' }, 'Video'), h('div', { class: 'yt-v row', style: { gap: '8px' } }, vidLine, h('button', { class: 'btn small', onclick: function () { file.click() } }, 'Pick file'), file),
+      h('span', { class: 'label' }, 'Thumbnail'), tRow,
+      h('span', { class: 'label' }, 'Playlist'), plIn,
+      h('span', { class: 'label' }, 'Who sees it'), h('div', null, seg([{ id: 'private', label: 'Private' }, { id: 'unlisted', label: 'Unlisted' }, { id: 'public', label: 'Public' }], opt.privacy, function (v) { opt.privacy = v; save(); repaint() }),
+        h('div', { class: 'muted', style: { fontSize: '11.5px', marginTop: '4px' } }, opt.privacy === 'private' ? 'Only you. Check it in YouTube Studio, then make it public there.' : opt.privacy === 'unlisted' ? 'Anyone with the link; not in search or on your channel page.' : 'Everyone, straight away.')),
+      h('span', { class: 'label' }, 'Labels'), h('div', { class: 'muted', style: { fontSize: '12px' } }, h('label', { class: 'yt-chk' }, h('input', { type: 'checkbox', checked: opt.synthetic ? true : null, onchange: function (e) { opt.synthetic = e.target.checked; save() } }), h('span', null, 'Altered or synthetic content (only for realistic people or events that did not happen)')), h('div', null, 'Made for kids: No.'))));
+    card.appendChild(h('div', { class: 'row', style: { gap: '8px', marginTop: '12px' } }, go1, stop));
+    card.appendChild(prog);
+    function stat(msg, f) { YTBUSY = { msg: msg, f: f }; prog.style.display = ''; prog.querySelector('.status-line').textContent = msg; prog.querySelector('.progress i').style.width = ((f || 0) * 100) + '%' }
+    function send() {
+      var v = vid(); if (!v) { toast('There is no video file yet. Press Make the MP4 in Export, or Pick file.', 'warn', 7000); return }
+      var bad = packChecks(UP).filter(function (c) { return c[0] === 'bad' }); if (bad.length) { toast('Fix the package first: ' + bad[0][1], 'bad', 9000); return }
+      function run() {
+        var pid = P.id, pr = P, meta = Y.meta({ title: title, description: desc, tags: UP.tags, categoryId: Y.category(UP.category), privacy: opt.privacy, synthetic: opt.synthetic }), res = { warn: [] };
+        BUSY = true; go1.setAttribute('disabled', ''); stop.style.display = ''; stat('Uploading the video…', 0);
+        Y.upload(v, meta, function (f) { stat('Uploading the video: ' + Math.round(f * 100) + '%', f) }).then(function (r) {
+          res.id = r.id; pr.youtube = { id: r.id, at: Date.now(), privacy: opt.privacy, title: title }; save(true);
+          if (!opt.thumb) return;
+          stat('Setting the thumbnail…', 1);
+          return S.getBlob(pid + ':thumb:' + opt.thumb).then(function (b) { if (b) return Y.thumbnail(r.id, b) }).catch(function (e) { res.warn.push('Thumbnail not set: ' + e.message) });
+        }).then(function () {
+          if (!opt.playlist) return; stat('Adding it to the playlist…', 1); Y.playlistName(opt.playlist);
+          return Y.addToPlaylist(res.id, opt.playlist, opt.privacy).then(function (pl) { pr.youtube.playlist = pl.title; pr.youtube.playlistMade = pl.made; save(true) }, function (e) { res.warn.push('Playlist not set: ' + e.message) });
+        }).then(function () {
+          YTBUSY = null; BUSY = false; repaint();
+          toast('Uploaded to ' + ch.title + ' as ' + opt.privacy + '. YouTube is now processing it (a few minutes).' + (res.warn.length ? ' ' + res.warn.join(' ') : ''), res.warn.length ? 'warn' : 'ok', 12000, { label: 'Open in Studio', do: function () { window.open(Y.studio(res.id), '_blank', 'noopener') } });
+        }).catch(function (e) { YTBUSY = null; BUSY = false; repaint(); toast('Upload failed: ' + e.message + (res.id ? '' : ' Nothing was published.'), 'bad', 12000) });
+      }
+      if (done) modal({ title: 'Upload again?', body: h('p', null, 'This video was already uploaded ' + ago(done.at) + '. Uploading again makes a second copy on your channel.'), actions: [{ label: 'Upload a second copy', primary: true, do: function () { run() } }] });
+      else run();
+    }
+    return card;
   }
   function packModal() {
     var j = P.uploadPack; if (!j) return;
@@ -2368,6 +2458,8 @@
     /* ---------- the right side: Improve · Issues · Changes · Export · Upload ---------- */
     var tabBar = h('div', { class: 'ws-tabs' }), body = h('div', { class: 'scrollbox ws-body' }), foot = h('div', { class: 'ws-foot' });
     var right = h('div', { class: 'panel ws-right' }, tabBar, body, foot);
+    /* paint the tabs even when no part is built yet (the player never moves then), so Export and Upload can always be reached */
+    setTimeout(function () { if (body.isConnected && !tabBar.children.length) paintRight() }, 0);
     function tabList() {
       var n = allIssues().filter(function (x) { return x.level !== 'info' }).length;
       return [{ id: 'improve', label: 'Improve' }, { id: 'issues', label: 'Issues', count: String(n) }, { id: 'changes', label: 'Changes', count: WSD.items.length ? String(WSD.items.length) : null }, { id: 'export', label: 'Export' }, { id: 'upload', label: 'Upload' }];
@@ -2516,6 +2608,7 @@
           h('button', { class: 'btn' + (UP ? '' : ' primary'), onclick: pastePack }, icon('paste'), UP ? 'Replace' : 'Paste package'),
           UP ? h('button', { class: 'btn primary', onclick: packModal }, icon('spark'), 'Open package') : null),
         UP ? h('div', { style: { marginTop: '10px', fontSize: '12.5px' } }, h('div', null, h('span', { class: 'muted' }, 'Title: '), h('b', null, UP.titles[UP.best - 1].title)), h('div', { class: upChecks.some(function (c) { return c[0] === 'bad' }) ? 't-bad' : upChecks.length ? 't-warn' : 't-ok', style: { marginTop: '4px', fontSize: '12px' } }, upChecks.length ? plural(upChecks.length, 'thing') + ' to look at' : UP.titles.length + ' titles · ' + UP.tags.length + ' tags · ' + UP.hashtags.length + ' hashtags · all within YouTube’s limits')) : null));
+      body.appendChild(ytCard(paintRight));
     }
 
     /* ---------- paste a reply, check it, compare before and after ---------- */
