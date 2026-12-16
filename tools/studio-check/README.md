@@ -24,6 +24,7 @@ node <repo>/tools/studio-check/copymode.js /tmp/sc    # Copy mode: one prompt at
 node <repo>/tools/studio-check/youtube.js /tmp/sc     # Send to YouTube: guide, client ID check, upload + thumbnail + playlist + privacy with Google faked, upload-again asks, failures shown
 node <repo>/tools/studio-check/fixprompt.js /tmp/sc   # fix prompt for a new chat (file + first prompt + answer + problems); random or other-prompt pastes are rejected
 node <repo>/tools/studio-check/realsound.js /tmp/sc   # song repeats with soft overlaps (whole or chosen part), Hear the join; prompt S6 real free sounds, list, files placed by name, cut, credits (needs song.wav, boots-crunching-on-snow.wav, hospital-heart-monitor-beep.mp3)
+node <repo>/tools/studio-check/sfxflow.js /tmp/sc      # How many (Few/Some/Many), Thin out, Start over + Undo, Freesound Hear/Use/Get all (faked), no sound twice, code sounds vary, prompt variety rules
 node <repo>/tools/studio-check/audio-parts.js /tmp/sc  # narration in parts: join in order, trim, loudness match, reorder/replace/remove/add, old file becomes part 1, listen and split, voice parts
 node <repo>/tools/studio-check/script-write.js /tmp/sc # write the script by prompt: W01 prompt, reply cleaning, guide checks, Use this script, fits
 node <repo>/tools/studio-check/design.js /tmp/sc       # sound design by prompt: physics (distance, carry, air, Doppler, arrival, under water), voice, modes, hits, drive, tone, replies, library versions/undo/file, plan -> designs -> placed, design window, reuse in a new video

@@ -32,7 +32,7 @@ await p.locator('.panel.short input[type=range]').fill('30');await p.waitForTime
 await p.click('.panel.short .btn.primary');await p.waitForTimeout(300);ok(/Play the mix/.test(await p.locator('.panel.short .btn.primary').innerText()),'pause works');
 // effects
 await p.click('.tabs button:has-text("Sound effects")');await p.waitForTimeout(400);
-await p.click('button:has-text("Paste cues")');await p.fill('.modal textarea','{"cues":[{"time":1.0,"label":"Thermometer beeps","search":"thermometer beep"},{"time":8,"label":"Arm drops","search":"body fall"},{"time":15,"label":"Ice cracks","search":"ice crack"}]}');await p.click('.modal .btn.primary');await p.waitForTimeout(800);
+await p.click('.plan-bar .seg button:has-text("Many")');await p.waitForTimeout(300);await p.click('button:has-text("Paste cues")');await p.fill('.modal textarea','{"cues":[{"time":1.0,"label":"Thermometer beeps","search":"thermometer beep"},{"time":8,"label":"Arm drops","search":"body fall"},{"time":15,"label":"Ice cracks","search":"ice crack"}]}');await p.click('.modal .btn.primary');await p.waitForTimeout(800);
 ok((await p.locator('.card .pitem').count())===3,'3 cues pasted');
 // no key, no folder: every cue still gets a sound made by code, by itself
 await p.waitForFunction(()=>[...document.querySelectorAll('.card .pitem')].filter(r=>/made by code/.test(r.innerText)).length===3,null,{timeout:20000}).catch(()=>{});
@@ -44,11 +44,11 @@ ok(await p.locator('.card .pitem button:has-text("Shape")').count()===3,'code-ma
 ok(await p.locator('button:has-text("Pick sound folder")').count()===1,'folder button shown even without the folder picker (Brave)');
 const [fc]=await Promise.all([p.waitForEvent('filechooser'),p.click('button:has-text("Pick sound folder")')]);await fc.setFiles(SP+'/sfxdir');await p.waitForTimeout(800);
 ok(/1 sounds in your folder/.test(await p.locator('.card').innerText()),'folder read with a normal folder upload');
-await clear();await p.click('button:has-text("Paste cues")');await p.fill('.modal textarea','{"cues":[{"time":3,"label":"Second beep","search":"thermometer beep"}]}');await p.click('.modal .btn.primary');
+await clear();await p.click('button:has-text("Paste cues")');await p.fill('.modal textarea','{"cues":[{"time":11.5,"label":"Second beep","search":"thermometer beep"}]}');await p.click('.modal .btn.primary');
 await p.waitForFunction(()=>[...document.querySelectorAll('.card .pitem')].some(r=>/Your folder: thermometer-beep.wav/.test(r.innerText)),null,{timeout:15000}).catch(()=>{});
 ok(/Your folder: thermometer-beep.wav/.test(await p.locator('.card .pitem',{hasText:'Second beep'}).innerText()),'your own folder comes first (before code-made sounds)');
 await p.locator('.card .pitem',{hasText:'Second beep'}).locator('button:has-text("Redo")').click();await p.waitForTimeout(900);
-ok(/Beep \(made by code, take 1\)/.test(await p.locator('.card .pitem',{hasText:'Second beep'}).innerText()),'Redo after your folder: the code-made sound is next');
+ok(/Beep \(made by code, take \d+\)/.test(await p.locator('.card .pitem',{hasText:'Second beep'}).innerText()),'Redo after your folder: the code-made sound is next');
 await p.locator('.card .pitem',{hasText:'Second beep'}).locator('button.danger').click();await p.waitForTimeout(300);
 // freesound blocked: shown when nothing else fits
 await p.evaluate(()=>SOUND.setFsKey('testkey'));fsMode='blocked';await p.click('.tabs button:has-text("Background music")');await p.click('.tabs button:has-text("Sound effects")');await p.waitForTimeout(300);
