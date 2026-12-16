@@ -81,7 +81,7 @@
     if (a && b) return { key: 'pick', text: 'Ready to pick', cls: 't-info' };
     if (single && (a || b)) return { key: 'fix', text: 'Needs a fix', cls: 't-bad' };
     if (a || b) return { key: 'one', text: 'Waiting for the second version', cls: 't-warn' };
-    if (job.fail) return { key: 'fail', text: 'Last reply not saved', cls: 't-bad' };
+    if (job.fail) return { key: 'fail', text: job.fail.rejected ? 'Last paste rejected' : 'Last reply not saved', cls: 't-bad' };
     return { key: 'todo', text: 'Not started', cls: 'muted' };
   };
   /* what must be finished before a job can start (rulebook: plan, then assets and people, then scenes) */

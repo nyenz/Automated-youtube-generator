@@ -843,3 +843,4 @@ table.sheet td > div + div { margin-top: 3px; }
 .yt-guide { display: flex; flex-direction: column; gap: 10px; font-size: 13px; }
 .yt-step { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 8px; background: rgba(255,255,255,.03); border: 1px solid var(--line); }
 .yt-step b { display: block; margin-bottom: 2px; }
+

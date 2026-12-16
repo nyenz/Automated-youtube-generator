@@ -22,6 +22,7 @@ node <repo>/tools/studio-check/twin.js /tmp/sc        # twin versions: long + sh
 node <repo>/tools/studio-check/both.js /tmp/sc        # Both format: pair made on the same page, Clear + Undo for format/length/topic, both audios before Next, listen to both, the audio wins, Long | Short switch
 node <repo>/tools/studio-check/copymode.js /tmp/sc    # Copy mode: one prompt at a time, paste from clipboard, moves on, copied marks + history, keys, lists keep their place
 node <repo>/tools/studio-check/youtube.js /tmp/sc     # Send to YouTube: guide, client ID check, upload + thumbnail + playlist + privacy with Google faked, upload-again asks, failures shown
+node <repo>/tools/studio-check/fixprompt.js /tmp/sc   # fix prompt for a new chat (file + first prompt + answer + problems); random or other-prompt pastes are rejected
 node <repo>/tools/studio-check/audio-parts.js /tmp/sc  # narration in parts: join in order, trim, loudness match, reorder/replace/remove/add, old file becomes part 1, listen and split, voice parts
 node <repo>/tools/studio-check/script-write.js /tmp/sc # write the script by prompt: W01 prompt, reply cleaning, guide checks, Use this script, fits
 node <repo>/tools/studio-check/design.js /tmp/sc       # sound design by prompt: physics (distance, carry, air, Doppler, arrival, under water), voice, modes, hits, drive, tone, replies, library versions/undo/file, plan -> designs -> placed, design window, reuse in a new video

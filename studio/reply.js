@@ -192,6 +192,7 @@
       try { var o = JSON.parse(cands[i]); if (o && Array.isArray(o.parts)) j = o; else if (!bad) bad = { msg: 'The JSON has no "parts" list.', src: null } }
       catch (e) { if (!bad || !bad.src || cands[i].length > bad.src.length) bad = { msg: e.message, src: cands[i] } }
     }
+    if (bad && bad.src) res.sawJson = true;
     if (!j) {
       var w = bad && bad.src ? jsonWhere(bad.msg, bad.src) : null, cause = bad && bad.src ? jsonCause(bad.src) : [];
       problems.push(err('bad-json', bad && bad.src ? 'The JSON is broken' : 'No plan JSON was found', (bad ? bad.msg : 'No { ... } was found in the reply.') + (w ? ' Near line ' + w.line + ', column ' + w.col + ': "' + w.snippet + '".' : '') + (cause.length ? ' Likely cause: ' + cause.join('; ') + '.' : ''), 'Ask for valid JSON only: double quotes, no comments, no trailing commas, one ```json block with a "parts" list.'));
@@ -370,12 +371,44 @@
     return t + 'Answer the same strict way as the prompt said: ONE ```' + lang + ' code block and NOTHING else; ' + (plan ? 'the first key of the JSON exactly ' : 'the first line inside it exactly ') + JJ.replyLine(P, job, ver || null) + '; complete code, never "..." or "same as before". No apology, no explanation, no list of checks.';
   };
 
+  /* ---------- rejected: not an answer to THIS prompt at all (empty, random text, another prompt's reply, no code where code was asked).
+     Such a paste is never saved and never "fixed": the prompt is simply done again. Anything close to right gets a fix prompt instead. ---------- */
+  var REJECT = { empty: 1, 'no-code': 1, 'unknown-prompt': 1, 'wrong-prompt': 1, 'wrong-part': 1 };
+  R.rejected = function (problems, res) {
+    problems = problems || [];
+    if (res && res.redirect) return true;
+    if (problems.some(function (p) { return REJECT[p.id] })) return true;
+    var noTag = !(res && res.tag), ids = problems.map(function (p) { return p.id });
+    // no REPLY line and nothing of the asked kind in it: random code or text
+    if (noTag && (ids.indexOf('no-block') >= 0 || ids.indexOf('no-asset') >= 0 || ids.indexOf('no-cast') >= 0 || (ids.indexOf('bad-json') >= 0 && !(res && res.sawJson)))) return true;
+    return false;
+  };
+  /* ---------- a fix prompt for a NEW chat: everything it needs in one paste (the project file is added on copy, the first prompt, the answer with problems, the problems) ---------- */
+  R.fixPrompt = function (P, job, problems, ver, raw) {
+    var JJ = J(), me = JJ.tag(P, job), errs = problems.filter(function (p) { return p.level === 'error' }), warns = problems.filter(function (p) { return p.level !== 'error' }), n = 0;
+    function line(p) { return (++n) + '. ' + p.title + '. ' + p.detail + '\n   FIX: ' + p.fix }
+    var lang = { plan: 'json', assets: 'js', cast: 'js', scene: 'html' }[job.kind], plan = job.kind === 'plan';
+    var mode = JJ.mode(P) === 'single' ? 'single' : 'two';
+    var answer = String(raw || '').trim(); if (answer.length > 120000) answer = answer.slice(0, 120000) + '\n[... the rest was cut by the app]';
+    return 'PROMPT ' + me + ' · FIX IN A NEW CHAT · ' + JJ.kindName(job).toUpperCase() + ' · ' + job.title + '\n' +
+      'This is a new chat. An earlier chat answered prompt ' + me + ', and the app found problems in that answer. Below are: (1) the original prompt, (2) that answer, (3) the problems. Write the corrected, COMPLETE answer.\n\n' +
+      '=============== 1. THE ORIGINAL PROMPT ===============\n' + JJ.prompt(P, job, mode) + '\n\n' +
+      '=============== 2. THE ANSWER WITH PROBLEMS (from the earlier chat) ===============\n' + (answer || '(nothing was kept)') + '\n=============== END OF THE ANSWER ===============\n\n' +
+      '=============== 3. THE PROBLEMS THE APP FOUND ===============\n' + (errs.length ? errs.map(line).join('\n') + '\n' : '') + (warns.length ? (errs.length ? 'ALSO (format notes)\n' : '') + warns.map(line).join('\n') + '\n' : '') + '\n' +
+      'WHAT TO DO\n' +
+      '- Keep everything in the answer above that already works; change only what the problems need (and what they touch).\n' +
+      '- Follow the original prompt and the rulebook exactly. If a problem and the prompt seem to disagree, the prompt and the rulebook win.\n' +
+      '- Answer exactly as the original prompt says: ONE ```' + lang + ' code block and NOTHING else; ' + (plan ? 'the first key of the JSON exactly ' : 'the first line inside it exactly ') + JJ.replyLine(P, job, ver || null) + '.\n' +
+      '- Write it complete from the first line to the last. Never "...", "same as before" or "unchanged". No apology, no explanation.\n';
+  };
+
   /* ---------- what to do next, in order ---------- */
   R.steps = function (P, job, problems, res) {
     var me = window.JOBS.tag(P, job), errs = problems.some(function (p) { return p.level === 'error' });
+    if (!(res && res.redirect) && R.rejected(problems, res)) return ['Nothing was saved: this paste is not an answer to ' + me + '.', 'Check you copied the right chat’s reply (the whole reply, from Sonnet).', 'If that chat went wrong, press "Copy prompt again" and start a NEW Sonnet chat.'];
     if (res && res.redirect) return ['Press "Save it in ' + window.JOBS.tag(P, res.redirect) + '" to put this reply where it belongs.', 'Then paste the reply for ' + me + ' here (open its own Sonnet chat, or press "Copy prompt again" and start a new chat).'];
     if (problems.some(function (p) { return p.id === 'unknown-prompt' })) return ['Press "Copy prompt again" for ' + me + '.', 'Paste it in a NEW Sonnet chat together with the project file ' + window.JOBS.stamp(P) + '.', 'Paste the new reply here and press "Check and save".'];
-    if (errs) return ['Press "Copy fix message".', 'Go to the Sonnet chat for ' + me + ' (the same chat: it still has the file and the prompt) and paste the message.', 'Copy the new reply, paste it here and press "Check and save".', 'Still failing after two tries? Press "Copy prompt again" and start a new chat, or press "Copy all details" and show them to me.'];
+    if (errs) return ['Press "Copy fix prompt" and paste it in a NEW Sonnet chat: it holds the file, the first prompt, the answer and every problem.', 'Or press "Fix in the same chat" to send a short message in the chat for ' + me + ' instead.', 'Copy the new reply, paste it here and press "Check and save".', 'Still failing after two tries? Press "Copy prompt again" and start a new chat, or press "Copy all details" and show them to me.'];
     return ['The reply was saved and is in use. Nothing is required.', 'To clean up the notes, press "Copy fix message" and send it in the same chat, then paste the new reply.'];
   };
 

@@ -1016,16 +1016,17 @@
     }).then(function () { return { ver: ver, res: res } });
   }
   function noteFail(job, res, v, text) {
-    job.fail = { at: Date.now(), v: v, found: res.found, problems: res.problems, redirect: res.redirect ? res.redirect.id : null, raw: String(text).slice(0, 60000) };
+    job.fail = { at: Date.now(), v: v, found: res.found, problems: res.problems, redirect: res.redirect ? res.redirect.id : null, raw: String(text).slice(0, 200000), rejected: REPLY.rejected(res.problems, res) };
     return save(true);
   }
 
   /* the problem report: what the app found, each problem with its fix, what to do next, and the buttons to do it */
   function problemPanel(job, d, o) {
     o = o || {};
-    var probs = d.problems || [], c = REPLY.counts(probs), tag = J.tag(P, job), redirect = d.redirect ? P.jobs[d.redirect] : null, res = { found: d.found || [], redirect: redirect };
-    var box = h('div', { class: 'rep' });
-    var headTxt = !o.saved ? 'Reply for ' + tag + ' was NOT saved' : c.errors ? tag + ' saved, but it needs a fix' : tag + ' saved' + (o.inUse ? ' and in use' : '') + (c.notes ? ', with ' + plural(c.notes, 'note') : '');
+    var probs = d.problems || [], c = REPLY.counts(probs), tag = J.tag(P, job), redirect = d.redirect ? P.jobs[d.redirect] : null, res = { found: d.found || [], redirect: redirect, tag: d.tag || null };
+    var rej = !o.saved && (d.rejected != null ? d.rejected : REPLY.rejected(probs, res));
+    var box = h('div', { class: 'rep' + (rej ? ' rejected' : '') });
+    var headTxt = rej && !redirect ? 'Rejected: this is not an answer to ' + tag : !o.saved ? 'Reply for ' + tag + ' was NOT saved' : c.errors ? tag + ' saved, but it needs a fix' : tag + ' saved' + (o.inUse ? ' and in use' : '') + (c.notes ? ', with ' + plural(c.notes, 'note') : '');
     box.appendChild(h('div', { class: 'rep-head ' + (c.errors || !o.saved ? 'bad' : 'warn') }, h('b', null, headTxt), h('span', { class: 'mono' }, plural(c.errors, 'problem') + (c.notes ? ' · ' + plural(c.notes, 'note') : ''))));
     box.appendChild(h('div', { class: 'rep-sec' }, h('div', { class: 'rep-k' }, 'What the app found'), h('ul', { class: 'rep-list' }, res.found.map(function (f) { return h('li', null, f) }))));
     if (probs.length) box.appendChild(h('div', { class: 'rep-sec' }, h('div', { class: 'rep-k' }, 'Problems'),
@@ -1033,8 +1034,10 @@
     box.appendChild(h('div', { class: 'rep-sec' }, h('div', { class: 'rep-k' }, 'What to do next'), h('ol', { class: 'rep-list' }, REPLY.steps(P, job, probs, res).map(function (s) { return h('li', null, s) }))));
     var acts = h('div', { class: 'row' });
     if (redirect && o.onMove) acts.appendChild(h('button', { class: 'btn small primary', onclick: function () { o.onMove(redirect) } }, icon('paste'), 'Save it in ' + J.tag(P, redirect)));
-    if (probs.length && !redirect) acts.appendChild(h('button', { class: 'btn small primary', onclick: function () { copyText(REPLY.fixMessage(P, job, probs, o.fixVer || null), 'The fix message for ' + tag + ' is copied', 'Send it in the same Sonnet chat.') } }, icon('copy'), 'Copy fix message'));
-    acts.appendChild(h('button', { class: 'btn small', onclick: function () { copyPrompt(o.promptFn ? o.promptFn() : J.prompt(P, job, J.mode(P)), tag) } }, icon('copy'), 'Copy prompt again'));
+    var canFix = probs.length && !redirect && !rej && !o.promptFn;
+    if (canFix && c.errors) acts.appendChild(h('button', { class: 'btn small primary', title: 'For a NEW chat: the project file, the first prompt, this answer and every problem', onclick: function () { copyFixPrompt(job, { v: o.fixVer || null, raw: o.raw, problems: probs }) } }, icon('copy'), 'Copy fix prompt (new chat)'));
+    if (probs.length && !redirect && !rej) acts.appendChild(h('button', { class: 'btn small' + (canFix && c.errors ? '' : ' primary'), title: 'A short message for the same Sonnet chat', onclick: function () { copyText(REPLY.fixMessage(P, job, probs, o.fixVer || null), 'The fix message for ' + tag + ' is copied', 'Send it in the same Sonnet chat.') } }, icon('copy'), 'Fix in the same chat'));
+    acts.appendChild(h('button', { class: 'btn small' + (rej && !redirect ? ' primary' : ''), onclick: function () { copyPrompt(o.promptFn ? o.promptFn() : J.prompt(P, job, J.mode(P)), tag) } }, icon('copy'), 'Copy prompt again'));
     acts.appendChild(h('button', { class: 'btn small', onclick: function () { copyText(REPLY.report(P, job, res, probs), 'The details are copied', 'Paste them wherever you need them.') } }, icon('copy'), 'Copy all details'));
     if (o.saved && c.errors && o.onUse) acts.appendChild(h('button', { class: 'btn small', onclick: o.onUse }, icon('check'), 'Use it anyway'));
     box.appendChild(acts);
@@ -1046,9 +1049,9 @@
     ['A', 'B'].forEach(function (v) {
       var x = job[v]; if (!x || !x.check || !(x.check.problems || []).length) return;
       body.appendChild(h('div', null, single ? null : h('div', { class: 'rep-k', style: { margin: '0 0 6px' } }, 'Version ' + v),
-        problemPanel(job, { found: x.found || [], problems: x.check.problems }, { saved: true, v: v, fixVer: single ? null : v, inUse: job.pick === v, onUse: function () { usePick(job, v); close(); render() } })));
+        problemPanel(job, { found: x.found || [], problems: x.check.problems }, { saved: true, v: v, raw: x.raw, fixVer: single ? null : v, inUse: job.pick === v, onUse: function () { usePick(job, v); close(); render() } })));
     });
-    if (job.fail && (!job.A || job.fail.at > job.A.at)) body.appendChild(problemPanel(job, job.fail, { saved: false, v: job.fail.v, onMove: function (o2) { moveReply(job, o2, job.fail.raw, job.fail.v, close) } }));
+    if (job.fail && (!job.A || job.fail.at > job.A.at)) body.appendChild(problemPanel(job, job.fail, { saved: false, v: job.fail.v, raw: job.fail.raw, onMove: function (o2) { moveReply(job, o2, job.fail.raw, job.fail.v, close) } }));
     if (!body.children.length) body.appendChild(h('div', { class: 'muted' }, 'No problems were found.'));
     close = modal({ title: 'Details · ' + J.label(P, job), body: body, actions: [] });
   }
@@ -1086,8 +1089,8 @@
       var shown = [], chain = Promise.resolve();
       items.forEach(function (x) {
         chain = chain.then(function () {
-          return storeVersion(job, x[0], x[1]).then(function (r) { shown.push({ v: x[0], saved: true, d: { found: r.res.found, problems: job[x[0]].check.problems } }) },
-            function (e) { if (!e || !e.res) throw e; noteFail(job, e.res, x[0], x[1]); shown.push({ v: x[0], saved: false, text: x[1], d: { found: e.res.found, problems: e.res.problems, redirect: e.res.redirect && e.res.redirect.id } }) });
+          return storeVersion(job, x[0], x[1]).then(function (r) { shown.push({ v: x[0], saved: true, raw: x[1], d: { found: r.res.found, problems: job[x[0]].check.problems } }) },
+            function (e) { if (!e || !e.res) throw e; noteFail(job, e.res, x[0], x[1]); shown.push({ v: x[0], saved: false, text: x[1], raw: x[1], d: { found: e.res.found, problems: e.res.problems, redirect: e.res.redirect && e.res.redirect.id, tag: e.res.tag, rejected: REPLY.rejected(e.res.problems, e.res) } }) });
         });
       });
       chain.then(function () {
@@ -1097,7 +1100,7 @@
         if (!bad) { close(); toast(tag + ' saved and checked: it draws and passes.' + (mode === 'single' ? ' It is in use.' : '') + (notes ? ' ' + plural(notes, 'note') + ' about the format.' : ''), notes ? 'warn' : 'ok', notes ? 8000 : 6000, notes ? { label: 'See notes', do: function () { detailsModal(job) } } : null); return }
         shown.forEach(function (s) {
           out.appendChild(h('div', null, shown.length > 1 ? h('div', { class: 'rep-k', style: { margin: '0 0 6px' } }, 'Version ' + s.v) : null,
-            problemPanel(job, s.d, { saved: s.saved, v: s.v, fixVer: mode === 'single' ? null : s.v, inUse: s.saved && job.pick === s.v, onMove: function (o2) { moveReply(job, o2, s.text, s.v, close) }, onUse: function () { usePick(job, s.v); close(); render() } })));
+            problemPanel(job, s.d, { saved: s.saved, v: s.v, raw: s.raw, fixVer: mode === 'single' ? null : s.v, inUse: s.saved && job.pick === s.v, onMove: function (o2) { moveReply(job, o2, s.text, s.v, close) }, onUse: function () { usePick(job, s.v); close(); render() } })));
         });
         out.scrollIntoView && out.firstChild && out.firstChild.scrollIntoView({ block: 'nearest' });
       }).catch(function (e) { restore(); out.appendChild(h('div', { class: 't-bad', style: { fontSize: '12.5px' } }, 'Something went wrong while checking: ' + (e && e.message || e) + '. Your pasted text is still here; try again.')) });
@@ -1124,7 +1127,8 @@
     var open = copiedOpen(job);
     return h('span', { class: 'cm-stamp' + (open ? ' open' : ''), title: 'Copied ' + job.copied.n + (job.copied.n === 1 ? ' time' : ' times') }, (open ? 'Copied ' : 'Last copied ') + clock(job.copied.at) + (open && job.copied.n > 1 ? ' · ' + job.copied.n + '×' : ''));
   }
-  function doCopy(job, after) {
+  function doCopy(job, after, first) {
+    var fsx = first ? null : fixSource(job); if (fsx) return copyFixPrompt(job, fsx, after);
     var mode = J.mode(P), tag = J.tag(P, job), again = copiedOpen(job), t = J.prompt(P, job, mode);
     return copyPrompt(t, tag).then(function () {
       job.copied = { at: Date.now(), n: again ? (job.copied.n || 1) + 1 : 1 };
@@ -1132,6 +1136,24 @@
       LASTCOPY = { id: job.id, head: t.slice(0, 200) };
       if (again) setTimeout(function () { toast(tag + ' was already copied at ' + clock(job.copied.at) + ' with no reply yet. This is copy number ' + job.copied.n + '.', 'warn', 6000) }, 60);
       save(true); render(); if (after) after();
+    });
+  }
+  /* the answer that needs a fix (the newest one with errors that was close to right), or null */
+  function fixSource(job) {
+    var single = J.mode(P) === 'single';
+    if (job.fail && (!job.A || job.fail.at > job.A.at) && (!job.B || job.fail.at > job.B.at)) {
+      if (!(job.fail.rejected || job.fail.redirect)) return { v: single ? null : job.fail.v, raw: job.fail.raw, problems: job.fail.problems || [] };
+    }
+    if (J.picked(job)) return null;
+    var v = ['A', 'B'].filter(function (k) { return job[k] && job[k].check && REPLY.counts(job[k].check.problems || []).errors }).sort(function (a, b) { return job[b].at - job[a].at })[0];
+    return v ? { v: single ? null : v, raw: job[v].raw, problems: job[v].check.problems } : null;
+  }
+  function copyFixPrompt(job, fs, after) {
+    var tag = J.tag(P, job), t = REPLY.fixPrompt(P, job, fs.problems || [], fs.v, fs.raw);
+    return copyPrompt(t, tag + ' fix').then(function () {
+      job.copied = { at: Date.now(), n: copiedOpen(job) ? (job.copied.n || 1) + 1 : 1, fix: true };
+      P.copyLog = [{ id: job.id, at: job.copied.at, fix: true }].concat((P.copyLog || []).filter(function (x) { return x.id !== job.id })).slice(0, 30);
+      LASTCOPY = { id: job.id, head: t.slice(0, 200) }; save(true); render(); if (after) after();
     });
   }
   function pasteVersion(job) { var m = J.mode(P); return m === 'single' ? 'A' : m === 'one' ? null : (job.A && !job.B ? 'B' : 'A') }
@@ -1164,11 +1186,14 @@
     var right = h('div', { class: 'cm-right' });
     if (sel) {
       var st = J.state(sel, P), tag = J.tag(P, sel), block = J.blockedBy(P, sel), open = copiedOpen(sel), has = sel.A || sel.B, i = list.indexOf(sel);
-      var prompt = block ? '' : J.prompt(P, sel, mode);
+      var fixS = block ? null : fixSource(sel);
+      var prompt = block ? '' : fixS ? REPLY.fixPrompt(P, sel, fixS.problems, fixS.v, fixS.raw) : J.prompt(P, sel, mode);
       var steps = block ? h('div', { class: 'cm-block muted' }, block) : h('div', { class: 'cm-steps' },
-        h('button', { class: 'btn cm-big' + (open ? '' : ' primary'), onclick: function () { doCopy(sel) } }, h('span', { class: 'cm-n' }, '1'), icon('copy'), open ? 'Copy again' : 'Copy prompt ' + tag),
+        h('button', { class: 'btn cm-big' + (open ? '' : ' primary'), title: fixS ? 'For a NEW chat: the project file, the first prompt, the answer with problems and the problems' : '', onclick: function () { doCopy(sel) } }, h('span', { class: 'cm-n' }, '1'), icon('copy'), fixS ? (open ? 'Copy fix again' : 'Copy fix prompt ' + tag) : open ? 'Copy again' : 'Copy prompt ' + tag),
         h('button', { class: 'btn cm-big' + (open ? ' primary' : ''), title: 'Reads the reply from your clipboard and checks it', onclick: function () { pasteClip(sel, saved) } }, h('span', { class: 'cm-n' }, '2'), icon('paste'), has ? 'Replace with the reply' : 'Paste the reply'),
-        h('button', { class: 'btn small', title: 'Paste it yourself into a box', onclick: function () { pasteBox(sel, pasteVersion(sel), { onSaved: saved }) } }, 'Paste by hand'));
+        h('button', { class: 'btn small', title: 'Paste it yourself into a box', onclick: function () { pasteBox(sel, pasteVersion(sel), { onSaved: saved }) } }, 'Paste by hand'),
+        fixS ? h('button', { class: 'btn small', title: 'Copy the first prompt instead (start over in a new chat)', onclick: function () { doCopy(sel, null, true) } }, 'Copy first prompt') : null,
+        fixS ? h('button', { class: 'btn small', onclick: function () { detailsModal(sel) } }, 'See problems') : null);
       var line = h('div', { class: 'cm-line' + (open ? ' open' : '') }, block ? '' : open ? 'Copied ' + ago(sel.copied.at) + ' (' + clock(sel.copied.at) + ')' + (sel.copied.n > 1 ? ', ' + sel.copied.n + ' times' : '') + '. Next: copy Sonnet’s reply, then press 2.' : sel.copied ? 'Last copied ' + clock(sel.copied.at) + '. ' + (has ? 'It has a reply.' : '') : 'Not copied yet.');
       var pv = h('pre', { class: 'cm-prompt scrollbox', 'data-keep': 'cm-pv-' + sel.id }, prompt ? prompt : '');
       right.appendChild(h('div', { class: 'card cm-card' },
@@ -1178,7 +1203,7 @@
         h('div', { class: 'cm-state' }, h('span', { class: st.cls }, st.text), h('span', { class: 'muted' }, ' · '), mode === 'single' ? verInfo(sel, 'A') : [verInfo(sel, 'A'), ' ', verInfo(sel, 'B')],
           has ? h('button', { class: 'btn small', style: { marginLeft: 'auto' }, onclick: function () { PICKBACK = 'prompts'; go(P.id + '/pick/' + encodeURIComponent(sel.id)) } }, icon('play'), 'See the result') : null),
         steps, block ? null : line,
-        prompt ? h('div', { class: 'cm-pv' }, h('div', { class: 'row', style: { gap: '8px' } }, h('span', { class: 'label', style: { margin: 0 } }, 'The prompt'), h('span', { class: 'muted', style: { fontSize: '11.5px' } }, fmtN(prompt.length) + ' characters' + (J.embed() ? ' + project file ' + J.stamp(P) + ' added when copied' : ''))), pv) : null));
+        prompt ? h('div', { class: 'cm-pv' }, h('div', { class: 'row', style: { gap: '8px' } }, h('span', { class: 'label', style: { margin: 0 } }, fixS ? 'The fix prompt (for a new chat)' : 'The prompt'), h('span', { class: 'muted', style: { fontSize: '11.5px' } }, fmtN(prompt.length) + ' characters' + (J.embed() ? ' + project file ' + J.stamp(P) + ' added when copied' : ''))), pv) : null));
     }
     var log = (P.copyLog || []).map(function (x) { return { x: x, j: P.jobs[x.id] } }).filter(function (o) { return o.j }).slice(0, 5);
     right.appendChild(h('div', { class: 'card cm-hist' }, h('span', { class: 'label', style: { margin: '0 0 6px' } }, 'Last copied'),
@@ -1275,7 +1300,7 @@
     var acts = h('div', { class: 'jt-acts' });
     if (block) acts.appendChild(h('span', { class: 'muted', style: { fontSize: '12px' } }, block));
     else {
-      acts.appendChild(h('button', { class: 'btn small', title: 'Copy prompt ' + tag, onclick: function () { doCopy(job) } }, icon('copy'), copiedOpen(job) ? 'Copy again' : 'Copy prompt'));
+      acts.appendChild(h('button', { class: 'btn small', title: 'Copy prompt ' + tag, onclick: function () { doCopy(job) } }, icon('copy'), fixSource(job) ? (copiedOpen(job) ? 'Copy fix again' : 'Copy fix prompt') : copiedOpen(job) ? 'Copy again' : 'Copy prompt'));
       if (single) acts.appendChild(h('button', { class: 'btn small' + (job.A && job.A.check && job.A.check.ok ? '' : ' primary'), onclick: function () { pasteBox(job, 'A') } }, icon('paste'), job.A ? 'Replace reply' : 'Paste reply'));
       else if (mode === 'two') { acts.appendChild(h('button', { class: 'btn small' + (job.A ? '' : ' primary'), onclick: function () { pasteBox(job, 'A') } }, icon('paste'), job.A ? 'Replace A' : 'Paste A')); acts.appendChild(h('button', { class: 'btn small' + (job.A && !job.B ? ' primary' : ''), onclick: function () { pasteBox(job, 'B') } }, icon('paste'), job.B ? 'Replace B' : 'Paste B')) }
       else acts.appendChild(h('button', { class: 'btn small primary', onclick: function () { pasteBox(job, null) } }, icon('paste'), job.A ? 'Replace reply' : 'Paste reply'));
@@ -1398,7 +1423,8 @@
     panel.appendChild(h('div', { class: 'row result-acts' },
       h('button', { class: 'btn', onclick: function () { pasteBox(job, 'A') } }, icon('paste'), 'Paste a new reply'),
       h('button', { class: 'btn', onclick: function () { var t = J.prompt(P, job, 'single'); copyPrompt(t, J.tag(P, job)) } }, icon('copy'), 'Copy prompt'),
-      probs.length ? h('button', { class: 'btn', onclick: function () { copyText(REPLY.fixMessage(P, job, probs, null), 'The fix message for ' + J.tag(P, job) + ' is copied', 'Send it in the same Sonnet chat.') } }, icon('copy'), 'Copy fix message') : null,
+      probs.length && REPLY.counts(probs).errors ? h('button', { class: 'btn', title: 'For a NEW chat: the project file, the first prompt, this answer and every problem', onclick: function () { var fs = fixSource(job); copyFixPrompt(job, fs || { v: null, raw: '', problems: probs }) } }, icon('copy'), 'Copy fix prompt') : null,
+      probs.length ? h('button', { class: 'btn', onclick: function () { copyText(REPLY.fixMessage(P, job, probs, null), 'The fix message for ' + J.tag(P, job) + ' is copied', 'Send it in the same Sonnet chat.') } }, icon('copy'), 'Fix in the same chat') : null,
       h('div', { class: 'grow', style: { flex: 1 } }),
       J.picked(job) ? h('span', { class: 't-ok', style: { fontWeight: 600 } }, 'In use') : h('button', { class: 'btn primary', onclick: function () { usePick(job, v) } }, icon('check'), 'Use this reply')));
     return panel;
