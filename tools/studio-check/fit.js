@@ -23,12 +23,12 @@ const parts=await p.evaluate(()=>STORE.list().then(a=>AUDIO.plan(a[0]).parts.map
 await pasteIn('The plan',await p.evaluate(ps=>FIX.plan(ps,0),parts));if(await p.locator('.veil').count())await p.click('.modal .x');await p.waitForTimeout(300);
 ok((await p.locator('.jt-body .jt-row').first().innerText()).includes('Done'),'a plan that passes is used straight away');
 const titles=await p.locator('.jt-body .num').allInnerTexts();{const cnt={};const okN=titles.every(t=>{const L=t[0],n=+t.slice(1);cnt[L]=(cnt[L]||0)+1;return /^[PACS]\d\d$/.test(t)&&(L==='S'||n===cnt[L])});ok(okN&&titles[0]==='P01'&&titles.includes('A01')&&titles.includes('C01')&&titles.includes('S01'),'numbers start at 1 in each group (P, A, C, S): '+titles.join(' '));}
-await p.locator('.jt-body .jt-row',{hasText:'Assets: crate'}).locator('text=Copy prompt').click();const ap=await clipP();
+await p.locator('.jt-body .jt-row',{hasText:'Assets: crate'}).locator('button[title^="Copy prompt"]').click();const ap=await clipP();
 ok(/^PROMPT A01 of A\d\d · ASSETS/.test(ap)&&/\/\/ REPLY A01 assets-crate/.test(ap)&&/ONLY the ASSET/.test(ap),'asset prompt: number, REPLY line, only the asset');
 await pasteIn('Assets: crate',await p.evaluate(()=>FIX.asset('crate','#C8402F')));if(await p.locator('.veil').count())await p.click('.modal .x');
 await pasteIn('People: nurse',await p.evaluate(()=>FIX.cast('#2F7F7A')));if(await p.locator('.veil').count())await p.click('.modal .x');
 ok((await p.locator('.jt-body .jt-row',{hasText:'People: nurse'}).innerText()).includes('Done'),'person passes and is used');
-await p.locator('.jt-body .jt-row',{hasText:'Part 2:'}).locator('text=Copy prompt').click();const sp=await clipP();
+await p.locator('.jt-body .jt-row',{hasText:'Part 2:'}).locator('button[title^="Copy prompt"]').click();const sp=await clipP();
 ok(/· SCENE · PART 2 of \d+ · ONE PROMPT/.test(sp)&&/^PROMPT S02 of S\d\d · SCENE/.test(sp)&&/<!-- REPLY S02 scene-2 -->/.test(sp)&&/<script data-part="2">/.test(sp),'scene prompt names part 2 and its block');
 // the mistake from the screenshot: part 1 code pasted into part 2, with chat around it
 const fx=await p.evaluate(async()=>{const tpl=await (await fetch('styles/gilded-kasumi/project.html')).text();const P=(await STORE.list())[0];const plan=GK.plan(P);return plan.parts.map(pt=>FIX.scene(tpl,pt,P.timing.words,plan,1))});

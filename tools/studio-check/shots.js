@@ -81,12 +81,12 @@ ok(/Unknown special shots: teleport/.test(rep)||await p.evaluate(()=>STORE.list(
 if(await p.locator('.veil').count())await p.click('.modal .x');
 await pasteIn('Assets: crate',await p.evaluate(()=>FIX.asset('crate','#C8402F')));if(await p.locator('.veil').count())await p.click('.modal .x');
 await pasteIn('People: nurse',await p.evaluate(()=>FIX.cast('#2F7F7A')));if(await p.locator('.veil').count())await p.click('.modal .x');
-await p.locator('.jt-body .jt-row',{hasText:'Part 2:'}).locator('text=Copy prompt').click();const sp=await clipP();
+await p.locator('.jt-body .jt-row',{hasText:'Part 2:'}).locator('button[title^="Copy prompt"]').click();const sp=await clipP();
 ok(/SPECIAL SHOTS FOR THIS PART/.test(sp)&&/at T\('pulse'\): Dive in/.test(sp)&&/Use ZOOM\.dive\(\.\.\.\)/.test(sp),'scene prompt: the planned shot with its word and call');
-await p.locator('.jt-body .jt-row',{hasText:'Part 1:'}).locator('text=Copy prompt').click();const sp1=await clipP();ok(!/SPECIAL SHOTS FOR THIS PART/.test(sp1),'scene prompt: no shot text where none is planned');
+await p.locator('.jt-body .jt-row',{hasText:'Part 1:'}).locator('button[title^="Copy prompt"]').click();const sp1=await clipP();ok(!/SPECIAL SHOTS FOR THIS PART/.test(sp1),'scene prompt: no shot text where none is planned');
 const fx=await p.evaluate(async()=>{const tpl=await (await fetch('styles/gilded-kasumi/project.html')).text();const P=(await STORE.list())[0];const plan=GK.plan(P);return plan.parts.map(pt=>FIX.scene(tpl,pt,P.timing.words,plan,1))});
 await pasteIn('Part 1:',fx[0]);if(await p.locator('.veil').count())await p.click('.modal .x');
-await p.locator('.jt-body .jt-row',{hasText:'Part 2:'}).locator('text=Copy prompt').click();const cp=await clipP();ok(/CARRY JOIN IN \(one take\)/.test(cp)&&/The first camera key is exactly \[0, -?[\d.]+, -?[\d.]+, [\d.]+\]/.test(cp),'carry join: part 2 prompt says exactly where part 1 camera stopped');ok(/ONE TAKE \(section 34/.test(cp),'scene prompt carries the one take rule');
+await p.locator('.jt-body .jt-row',{hasText:'Part 2:'}).locator('button[title^="Copy prompt"]').click();const cp=await clipP();ok(/CARRY JOIN IN \(one take\)/.test(cp)&&/The first camera key is exactly \[0, -?[\d.]+, -?[\d.]+, [\d.]+\]/.test(cp),'carry join: part 2 prompt says exactly where part 1 camera stopped');ok(/ONE TAKE \(section 34/.test(cp),'scene prompt carries the one take rule');
 await pasteIn('Part 2:',fx[1]);
 const sc=await p.evaluate(()=>STORE.list().then(a=>JSON.stringify(a[0].jobs['scene-2'].A.check.problems)));
 ok(/does not start where part 1 ends/.test(sc),'carry join: a part that starts somewhere else is flagged with the key to use');
