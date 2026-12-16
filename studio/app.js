@@ -15,7 +15,7 @@
     (function add(list) { list.forEach(function (c) { if (c == null || c === false) return; if (Array.isArray(c)) add(c); else el.appendChild(typeof c === 'object' ? c : document.createTextNode(String(c))) }) })(kids);
     return el;
   }
-  var ICONS = {
+  var ICONS = { x: '<path d="M6 6l12 12M18 6L6 18"/>',
     loop: '<path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/>',
     plus: '<path d="M12 5v14M5 12h14"/>', more: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
     music: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>', play: '<path d="M7 4l13 8-13 8z"/>', pause: '<path d="M7 4h4v16H7zM14 4h4v16h-4z"/>',
@@ -273,10 +273,10 @@
   /* 2 · Voice & audio: your own script and audio for the other version, uploaded here (it becomes the twin) */
   var TWSAVE = 0;
   function twinUploadBox() {
-    var t = twinOf(P), other = P.format === 'long' ? 'short' : 'long', Other = other === 'long' ? 'Long' : 'Short', open = P.twinOpen != null ? P.twinOpen : !!t;
-    var head = h('div', { class: 'collapse-head' + (open ? ' open' : '') }, icon('chev', 'chev'), h('b', null, Other + ' version (optional)'), h('span', { class: 'muted' }, t ? (t.script && t.script.trim() ? window.SCRIPTW.words(t.script).length + ' words' : 'no script') + ' · ' + (t.audio ? 'audio ' + fmtLen(t.audio.duration || 0) : 'no audio') : 'Your own ' + other + ' script and audio of the same story'));
+    var t = twinOf(P), other = P.format === 'long' ? 'short' : 'long', Other = other === 'long' ? 'Long' : 'Short', open = P.both && t ? (P.twinOpen !== false) : P.twinOpen != null ? P.twinOpen : !!t;
+    var head = h('div', { class: 'collapse-head' + (open ? ' open' : '') }, icon('chev', 'chev'), h('b', null, Other + ' version' + (P.both && t ? '' : ' (optional)')), h('span', { class: 'muted' }, t ? (t.script && t.script.trim() ? window.SCRIPTW.words(t.script).length + ' words' : 'no script') + ' · ' + (t.audio ? 'audio ' + fmtLen(t.audio.duration || 0) : 'no audio') : 'Your own ' + other + ' script and audio of the same story'));
     head.addEventListener('click', function () { P.twinOpen = !open; save(); render() });
-    if (!open) return h('div', { class: 'fieldgroup' }, head);
+    if (!open) return h('div', { class: 'fieldgroup twin-box' }, head);
     var area = h('textarea', { class: 'area', style: { minHeight: '110px' }, placeholder: 'Paste the ' + other + ' script here (or load a .txt file).' }, t ? t.script || '' : '');
     var note = h('div', { class: 'muted', style: { fontSize: '12px', marginTop: '6px' } }, t ? (window.SCRIPTW.words(t.script || '').length + ' words · about ' + fmtLen(window.SCRIPTW.words(t.script || '').length / window.SCRIPTW.WPS) + ' of speech') : 'It becomes a linked ' + other + ' video that reuses every person and asset drawn here.');
     area.addEventListener('input', function () {
@@ -297,7 +297,7 @@
     var drop = h('div', { class: 'tdrop', tabindex: 0, onclick: function () { af.click() } }, h('div', { class: 'big', style: { fontSize: '14px' } }, t && t.audio ? 'Replace the ' + other + ' audio (' + t.audio.name + ')' : 'Drop the ' + other + ' audio here'), h('div', { class: 'muted', style: { fontSize: '12px' } }, 'or click to pick a file'), af);
     drop.addEventListener('dragover', function (e) { e.preventDefault(); drop.classList.add('over') }); drop.addEventListener('dragleave', function () { drop.classList.remove('over') });
     drop.addEventListener('drop', function (e) { e.preventDefault(); drop.classList.remove('over'); takeTwinAudio(e.dataTransfer.files[0]) });
-    return h('div', { class: 'fieldgroup' }, head, h('div', { style: { marginTop: '10px' } },
+    return h('div', { class: 'fieldgroup twin-box' }, head, h('div', { style: { marginTop: '10px' } },
       h('div', { class: 'row', style: { gap: '8px', marginBottom: '6px' } }, h('span', { class: 'label', style: { margin: 0 } }, Other + ' script'), h('div', { class: 'grow' }), h('button', { class: 'btn small', onclick: function () { txt.click() } }, icon('folder'), 'Load .txt'), txt), area, note,
       h('span', { class: 'label', style: { marginTop: '10px', display: 'block' } }, Other + ' audio'), drop,
       t ? h('div', { class: 'row', style: { gap: '8px', marginTop: '8px' } }, h('span', { class: 'muted', style: { fontSize: '12px' } }, 'Saved in its own linked video: "' + t.name + '". Listen and split it there.'), h('button', { class: 'btn small', onclick: function () { go(t.id + '/audio') } }, 'Open')) : null));
@@ -347,7 +347,7 @@
     }));
     head.addEventListener('click', function () { var open = body.style.display === 'none'; body.style.display = open ? '' : 'none'; head.classList.toggle('open', open) });
     return h('div', { class: 'page fit' },
-      h('div', { class: 'titlebar' }, backBtn(), h('div', null, h('h1', null, '1. Pick a style'), h('p', null, 'Every video in a style looks the same, and each style keeps its own assets.'))),
+      h('div', { class: 'titlebar' }, backBtn(), h('div', null, h('h1', null, '1. Pick a style'), h('p', null, 'Every video in a style looks the same, and each style keeps its own assets.')), h('div', { class: 'grow' }), pairBar()),
       h('div', { class: 'cols fitcols fill' }, h('div', { class: 'stack scrollbox' }, mainCard, h('div', { class: 'card' }, head, body)), demo),
       nextBar(null, P.styleChosen ? { label: 'Next: Script & audio', go: 'audio' } : { label: 'Continue with ' + main.name, act: function () { useStyle(main) } }));
   }
@@ -443,12 +443,16 @@
     if (!WROTE[P.id]) { WROTE[P.id] = true; if (!(P.script || '').trim() && !P.audio) AUDIOTAB = 'write' }
     var T = P.timing, parts = T ? AU.parts(T.words, P.cuts || [], T.duration) : [];
     var pg = h('div', { class: 'page fit' },
-      h('div', { class: 'titlebar' }, backBtn(), h('div', null, h('h1', null, '2. Script & audio'), h('p', null, 'Write the script by prompt, then the app listens to your narration, matches every word to the script and splits it into parts.')), h('div', { class: 'grow' }),
+      h('div', { class: 'titlebar' }, backBtn(), h('div', null, h('h1', null, '2. Script & audio'), h('p', null, 'Write the script by prompt, then the app listens to your narration, matches every word to the script and splits it into parts.')), h('div', { class: 'grow' }), pairBar(),
         T ? h('button', { class: 'btn', onclick: function (e) { e.stopPropagation(); menu(e.currentTarget, [
           { label: 'Copy the plan (JSON)', icon: 'copy', do: copyPlan }, { label: 'Download the plan', icon: 'download', do: downloadPlan }, '-', { label: 'Undo: earlier versions', icon: 'undo', do: versions }]) } }, icon('more'), 'More') : null),
       h('div', { class: 'toolbar' }, tabs([{ id: 'write', label: '1 · Write the script' }, { id: 'inputs', label: '2 · Voice & audio' }, { id: 'parts', label: '3 · Timing & parts', count: T ? parts.length : null }], AUDIOTAB, function (t) { if (t === 'parts' && !T) { toast('Press "Listen and split" first.', 'warn'); return } AUDIOTAB = t; render() }), h('div', { class: 'grow' }), P.audio ? playerBar(parts) : null));
     var pane = AUDIOTAB === 'parts' && T ? partsPane(T, parts) : AUDIOTAB === 'write' ? writePane() : inputsPane(); pane.classList.add('fill'); pg.appendChild(pane);
-    pg.appendChild(nextBar({ label: 'Style', go: 'style' }, T ? { label: 'Next: Prompts', go: 'prompts' } : AUDIOTAB === 'write' ? { label: 'Next: Voice & audio', act: function () { AUDIOTAB = 'inputs'; render() } } : { label: 'Listen and split first', off: true }));
+    pg.appendChild(nextBar({ label: 'Style', go: 'style' }, (function () { var tb = P.both ? twinOf(P) : null, its = tb ? (tb.format === 'long' ? 'long' : 'short') : '';
+      if (T && (!tb || tb.timing)) return { label: 'Next: Prompts', go: 'prompts' };
+      if (AUDIOTAB === 'write') return { label: 'Next: Voice & audio', act: function () { AUDIOTAB = 'inputs'; render() } };
+      if (tb && !tb.audio) return { label: 'Add the ' + its + ' audio first', off: true };
+      return { label: tb ? 'Listen and split both first' : 'Listen and split first', off: true } })()));
     return pg;
   }
 
@@ -471,17 +475,64 @@
       h('div', { class: 'fieldgroup' }, h('span', { class: 'label' }, 'Your blueprints'), mine)), actions: [] });
   }
   function wcfg() { var w = P.write || (P.write = { story: '', words: window.SCRIPTW.defaultWords(P.format), reply: '', pick: -1 }); if (!w.words) w.words = window.SCRIPTW.defaultWords(P.format); if (w.pick == null) w.pick = -1; return w }
+  /* the one format switch (Write the script and Voice & audio): short, long, or both */
+  function formatSeg() {
+    var w = wcfg(), both = !!(P.both && twinOf(P)), Wr = window.SCRIPTW;
+    return seg([{ id: 'short', label: 'Short 9:16' }, { id: 'long', label: 'Long video 16:9' }, { id: 'both', label: 'Both · long + short' }], w.fmtSet !== false ? (both ? 'both' : P.format) : '', function (f) {
+      w.fmtSet = true;
+      if (f === 'both') { if (both) { save(true); render(); return } setBoth(true); return }
+      if (both) setBoth(false);
+      if (f !== P.format) { var wasPreset = w.lenMode !== 'custom'; P.format = f; if (wasPreset) w.words = Wr.defaultWords(f) }
+      save(true); render() });
+  }
+  /* Both: turn the pair on (makes the twin if needed, no page change) or off (the other video is kept) */
+  function setBoth(on, quiet) {
+    var t = twinOf(P);
+    if (!on) { P.both = false; if (t) { t.both = false; S.put(t) } save(true); render(); if (!quiet && t) toast('Only this video now. "' + t.name + '" is kept on the home page.', 'info', 8000); return }
+    createTwin(P).then(function (c) { P.both = true; c.both = true; return S.put(c).then(function () { return save(true) }).then(function () { render(); toast('Both: this ' + (P.format === 'long' ? 'long' : 'short') + ' video and "' + c.name + '". Same story, same drawings.', 'ok', 8000) }) }).catch(function () { toast('The second video could not be made. Try again.', 'bad') });
+  }
+  /* Both: the pair's length, saved in the pair */
+  function pairLength(t) {
+    var Wr = window.SCRIPTW, tw = t.write = t.write || {}, L = Wr.lengthsFor(t.format);
+    if (!tw.words) tw.words = Wr.defaultWords(t.format);
+    var mode = tw.lenMode === 'custom' ? 'custom' : (L.filter(function (x) { return x.words === tw.words })[0] || { id: 'custom' }).id;
+    var secs0 = Math.round(Wr.secs(tw.words)), mIn = h('input', { class: 'input mono', type: 'number', min: 0, max: 30, value: Math.floor(secs0 / 60), style: { width: '64px' }, 'aria-label': 'Pair minutes' }), sIn = h('input', { class: 'input mono', type: 'number', min: 0, max: 59, value: secs0 % 60, style: { width: '64px' }, 'aria-label': 'Pair seconds' });
+    var note = h('div', { class: 'muted', style: { fontSize: '12px', marginTop: '6px' } }, tw.words + ' words ≈ ' + Wr.fmt(Wr.secs(tw.words)) + '.');
+    function fromCustom() { var s = Math.max(0, +mIn.value || 0) * 60 + Math.max(0, Math.min(59, +sIn.value || 0)); if (s < 20 || s > 1800) { note.textContent = 'Pick between 0:20 and 30:00.'; return } tw.words = Math.round(s * Wr.WPS); tw.lenMode = 'custom'; note.textContent = tw.words + ' words ≈ ' + Wr.fmt(Wr.secs(tw.words)) + '.'; S.put(t) }
+    [mIn, sIn].forEach(function (x) { x.addEventListener('input', fromCustom) });
+    return h('div', { style: { marginTop: '12px' } }, h('span', { class: 'label', style: { margin: '0 0 6px' } }, (t.format === 'long' ? 'Long' : 'Short') + ' video'),
+      h('div', { class: 'row', style: { gap: '10px' } }, seg(L.map(function (p) { return { id: p.id, label: p.label } }).concat([{ id: 'custom', label: 'Custom' }]), mode, function (id) { var p = L.filter(function (x) { return x.id === id })[0]; if (p) { tw.words = p.words; tw.lenMode = 'preset' } else tw.lenMode = 'custom'; S.put(t).then(render) }),
+        mode === 'custom' ? h('span', { class: 'row wr-time', style: { gap: '6px' } }, mIn, h('span', { class: 'muted' }, 'min'), sIn, h('span', { class: 'muted' }, 'sec')) : null), note);
+  }
+  /* Both: write the pair's script here too (same story; it is cut from or grown out of this one) */
+  function pairWrite(t, topicDone, pick, bp) {
+    var Wr = window.SCRIPTW, w = P.write || {}, tw = t.write = t.write || {}, Other = t.format === 'long' ? 'Long' : 'Short';
+    var area = h('textarea', { class: 'area', style: { minHeight: '100px' }, placeholder: 'Paste the whole reply for the ' + Other.toLowerCase() + ' script here.' }, tw.reply || '');
+    var st = h('div', { class: 'muted', style: { fontSize: '12.5px', marginTop: '8px' } });
+    var use = h('button', { class: 'btn primary', onclick: useIt }, icon('check'), 'Use as the ' + Other.toLowerCase() + ' script');
+    function paint() { var txt = Wr.clean(area.value), n = Wr.words(txt).length; use.disabled = !n; if (!n) { st.textContent = t.script && t.script.trim() ? 'The ' + Other.toLowerCase() + ' video has a script (' + Wr.words(t.script).length + ' words).' : ''; st.className = 'muted'; return } var r = Wr.check(txt, tw.words || Wr.defaultWords(t.format), { blueprint: bp, plan: Wr.plan(area.value) }); st.textContent = (r.bad ? r.bad + ' to fix' : r.warn ? 'Good · ' + r.warn + ' to look at' : 'Follows the guide') + ' · ' + r.words + ' words · about ' + Wr.fmt(r.secs) + '.'; st.className = r.bad ? 't-bad' : r.warn ? 't-warn' : 't-ok' }
+    var t0 = 0; area.addEventListener('input', function () { tw.reply = area.value; clearTimeout(t0); t0 = setTimeout(function () { paint(); S.put(t) }, 300) });
+    function useIt() { var txt = Wr.clean(area.value); if (!Wr.words(txt).length) return; (t.script && t.script.trim() && t.script.trim() !== txt ? S.snapshot(t, 'Before a new script').catch(function () { }) : Promise.resolve()).then(function () { if (t.timing && (t.script || '').trim() !== txt) { t.timing = null; t.cuts = [] } t.script = txt; tw.reply = area.value; return S.put(t) }).then(function () { render(); toast('The ' + Other.toLowerCase() + ' script is in "' + t.name + '". Make its voice, then drop its audio on the Voice & audio tab.', 'ok', 9000) }) }
+    paint();
+    return h('div', { class: 'wr-pair' },
+      h('div', { class: 'row', style: { gap: '10px', marginBottom: '8px' } }, h('span', { class: 'label', style: { margin: 0 } }, Other + ' script'), h('div', { class: 'grow' }),
+        h('button', { class: 'btn', onclick: function () { if (!topicDone) { toast('Choose the story in step 3 first.', 'warn'); return } if (!(P.script || '').trim()) { toast('Use the ' + (P.format === 'long' ? 'long' : 'short') + ' script first; the ' + Other.toLowerCase() + ' one is made from it.', 'warn'); return } copyText(Wr.prompt({ words: tw.words || Wr.defaultWords(t.format), story: Wr.storyFor(w.story, pick), blueprint: bp, format: t.format, twin: { format: P.format, script: P.script, names: t.shared && t.shared.names } }), 'The ' + Other.toLowerCase() + ' script prompt (W01) is copied', 'Paste it into the same chat, then paste the reply below.') } }, icon('copy'), 'Copy W01 · ' + Other)),
+      area, st, h('div', { class: 'row', style: { gap: '8px', marginTop: '8px' } }, use, h('button', { class: 'btn', onclick: function () { area.value = ''; tw.reply = ''; S.put(t); paint() } }, 'Clear')));
+  }
   function writePane() {
     var Wr = window.SCRIPTW, w = wcfg(), checkBox = h('div', { class: 'stack', style: { gap: '6px' } });
     if (SCRIPTBP === null) loadBps().then(function () { if (STAGE === 'audio' && AUDIOTAB === 'write') render() });
     var bp = curBp(), five = bp.id === 'nyenz5', long = P.format === 'long', L = Wr.lengthsFor(P.format);
     var sugs = w.sugs || [], pick = sugs[w.pick] || null, topicDone = !!(pick || (w.own && (w.story || '').trim()));
     function stepHead(n, title, done, extra) { return h('div', { class: 'wr-head' }, h('span', { class: 'wr-n' + (done ? ' done' : '') }, done ? icon('check') : String(n)), h('b', null, title), h('div', { class: 'grow' }), extra || null) }
-    /* step 1 · format */
-    var s1 = h('div', { class: 'fieldgroup wr-step' }, stepHead(1, 'Format', true),
-      h('div', { class: 'row', style: { gap: '10px' } }, seg([{ id: 'short', label: 'Short 9:16' }, { id: 'long', label: 'Long video 16:9' }], P.format, function (f) {
-        if (f === P.format) return; var wasPreset = w.lenMode !== 'custom'; P.format = f; if (wasPreset) w.words = Wr.defaultWords(f); save(true); render() }),
-        h('span', { class: 'muted', style: { fontSize: '12px' } }, long ? 'For YouTube.' : 'For Shorts, TikTok and Reels.')), twinLine());
+    /* a Clear button for a finished step; it says what it undid and offers Undo */
+    function clearBtn(what, undoFn) { return h('button', { class: 'btn small', title: 'Clear the ' + what + ' and choose again', onclick: undoFn }, icon('x'), 'Clear') }
+    function withUndo(label, doIt) { var before = JSON.stringify({ w: P.write || {}, f: P.format, b: !!P.both }); doIt(); save(true); render(); toast(label, 'info', 8000, { label: 'Undo', do: function () { var o = JSON.parse(before); P.write = o.w; P.format = o.f; P.both = o.b; save(true); render() } }) }
+    /* step 1 · format: short, long, or both (both = this video plus a linked twin in the other format) */
+    var tw0 = twinOf(P), both = !!(P.both && tw0), fmtDone = w.fmtSet !== false;
+    var s1 = h('div', { class: 'fieldgroup wr-step' }, stepHead(1, 'Format', fmtDone, fmtDone ? clearBtn('format', function () { withUndo('Format cleared. Pick one again.', function () { w.fmtSet = false; if (P.both) setBoth(false, true) }) }) : null),
+      h('div', { class: 'row', style: { gap: '10px' } }, formatSeg(),
+        h('span', { class: 'muted', style: { fontSize: '12px' } }, both ? 'Two videos of one story, sharing every drawing.' : long ? 'For YouTube.' : 'For Shorts, TikTok and Reels.')), both ? h('div', { class: 'row wr-twin', style: { gap: '8px', marginTop: '8px' } }, icon('copy'), h('span', { style: { fontSize: '12.5px' } }, 'This video is the ', h('b', null, long ? 'long' : 'short'), ' one. Its pair: ', h('b', null, tw0.name), '.'), h('div', { class: 'grow' }), h('button', { class: 'btn small', onclick: function () { go(tw0.id + '/audio') } }, 'Open the ' + (long ? 'short' : 'long'))) : twinLine());
     /* step 3 · topic: the story finder (T01: angles -> 6 stories -> one finished story, all in one chat) */
     var topic = h('input', { class: 'input', placeholder: 'A broad topic, e.g. Chinese dynasties', value: w.story || '', 'aria-label': 'Topic' });
     topic.addEventListener('input', function () { w.story = topic.value; save() });
@@ -496,9 +547,9 @@
     var sugNote = h('div', { class: 'muted', style: { fontSize: '12px', margin: '6px 0' } }, sugs.length > 1 ? sugs.length + ' stories. Press the one you want.' : '');
     paintSugs();
     var s2;
-    if (topicDone && !w.sugOpen) s2 = h('div', { class: 'fieldgroup wr-step' }, stepHead(3, 'Topic', true, h('button', { class: 'btn small', onclick: function () { w.sugOpen = true; render() } }, 'Change')),
+    if (topicDone && !w.sugOpen) s2 = h('div', { class: 'fieldgroup wr-step' }, stepHead(3, 'Topic', true, h('span', { class: 'row', style: { gap: '6px' } }, h('button', { class: 'btn small', onclick: function () { w.sugOpen = true; render() } }, 'Change'), clearBtn('topic', function () { withUndo('Topic cleared. Write a new one.', function () { w.story = ''; w.sugs = []; w.pick = -1; w.own = false; w.sugReply = ''; w.sugOpen = false }) }))),
       h('div', { class: 'wr-chosen' }, h('b', null, pick ? pick.title : w.story), pick && (pick.breakdown || pick.angle) ? h('div', { class: 'muted', style: { fontSize: '12.5px', marginTop: '3px' } }, (pick.angle && pick.breakdown ? pick.angle + ' · ' : '') + (pick.breakdown || pick.angle)) : h('div', { class: 'muted', style: { fontSize: '12.5px', marginTop: '3px' } }, pick ? 'Under "' + w.story + '"' : 'Your own topic, as it is')));
-    else s2 = h('div', { class: 'fieldgroup wr-step' }, stepHead(3, 'Topic', false),
+    else s2 = h('div', { class: 'fieldgroup wr-step' }, stepHead(3, 'Topic', false, topicDone ? h('button', { class: 'btn small', onclick: function () { w.sugOpen = false; render() } }, 'Keep "' + (pick ? pick.title : w.story).slice(0, 40) + '"') : null),
       h('div', { class: 'muted', style: { fontSize: '12px', marginBottom: '8px' } }, 'One Opus chat in 3 rounds: it shows 10 angles, you pick one; 6 stories, you pick one; then it gives the finished story to paste here.'),
       topic,
       h('div', { class: 'row', style: { gap: '8px', margin: '8px 0' } },
@@ -509,11 +560,13 @@
     var mode = w.lenMode === 'custom' ? 'custom' : (L.filter(function (x) { return x.words === w.words })[0] || { id: 'custom' }).id;
     var secs0 = Math.round(Wr.secs(w.words)), mIn = h('input', { class: 'input mono', type: 'number', min: 0, max: 30, value: Math.floor(secs0 / 60), style: { width: '64px' }, 'aria-label': 'Minutes' }), sIn = h('input', { class: 'input mono', type: 'number', min: 0, max: 59, value: secs0 % 60, style: { width: '64px' }, 'aria-label': 'Seconds' });
     var lenNote = h('div', { class: 'muted', style: { fontSize: '12px', marginTop: '8px' } });
-    function fromCustom() { var t = Math.max(0, +mIn.value || 0) * 60 + Math.max(0, Math.min(59, +sIn.value || 0)); if (t < 20 || t > 1800) { lenNote.textContent = 'Pick between 0:20 and 30:00.'; lenNote.className = 't-warn'; return } w.words = Math.round(t * Wr.WPS); w.lenMode = 'custom'; save(); paintLen(); paintChecks() }
+    function fromCustom() { w.lenSet = true; var t = Math.max(0, +mIn.value || 0) * 60 + Math.max(0, Math.min(59, +sIn.value || 0)); if (t < 20 || t > 1800) { lenNote.textContent = 'Pick between 0:20 and 30:00.'; lenNote.className = 't-warn'; return } w.words = Math.round(t * Wr.WPS); w.lenMode = 'custom'; save(); paintLen(); paintChecks() }
     [mIn, sIn].forEach(function (x) { x.addEventListener('input', fromCustom) });
-    var s3 = h('div', { class: 'fieldgroup wr-step' }, stepHead(2, 'Length', true),
-      h('div', { class: 'row', style: { gap: '10px' } }, seg(L.map(function (p) { return { id: p.id, label: p.label } }).concat([{ id: 'custom', label: 'Custom' }]), mode, function (id) { var p = L.filter(function (x) { return x.id === id })[0]; if (p) { w.words = p.words; w.lenMode = 'preset' } else w.lenMode = 'custom'; save(true); render() }),
-        mode === 'custom' ? h('span', { class: 'row wr-time', style: { gap: '6px' } }, mIn, h('span', { class: 'muted' }, 'min'), sIn, h('span', { class: 'muted' }, 'sec')) : null), lenNote);
+    var lenDone = w.lenSet !== false;
+    var s3 = h('div', { class: 'fieldgroup wr-step' }, stepHead(2, 'Length', lenDone, lenDone ? clearBtn('length', function () { withUndo('Length cleared. It is back to the usual ' + Wr.fmt(Wr.secs(Wr.defaultWords(P.format))) + '.', function () { w.lenSet = false; w.lenMode = 'preset'; w.words = Wr.defaultWords(P.format) }) }) : null),
+      both ? h('span', { class: 'label', style: { margin: '0 0 6px' } }, (long ? 'Long' : 'Short') + ' video') : null,
+      h('div', { class: 'row', style: { gap: '10px' } }, seg(L.map(function (p) { return { id: p.id, label: p.label } }).concat([{ id: 'custom', label: 'Custom' }]), lenDone ? mode : '', function (id) { var p = L.filter(function (x) { return x.id === id })[0]; w.lenSet = true; if (p) { w.words = p.words; w.lenMode = 'preset' } else w.lenMode = 'custom'; save(true); render() }),
+        mode === 'custom' && lenDone ? h('span', { class: 'row wr-time', style: { gap: '6px' } }, mIn, h('span', { class: 'muted' }, 'min'), sIn, h('span', { class: 'muted' }, 'sec')) : null), lenNote, both ? pairLength(tw0) : null);
     var beatBox = h('div'); function paintBeats() { var st = Wr.stepTimes(bp, w.words); beatBox.replaceChildren(h('div', { class: 'fl-cap', style: { marginTop: '14px' } }, 'The ' + st.length + (five ? ' beats' : ' steps') + ' for ' + Wr.fmt(Wr.secs(w.words)) + (bp.peak_placement ? ' · peak at ' + Wr.fmt(bp.peak_placement.target_pct / 100 * Wr.secs(w.words)) : '')), h('div', { class: 'stack', style: { gap: '6px' } }, st.map(function (b) { return h('div', { class: 'glass' }, h('div', { class: 'row', style: { gap: '8px' } }, h('span', { class: 'mono', style: { color: 'var(--gold)' } }, b.from + '–' + b.to), h('b', null, b.name), h('span', { class: 'muted mono', style: { marginLeft: 'auto', fontSize: '11.5px' } }, '~' + b.words + ' words · ' + b.intensity + '/10')), h('div', { class: 'muted', style: { fontSize: '12.5px', marginTop: '3px' } }, b.what)) }))) }
     function paintLen() { paintBeats(); var p = L.filter(function (x) { return x.words === w.words })[0]; lenNote.className = 'muted'; lenNote.style.fontSize = '12px'; lenNote.textContent = w.words + ' words ≈ ' + Wr.fmt(Wr.secs(w.words)) + ' with your voice (162 words a minute)' + (p && w.lenMode !== 'custom' ? ' · ' + p.use : '') + '.' }
     /* step 4 · write */
@@ -539,11 +592,14 @@
       if (r.bad) { modal({ title: 'The script has ' + r.bad + ' thing' + (r.bad > 1 ? 's' : '') + ' to fix', body: h('div', { class: 'stack', style: { gap: '6px' } }, r.lines.filter(function (l) { return l.level === 'bad' }).map(function (l) { return h('div', { class: 't-bad', style: { fontSize: '13px' } }, l.label + ': ' + l.val) }), h('p', { class: 'muted', style: { fontSize: '12.5px' } }, 'Best: ask the model to fix these and paste the new reply. Or use it as it is.')), actions: [{ label: 'Use it anyway', do: put }] }); return }
       put();
     }
-    var s4 = h('div', { class: 'fieldgroup wr-step' + (topicDone ? '' : ' wr-wait') }, stepHead(4, 'Write the script', !!(P.script && P.script.trim() && w.reply && Wr.clean(w.reply).trim() === P.script.trim())),
+    var s4 = h('div', { class: 'fieldgroup wr-step' + (topicDone ? '' : ' wr-wait') }, stepHead(4, 'Write the script', !!(P.script && P.script.trim() && ((w.reply && Wr.clean(w.reply).trim() === P.script.trim()) || w.fromAudio))),
+      w.fromAudio ? h('div', { class: 'wr-from-audio', style: { marginBottom: '8px' } }, icon('wave'), h('span', null, 'The script now follows your audio (the audio wins). A new reply here would replace it.')) : null,
       h('div', { class: 'row', style: { gap: '10px', marginBottom: '8px' } },
         h('button', { class: 'btn primary', onclick: function () { if (!topicDone) { toast('Choose the story in step 3 first.', 'warn'); return } var tw = twinOf(P); copyText(Wr.prompt({ words: w.words, story: Wr.storyFor(w.story, pick), blueprint: bp, format: P.format, twin: tw && (tw.script || '').trim() ? { format: tw.format, script: tw.script, names: P.shared && P.shared.names } : null }), 'The script prompt (W01) is copied', 'Paste it into the same Opus chat (web search on), then paste the reply below.') } }, icon('copy'), 'Copy script prompt W01'),
         h('span', { class: 'muted', style: { fontSize: '12px' } }, topicDone ? 'Paste it into the same Opus chat.' : 'Choose the story in step 3 first.')),
-      reply, status, h('div', { class: 'row', style: { gap: '8px', marginTop: '8px' } }, useBtn, h('button', { class: 'btn', onclick: function () { reply.value = ''; w.reply = ''; save(); paintChecks() } }, 'Clear')));
+      both ? h('span', { class: 'label', style: { margin: '4px 0 6px' } }, (long ? 'Long' : 'Short') + ' script') : null,
+      reply, status, h('div', { class: 'row', style: { gap: '8px', marginTop: '8px' } }, useBtn, h('button', { class: 'btn', onclick: function () { reply.value = ''; w.reply = ''; save(); paintChecks() } }, 'Clear')),
+      both ? pairWrite(tw0, topicDone, pick, bp) : null);
     /* more options (most people never need them) */
     var moreOpen = !!w.moreOpen, moreBody = h('div', { style: { display: moreOpen ? '' : 'none', marginTop: '10px' } },
       h('span', { class: 'label' }, 'Story shape'), h('div', { class: 'row', style: { gap: '10px' } },
@@ -679,14 +735,14 @@
     var playBtn0 = playBtn('all', function () { return 0 }, function () { return (P.timing && P.timing.duration) || (P.audio && P.audio.duration) || 1e9 });
     var line = P.audio ? h('div', { class: 'audio-line' }, playBtn0, h('div', { style: { minWidth: 0, flex: 1 } }, h('div', { class: 'nm' }, P.audio.name), h('div', { class: 'muted mono', style: { fontSize: '11.5px' } }, (P.audio.duration ? fmtLen(P.audio.duration) + ' · ' : '') + (P.audio.size / 1048576).toFixed(1) + ' MB'))) : null;
 
-    var go1 = h('button', { class: 'btn primary', onclick: run }, icon('split'), P.timing ? 'Listen and split again' : 'Listen and split into parts');
+    var go1 = h('button', { class: 'btn primary', onclick: run }, icon('split'), P.both && twinOf(P) ? (P.timing && twinOf(P).timing ? 'Listen and split both again' : 'Listen and split both') : P.timing ? 'Listen and split again' : 'Listen and split into parts');
     var prog = h('div', { style: { display: BUSY ? '' : 'none', marginTop: '12px' } }, h('div', { class: 'status-line' }, PROG.msg), h('div', { class: 'progress' + (PROG.f == null ? ' indeterminate' : '') }, h('i', { style: { width: ((PROG.f || 0) * 100) + '%' } })));
     if (BUSY) go1.setAttribute('disabled', '');
     var left = h('div', { class: 'card' },
       h('div', { class: 'fieldgroup' }, h('span', { class: 'label' }, 'Format'),
-        seg([{ id: 'short', label: 'Short', icon: h('span', { class: 'ratio', style: { width: '8px', height: '13px' } }) }, { id: 'long', label: 'Long video', icon: h('span', { class: 'ratio', style: { width: '15px', height: '9px' } }) }], P.format, function (f) { P.format = f; save(); render() }),
-        h('div', { class: 'muted', style: { fontSize: '12px', marginTop: '8px' } }, P.format === 'long' ? 'Wide 16:9 for YouTube.' : 'Vertical 9:16 for Shorts and TikTok.')),
-      h('div', { class: 'fieldgroup' }, h('div', { class: 'row', style: { gap: '8px', marginBottom: '6px' } }, h('span', { class: 'label', style: { margin: 0 } }, (P.format === 'long' ? 'Long' : 'Short') + ' script'), h('div', { class: 'grow' }), (function () { var tf = h('input', { type: 'file', accept: '.txt,text/plain', class: 'hidden-file', 'aria-label': 'Load the script from a file' }); tf.addEventListener('change', function () { var f = tf.files[0]; if (!f) return; f.text().then(function (v) { area.value = v; area.dispatchEvent(new Event('input')) }) }); return h('span', null, h('button', { class: 'btn small', onclick: function () { tf.click() } }, icon('folder'), 'Load .txt'), tf) })()), area, counts),
+        formatSeg(),
+        h('div', { class: 'muted', style: { fontSize: '12px', marginTop: '8px' } }, P.both && twinOf(P) ? 'This is the ' + (P.format === 'long' ? 'long' : 'short') + ' one. Put the ' + (P.format === 'long' ? 'short' : 'long') + ' script and audio in the box at the bottom.' : P.format === 'long' ? 'Wide 16:9 for YouTube.' : 'Vertical 9:16 for Shorts and TikTok.')),
+      h('div', { class: 'fieldgroup' }, h('div', { class: 'row', style: { gap: '8px', marginBottom: '6px' } }, h('span', { class: 'label', style: { margin: 0 } }, (P.format === 'long' ? 'Long' : 'Short') + ' script'), h('div', { class: 'grow' }), (function () { var tf = h('input', { type: 'file', accept: '.txt,text/plain', class: 'hidden-file', 'aria-label': 'Load the script from a file' }); tf.addEventListener('change', function () { var f = tf.files[0]; if (!f) return; f.text().then(function (v) { area.value = v; area.dispatchEvent(new Event('input')) }) }); return h('span', null, h('button', { class: 'btn small', onclick: function () { tf.click() } }, icon('folder'), 'Load .txt'), tf) })()), area, counts, (P.write && P.write.fromAudio) ? h('div', { class: 'wr-from-audio' }, icon('wave'), h('span', null, P.write.fromAudio.empty ? 'Written from your audio.' : 'Taken from your audio: the old script matched only ' + Math.round(P.write.fromAudio.fit * 100) + '%, so what you said wins. The old one is in Versions.')) : null),
       voicePartsBox(P.script || ''),
       h('div', { class: 'fieldgroup' }, h('span', { class: 'label' }, (P.format === 'long' ? 'Long' : 'Short') + ' narration audio'), drop, line, partsBox()),
       twinUploadBox(),
@@ -700,8 +756,9 @@
         ['Fills the plan', 'The times go into the project plan, so Sonnet never has to guess them.']
       ].map(function (x, i) { return h('div', { class: 'glass' }, h('div', { class: 'row', style: { gap: '8px' } }, h('span', { class: 'mono', style: { color: 'var(--gold)' } }, String(i + 1)), h('b', null, x[0])), h('div', { class: 'muted', style: { fontSize: '12.5px', marginTop: '4px' } }, x[1])) })));
     function run() {
-      if (!words(P.script).length) { area.classList.remove('field-bad'); void area.offsetWidth; area.classList.add('field-bad'); area.focus(); toast('Paste the script first. The app matches the audio to it.', 'warn'); return }
       if (!P.audio) { drop.scrollIntoView({ block: 'center', behavior: 'smooth' }); drop.classList.add('field-bad'); setTimeout(function () { drop.classList.remove('field-bad') }, 1200); toast('Add the narration audio first.', 'warn'); return }
+      var tb = P.both ? twinOf(P) : null;
+      if (tb && !tb.audio) { if (P.twinOpen === false) { P.twinOpen = true; render() } var bx = mainEl.querySelector('.twin-box'); if (bx) { bx.scrollIntoView({ block: 'center', behavior: 'smooth' }); bx.classList.remove('field-bad'); void bx.offsetWidth; bx.classList.add('field-bad') } toast('Add the ' + (tb.format === 'long' ? 'long' : 'short') + ' audio too. In Both, the two go through together.', 'warn', 7000); return }
       analyse();
     }
     left.classList.add('scrollbox'); right.classList.add('scrollbox');
@@ -725,23 +782,38 @@
     }
   }
 
-  function analyse() {
-    BUSY = true; AUDIOTAB = 'inputs'; PROG = { msg: 'Reading the audio…', f: null }; render();
-    var shown = null;
-    function status(msg, f) { PROG = { msg: msg, f: f == null ? null : f }; var pl = mainEl.querySelector('.status-line'), bar = mainEl.querySelector('.progress'); if (pl) pl.textContent = msg; if (bar) { bar.classList.toggle('indeterminate', f == null); bar.firstChild.style.width = ((f || 0) * 100) + '%' } }
-    S.getBlob(P.id + ':audio').then(function (blob) {
-      if (!blob) throw new Error('The audio file is missing. Add it again.');
-      return AU.analyse(P.script, blob, status);
+  /* listen to one video's audio and split it; the audio wins when it says other words than the script */
+  function listen(p, status) {
+    return S.getBlob(p.id + ':audio').then(function (blob) {
+      if (!blob) throw new Error('The audio of "' + p.name + '" is missing. Add it again.');
+      return AU.analyse(p.script || '', blob, status);
     }).then(function (r) {
-      if (P.timing) S.snapshot(P, 'Before listening again');
-      r.script = P.script; P.timing = r; P.audio.duration = r.duration;
-      P.cuts = AU.split(r.words, P.script, r.duration);
+      var wp = p.write = p.write || {}, note = null;
+      if (p.timing) S.snapshot(p, 'Before listening again');
+      if (r.fromAudio && r.fromAudio.text && r.fromAudio.text !== (p.script || '').trim()) {
+        if ((p.script || '').trim()) S.snapshot(p, 'Before the script from the audio');
+        p.script = r.fromAudio.text; wp.fromAudio = { fit: r.fromAudio.fit, empty: !!r.fromAudio.empty, at: Date.now() };
+        note = r.fromAudio.empty ? 'there was no script, so it was written from the audio' : 'the audio did not match the script (only ' + Math.round(r.fromAudio.fit * 100) + '% the same). The audio wins: the script now follows what is said. The old script is kept in Versions';
+      } else if (r.method === 'whisper' && wp.fromAudio) wp.fromAudio = null;
+      r.script = p.script; p.timing = r; p.audio.duration = r.duration;
+      p.cuts = AU.split(r.words, p.script, r.duration);
+      return { r: r, note: note, n: p.cuts.length + 1 };
+    });
+  }
+  function analyse() {
+    var t = P.both ? twinOf(P) : null, pair = !!(t && t.audio), mine = P.format === 'long' ? 'Long' : 'Short', its = P.format === 'long' ? 'Short' : 'Long';
+    BUSY = true; AUDIOTAB = 'inputs'; PROG = { msg: 'Reading the audio…', f: null }; render();
+    function stat(pre) { return function (msg, f) { msg = pre ? pre + ': ' + msg : msg; PROG = { msg: msg, f: f == null ? null : f }; var pl = mainEl.querySelector('.status-line'), bar = mainEl.querySelector('.progress'); if (pl) pl.textContent = msg; if (bar) { bar.classList.toggle('indeterminate', f == null); bar.firstChild.style.width = ((f || 0) * 100) + '%' } } }
+    var a, b = null;
+    listen(P, stat(pair ? mine + ' (1 of 2)' : '')).then(function (x) { a = x; return save(true) }).then(function () {
+      if (!pair) return;
+      return listen(t, stat(its + ' (2 of 2)')).then(function (y) { b = y; return S.put(t) });
+    }).then(function () {
       BUSY = false; AUDIOTAB = 'parts'; SELPART = 0;
-      return save(true).then(function () {
-        var n = P.cuts.length + 1;
-        toast(r.method === 'whisper' ? 'Done. ' + Math.round(r.matched * 100) + '% of the words were heard clearly, and the narration is split into ' + n + ' parts.' : 'Done with pause timing (Whisper could not run here). ' + n + ' parts.', r.method === 'whisper' ? 'ok' : 'warn', 7000);
-        render();
-      });
+      function line(x, who) { return (who ? who + ': ' : '') + (x.r.method === 'whisper' ? Math.round(x.r.matched * 100) + '% heard clearly, ' + x.n + ' parts' : 'pause timing (Whisper could not run here), ' + x.n + ' parts') + '.' }
+      toast(pair ? 'Both done. ' + line(a, mine) + ' ' + line(b, its) : 'Done. ' + line(a, ''), a.r.method === 'whisper' ? 'ok' : 'warn', 9000);
+      [[a, pair ? mine : 'Your'], [b, its]].forEach(function (z) { if (z[0] && z[0].note) { var who = z[1]; setTimeout(function () { toast(who + ' video: ' + z[0].note + '.', 'info', 12000) }, 60) } });
+      render();
     }).catch(function (e) { BUSY = false; render(); toast('Could not finish: ' + (e && e.message || e), 'bad', 9000) });
   }
 
@@ -836,7 +908,7 @@
     })(i);
     paintWord = function (t) { spans.forEach(function (x) { var w = T.words[x[0]]; x[1].classList.toggle('now', t >= w[1] && t < w[2] + .02 && !AUDIOEL.paused) }) };
     var nud = null;
-    if (SELWORD >= p.w0 && SELWORD <= p.w1) {
+    if (SELWORD >= 0 && SELWORD >= p.w0 && SELWORD <= p.w1 && T.words[SELWORD]) {
       var w = T.words[SELWORD];
       function shift(which, d) {
         remember('the word time change');
@@ -895,7 +967,18 @@
     if (P.timing && P.timing.words && P.timing.words.length) return null;
     return h('div', { class: 'card locked-page' }, h('h2', null, 'Finish Script & audio first'), h('p', { class: 'muted' }, 'This stage uses the parts and word times from stage 2.'), h('button', { class: 'btn primary', onclick: function () { go(P.id + '/audio') } }, 'Go to Script & audio'));
   }
-  function pageHead(n, title, sub) { var extra = Array.prototype.slice.call(arguments, 3).filter(Boolean); return h('div', { class: 'titlebar' }, backBtn(), h('div', null, h('h1', null, n + '. ' + title), h('p', null, sub)), h('div', { class: 'grow' }), extra.length ? h('div', { class: 'row headacts', style: { gap: '8px', justifyContent: 'flex-end' } }, extra) : null) }
+  /* Both: one switch in every page head to jump to the same stage of the other video, with how far each one is */
+  function pairBar() {
+    var t = P && P.both ? twinOf(P) : null; if (!t) return null;
+    function state(p) { return !p.audio ? 'no audio yet' : !(p.timing && p.timing.words && p.timing.words.length) ? 'audio in, not split' : plural((p.cuts || []).length + 1, 'part') }
+    var two = [P, t].sort(function (a, b) { return a.format === 'long' ? -1 : b.format === 'long' ? 1 : 0 });
+    return h('div', { class: 'pairbar', role: 'group', 'aria-label': 'Both versions' }, two.map(function (p) {
+      var on = p.id === P.id, ready = !!(p.timing && p.timing.words && p.timing.words.length);
+      return h('button', { class: (on ? 'on' : '') + (ready ? ' ready' : ''), title: on ? 'You are here' : 'Open the same step in the ' + p.format + ' video', onclick: function () { if (!on) go(p.id + '/' + STAGE) } },
+        ready ? icon('check') : null, h('b', null, p.format === 'long' ? 'Long' : 'Short'), h('span', null, state(p)));
+    }));
+  }
+  function pageHead(n, title, sub) { var extra = Array.prototype.slice.call(arguments, 3).filter(Boolean); return h('div', { class: 'titlebar' }, backBtn(), h('div', null, h('h1', null, n + '. ' + title), h('p', null, sub)), h('div', { class: 'grow' }), pairBar(), extra.length ? h('div', { class: 'row headacts', style: { gap: '8px', justifyContent: 'flex-end' } }, extra) : null) }
 
   /* ================= checking and saving replies ================= */
   function plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's') }
@@ -1052,6 +1135,9 @@
     var pg = h('div', { class: 'page fit' }, pageHead(3, 'Prompts', 'Copy a numbered prompt, paste it in a new Sonnet chat with the project file, paste the reply back.',
       J.embed() ? h('span', { class: 'chip', title: 'Every Copy prompt already holds the whole project file. Nothing to attach.' }, h('b', null, J.stamp(P)), h('span', null, 'file inside each prompt')) : h('button', { class: 'btn', onclick: fileForModel, title: 'Attach this file in every Sonnet chat. Its number changes when a plan, asset or person is picked.' }, icon('download'), 'Project file ' + J.stamp(P))));
     pg.appendChild(h('div', { class: 'stats compact' }, stat(String(L.length), 'Prompts'), stat(String(done), 'Done', done === L.length ? 'ok' : ''), stat(String(L.length - done), 'To do or fix', L.length - done ? 'warn' : ''), stat(single ? '1 prompt' : '2 versions', 'Per job')));
+    var tbo = P.both ? twinOf(P) : null;
+    if (tbo) { var shN = (P.shared && P.shared.assets || []).length + (P.shared && P.shared.cast || []).length;
+      pg.appendChild(h('div', { class: 'wr-from-audio', style: { margin: '0 0 10px' } }, icon('copy'), h('span', null, P.format === 'long' ? 'Both: do this long video first. Every person and asset drawn here is reused by the short one, so it only gets prompts for what is new.' : 'Both: ' + (shN ? shN + ' drawings come from the long video, ready to use. ' : 'Do the long video first; its drawings come here by themselves. ') + 'These prompts are only for what is new in the short one.'))) }
     var how = single ? '1. Press Copy prompt on a row. 2. Open a NEW Sonnet chat, attach the project file (the F-number must match) and paste. 3. Copy Sonnet’s reply (it is only code) and press Paste reply. The app checks it and uses it. If something is wrong you get a report with a message to send back.'
       : mode === 'two' ? '1. Copy the prompt. 2. Do it in two new Sonnet chats with the project file. 3. Paste each reply as A and B. Then compare them in stage 4.'
       : '1. Copy the prompt (it asks for two versions). 2. Open a new Sonnet chat with the project file and paste. 3. Paste the whole reply. The app splits it into A and B. Then compare them in stage 4.';

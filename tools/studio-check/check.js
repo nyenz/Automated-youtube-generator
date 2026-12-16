@@ -18,17 +18,17 @@ await p.click('.mini >> nth=1 >> button');await p.waitForTimeout(300);ok(await p
 await p.click('.modal >> text=Keep Gilded');await p.waitForTimeout(400);
 await p.click('text=Use Gilded');await p.waitForTimeout(900);await p.click('.tabs button:has-text("Voice & audio")');await p.waitForTimeout(300);ok(p.url().includes('/audio'),'Use Gilded goes to Script & audio');
 // guards
-await clearToasts();await p.click('text=Listen and split into parts');ok(await toastHas('Paste the script first'),'needs script first');
+await clearToasts();await p.click('text=Listen and split into parts');ok(await toastHas('Add the narration audio first'),'needs the audio first (a script is not needed: the audio wins)');
 await p.click('text=Timing & parts');ok(await toastHas('Listen and split'),'parts tab locked before timing');
 const script=fs.readFileSync(SP+'/script-long.txt','utf8');await p.fill('textarea',script);await p.waitForTimeout(700);
 await clearToasts();await p.click('text=Listen and split into parts');ok(await toastHas('Add the narration audio first'),'needs audio first');
 await clearToasts();await p.setInputFiles('.drop input[type=file]',SP+'/notes.txt');ok(await toastHas('not audio'),'rejects a non-audio file');
-await p.click('.seg >> text=Long video');await p.waitForTimeout(500);ok(await p.locator('.seg button.on').innerText()==='Long video','format switch');
+await p.click('.seg >> text=Long video');await p.waitForTimeout(500);ok((await p.locator('.seg button.on').innerText()).startsWith('Long video'),'format switch');
 await p.setInputFiles('.drop input[type=file]',SP+'/long.wav');await p.waitForTimeout(1500);
 {const wb=fs.readFileSync(SP+'/long.wav'),dur=Math.round((wb.length-44)/wb.readUInt32LE(28)),want=Math.floor(dur/60)+' min '+(dur%60)+' s',got=await p.locator('.audio-line').innerText();ok(got.includes(want),'audio length shown ('+want+')');}
 // persistence after reload
 await p.reload();await p.waitForTimeout(1200);
-ok((await p.locator('textarea').inputValue()).length>1000,'script kept after reload');ok(await p.locator('.seg button.on').innerText()==='Long video','format kept after reload');
+ok((await p.locator('textarea').inputValue()).length>1000,'script kept after reload');ok((await p.locator('.seg button.on').innerText()).startsWith('Long video'),'format kept after reload');
 ok(await p.locator('.audio-line').count()===1,'audio kept after reload');
 // analyse
 await p.click('text=Listen and split into parts');await p.waitForSelector('.tl',{timeout:120000});await p.waitForTimeout(800);

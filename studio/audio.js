@@ -126,6 +126,18 @@
   };
 
   /* ---------- the full job: script + audio file -> timing ---------- */
+  /* below this share of matching words, the audio is taken as the truth */
+  A.AUDIO_WINS = 0.75;
+  /* heard words [word, start, end] -> a script: sentences joined, a new paragraph after a sentence end with a long pause */
+  A.textFromHeard = function (heard) {
+    var out = '';
+    heard.forEach(function (w, i) {
+      var t = String(w[0]).replace(/\s+/g, ' ').trim(); if (!t) return;
+      if (out) { var p = heard[i - 1], gap = p ? +w[1] - +p[2] : 0; out += /[.!?]["')\]]?$/.test(out) && gap >= 0.9 ? '\n\n' : ' ' }
+      out += t;
+    });
+    return out.trim();
+  };
   A.analyse = function (text, blob, onStatus) {
     onStatus && onStatus('Reading the audio…', null);
     return TM.decode(blob).then(function (d) {
@@ -135,10 +147,17 @@
           .catch(function (e) { onStatus && onStatus('Whisper could not run here, so the app used the pauses instead.', null); var r = TM.fromPauses(text, d.pcm, d.duration); r.method = 'pauses'; r.note = String(e && e.message || e); return r })
         : TM.transcribe(blob, onStatus).then(function (r) { r.method = 'whisper-only'; return r });
       return job.then(function (r) {
+        /* the audio wins: when the script and the audio clearly differ (a changed prompt, another model, an edited voice),
+           the words that were really said become the script, so captions, parts and prompts all match the voice */
+        var fromAudio = null;
+        if (r.method === 'whisper' && r.heard && r.heard.length) {
+          var n = TM.words(text).length, m = r.heard.length, hit = r.matched * n, fit = Math.min(r.matched, m ? hit / m : 0);
+          if (fit < A.AUDIO_WINS) { var nt = A.textFromHeard(r.heard), heard = r.heard; r = TM.align(nt, heard, d.duration); r.method = 'whisper'; r.heard = heard; text = nt; fromAudio = { text: nt, fit: Math.round(fit * 100) / 100 } }
+        } else if (r.method === 'whisper-only' && r.words && r.words.length) fromAudio = { text: A.textFromHeard(r.words), fit: 0, empty: true };
         // "guessed" = a script word Whisper did not clearly hear; its time was placed between its neighbours
         var words = r.words.map(function (w) { return [w[0], r2(+w[1]), r2(+w[2])] });
         var guessed = r.method === 'whisper' ? markGuessed(text, r.heard || [], words) : words.map(function () { return r.method !== 'whisper-only' });
-        return { duration: r2(d.duration), words: words, guessed: guessed, method: r.method, matched: r.matched == null ? 1 : r.matched, map: map, peaks: peaks, note: r.note || '' };
+        return { duration: r2(d.duration), words: words, guessed: guessed, method: r.method, matched: r.matched == null ? 1 : r.matched, map: map, peaks: peaks, note: r.note || '', fromAudio: fromAudio };
       });
     });
   };
