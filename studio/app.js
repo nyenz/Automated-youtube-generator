@@ -1628,35 +1628,73 @@
   }
   var SNDTAB = 'music', LIVET = 0;
   function liveRestart() { clearTimeout(LIVET); LIVET = setTimeout(function () { if (SPLAY.restart) SPLAY.restart() }, 250) }
-  /* where the song starts: a picture of the song, click it or drag the slider, hear 12 s from there */
+  /* the song: where it starts, which part repeats for a long video, and how soft the joins are */
   function songStart(Sx) {
-    var cv = h('canvas', { class: 'songwave', width: 800, height: 70, title: 'Click where the song should start' }), info = { dur: 0 };
-    var val = h('span', { class: 'mono', style: { minWidth: '64px', textAlign: 'right' } }, fmtT(Sx.musicStart || 0));
-    var inp = h('input', { type: 'range', class: 'range', min: 0, max: 1, step: .1, value: Sx.musicStart || 0, 'aria-label': 'Start the song at' });
+    var cv = h('canvas', { class: 'songwave', width: 800, height: 76, title: 'Click to move the nearest marker' }), info = { dur: 0 }, BUF = null;
+    var part = Sx.loopMode === 'part';
+    function rng(label, aria) { return h('input', { type: 'range', class: 'range', min: 0, max: 1, step: .1, value: 0, 'aria-label': aria }) }
+    var sIn = rng('', 'Start the song at'), aIn = rng('', 'Repeat from'), bIn = rng('', 'Repeat to'), xIn = h('input', { type: 'range', class: 'range', min: .5, max: 10, step: .5, value: Sx.xfade || 4, 'aria-label': 'Soft join length' });
+    var sV = h('span', { class: 'mono sv' }), aV = h('span', { class: 'mono sv' }), bV = h('span', { class: 'mono sv' }), xV = h('span', { class: 'mono sv' }), note = h('div', { class: 'muted', style: { fontSize: '12px', marginTop: '8px' } });
+    function rr() { return SD.loopRange(Sx, info.dur || 1) }
+    function paintVals() { var r = rr(); sV.textContent = fmtT(Sx.musicStart || 0); aV.textContent = fmtT(r.A); bV.textContent = fmtT(r.B); xV.textContent = (+Sx.xfade || 4).toFixed(1) + ' s';
+      if (!info.dur) return; var plan = SD.musicSegments(Sx, info.dur, totalDur()), reps = Math.max(0, plan.segs.length - 1);
+      note.textContent = 'Song ' + fmtT(info.dur) + ' · video ' + fmtT(totalDur()) + '. ' + (reps ? 'The ' + (part ? 'chosen part (' + fmtT(r.B - r.A) + ')' : 'song') + ' repeats ' + plural(reps, 'time') + ', each join a ' + plan.X.toFixed(1) + ' s soft overlap: no gap, no jump.' : 'The song is long enough: it plays once, no repeat needed.') }
     function draw() {
       var g = cv.getContext('2d'), W = cv.width, H = cv.height; g.clearRect(0, 0, W, H); if (!info.peaks) return;
-      var x0 = info.dur ? (Sx.musicStart || 0) / info.dur * W : 0;
-      info.peaks.forEach(function (v, i) { var x = i / info.peaks.length * W, hh = Math.max(1, v * H * .9); g.fillStyle = x < x0 ? 'rgba(236,230,216,.22)' : 'rgba(236,230,216,.8)'; g.fillRect(x, (H - hh) / 2, Math.max(1, W / info.peaks.length - .5), hh) });
+      var r = rr(), X = function (t) { return t / info.dur * W }, x0 = X(Sx.musicStart || 0);
+      if (part) { g.fillStyle = 'rgba(217,180,90,.13)'; g.fillRect(X(r.A), 0, X(r.B) - X(r.A), H) }
+      info.peaks.forEach(function (v, i) { var x = i / info.peaks.length * W, t = x / W * info.dur, on = t >= (Sx.musicStart || 0) && (!part || t <= r.B || true), inLoop = part && t >= r.A && t <= r.B, hh = Math.max(1, v * H * .9);
+        g.fillStyle = x < x0 && !inLoop ? 'rgba(236,230,216,.2)' : inLoop ? 'rgba(246,222,140,.9)' : on ? 'rgba(236,230,216,.75)' : 'rgba(236,230,216,.2)'; g.fillRect(x, (H - hh) / 2, Math.max(1, W / info.peaks.length - .5), hh) });
       g.fillStyle = '#C8202B'; g.fillRect(x0 - 1, 0, 3, H);
+      if (part) { g.fillStyle = '#D9B45A'; [r.A, r.B].forEach(function (t) { g.fillRect(X(t) - 1, 0, 2, H) }); g.font = '600 11px sans-serif'; g.fillText('repeat', X(r.A) + 5, 12) }
     }
-    function setStart(t) { Sx.musicStart = Math.max(0, Math.min(t, Math.max(0, info.dur - 1))); inp.value = Sx.musicStart; val.textContent = fmtT(Sx.musicStart); draw(); save(); liveRestart() }
-    inp.addEventListener('input', function () { setStart(+inp.value) });
-    cv.addEventListener('click', function (e) { var r = cv.getBoundingClientRect(); if (info.dur) setStart((e.clientX - r.left) / r.width * info.dur) });
-    S.getBlob(P.id + ':music').then(function (b) { if (!b) return; return SD.musicInfo(P.id + ':music', b).then(function (i) { info = i; inp.max = Math.max(1, i.dur - 1); inp.value = Sx.musicStart || 0; draw(); dur.textContent = 'Song length ' + fmtT(i.dur) }) }).catch(function () { dur.textContent = 'This music file could not be read. Try an MP3 or WAV.'; dur.className = 't-bad' });
-    var dur = h('span', { class: 'muted', style: { fontSize: '12px' } }, 'Reading the song…');
-    return h('div', { class: 'fieldgroup' }, h('span', { class: 'label' }, 'Start the song at'), cv,
-      h('div', { class: 'row', style: { gap: '12px', marginTop: '8px', flexWrap: 'nowrap' } }, inp, val),
-      h('div', { class: 'row', style: { marginTop: '8px' } },
-        h('button', { class: 'btn small', onclick: function () { S.getBlob(P.id + ':music').then(function (b) { if (b) return SD.playOne(P.id + ':music', b, Sx.musicVol, Sx.musicStart || 0, 12) }).then(function () { toast('Playing 12 s of the song from ' + fmtT(Sx.musicStart || 0) + '.', 'info') }).catch(function () { toast('The music file could not be played.', 'bad') }) } }, icon('play'), 'Hear the song from here'),
-        h('button', { class: 'btn small', onclick: function () { SD.stopOne() } }, icon('stop'), 'Stop'), dur));
+    function set(k, t) {
+      var D = info.dur || 1;
+      if (k === 's') Sx.musicStart = Math.max(0, Math.min(t, D - 1));
+      if (k === 'a') { Sx.loopA = Math.max(0, Math.min(t, (Sx.loopB || D) - 4)) }
+      if (k === 'b') { Sx.loopB = Math.min(D, Math.max(t, (Sx.loopA || 0) + 4)) }
+      sIn.value = Sx.musicStart || 0; if (part) { aIn.value = Sx.loopA; bIn.value = Sx.loopB } paintVals(); draw(); save(); liveRestart();
+    }
+    sIn.addEventListener('input', function () { set('s', +sIn.value) }); aIn.addEventListener('input', function () { set('a', +aIn.value) }); bIn.addEventListener('input', function () { set('b', +bIn.value) });
+    xIn.addEventListener('input', function () { Sx.xfade = +xIn.value; paintVals(); save(); liveRestart() });
+    cv.addEventListener('click', function (e) { var r0 = cv.getBoundingClientRect(); if (!info.dur) return; var t = (e.clientX - r0.left) / r0.width * info.dur, r = rr();
+      if (!part) return set('s', t); var d = [['s', Math.abs(t - (Sx.musicStart || 0))], ['a', Math.abs(t - r.A)], ['b', Math.abs(t - r.B)]].sort(function (x, y) { return x[1] - y[1] })[0][0]; set(d, t) });
+    function hearJoin() { if (!BUF) return; SD.stopOne(); SD.joinPreview(BUF, Sx).then(function (b) { return SD.playOne('join:' + Date.now(), new Blob([FORGE.wav(b)], { type: 'audio/wav' }), Sx.musicVol * 1.6) }).then(function () { toast('Playing the join: 6 s before, the soft overlap, and 6 s after.', 'info') }).catch(function () { toast('The join could not be played.', 'bad') }) }
+    function suggest() { if (!BUF) return; var r = SD.suggestLoop(BUF); Sx.loopMode = 'part'; Sx.loopA = r.A; Sx.loopB = r.B; if ((Sx.musicStart || 0) > r.B) Sx.musicStart = 0; save(true).then(render); toast('Suggested: repeat ' + fmtT(r.A) + ' to ' + fmtT(r.B) + ' (a steady part with ends that sound alike). Press Hear the join to check it.', 'ok', 8000) }
+    S.getBlob(P.id + ':music').then(function (b) { if (!b) return; return SD.decode(P.id + ':music', b).then(function (buf) { BUF = buf; return SD.musicInfo(P.id + ':music', b) }).then(function (i) {
+      info = i; [sIn, aIn, bIn].forEach(function (x) { x.max = Math.max(1, i.dur) });
+      if (part && (Sx.loopA == null || Sx.loopB == null)) { var sg = SD.suggestLoop(BUF); Sx.loopA = sg.A; Sx.loopB = sg.B; save() }
+      sIn.value = Sx.musicStart || 0; aIn.value = Sx.loopA || 0; bIn.value = Sx.loopB || i.dur; paintVals(); draw() }) }).catch(function () { note.textContent = 'This music file could not be read. Try an MP3 or WAV.'; note.className = 't-bad' });
+    note.textContent = 'Reading the song…';
+    function line(label, inp, v) { return h('div', { class: 'row', style: { gap: '12px', marginTop: '8px', flexWrap: 'nowrap' } }, h('span', { style: { width: '110px', flex: 'none', fontSize: '12.5px' } }, label), inp, v) }
+    return h('div', { class: 'fieldgroup' }, h('span', { class: 'label' }, 'The song'), cv,
+      h('div', { style: { marginTop: '8px' } }, seg([{ id: 'whole', label: 'Repeat the whole song' }, { id: 'part', label: 'Repeat a part I choose' }], part ? 'part' : 'whole', function (v) { Sx.loopMode = v; save(true).then(render); liveRestart() })),
+      line('Start at', sIn, sV), part ? line('Repeat from', aIn, aV) : null, part ? line('Repeat to', bIn, bV) : null, line('Soft join', xIn, xV), note,
+      h('div', { class: 'row', style: { marginTop: '10px', gap: '8px' } },
+        h('button', { class: 'btn small', onclick: function () { S.getBlob(P.id + ':music').then(function (b) { if (b) return SD.playOne(P.id + ':music', b, Sx.musicVol, Sx.musicStart || 0, 12) }).then(function () { toast('Playing 12 s of the song from ' + fmtT(Sx.musicStart || 0) + '.', 'info') }).catch(function () { toast('The music file could not be played.', 'bad') }) } }, icon('play'), 'Hear the start'),
+        h('button', { class: 'btn small', title: 'Hear one repeat: 6 s before the join, the overlap, 6 s after', onclick: hearJoin }, icon('wave'), 'Hear the join'),
+        h('button', { class: 'btn small', title: 'Let the app pick a steady part of the song to repeat', onclick: suggest }, icon('spark'), 'Suggest a part'),
+        h('button', { class: 'btn small', onclick: function () { SD.stopOne() } }, icon('stop'), 'Stop')));
   }
   function cuesCard(Sx) {
-    var card = h('div', { class: 'card' }, h('div', { class: 'row' }, h('div', { style: { flex: 1, minWidth: '240px' } }, h('h2', null, 'Sound effects'), h('p', { class: 'sub', style: { margin: 0 } }, 'Placed on whips and big hits from the built scenes, plus any Sonnet suggests. Sounds come from your folder first, then made by code, then Freesound.')),
+    var card = h('div', { class: 'card' }, h('div', { class: 'row' }, h('div', { style: { flex: 1, minWidth: '240px' } }, h('h2', null, 'Sound effects'), h('p', { class: 'sub', style: { margin: 0 } }, 'Best: real recorded sounds from free libraries (prompt S6 below). Also: whips and big hits from the built scenes, your own folder, code-made sounds and Freesound.')),
       h('button', { class: 'btn', title: 'Hear and shape the sounds made by code', onclick: function () { codeLab(null) } }, icon('wave'), 'Code sounds'),
       h('button', { class: 'btn', onclick: autoCues }, icon('spark'), 'Find moments'),
       h('button', { class: 'btn', onclick: function () { copyText(SD.cuePrompt(P), 'The sound prompt is copied') } }, icon('copy'), 'Sonnet prompt'),
       h('button', { class: 'btn', onclick: pasteCues }, icon('paste'), 'Paste cues'),
-      h('button', { class: 'btn primary', onclick: findAll, disabled: Sx.cues.length ? null : true }, icon('music'), 'Find sounds')));
+      h('button', { class: 'btn', title: 'Fill moments that have no sound with your folder, code-made sounds or Freesound', onclick: findAll, disabled: Sx.cues.length ? null : true }, icon('music'), 'Find sounds')));
+    var nWeb = Sx.cues.filter(function (c) { return c.opts && c.opts.length }).length, nWebNo = Sx.cues.filter(function (c) { return c.opts && c.opts.length && !c.off && c.pickFrom !== 'file' }).length, cr = SD.credits(P);
+    var many = h('input', { type: 'file', multiple: true, accept: 'audio/*,.wav,.mp3,.ogg,.m4a,.flac', class: 'hidden-file', 'aria-label': 'Drop the downloaded sound files' });
+    many.addEventListener('change', function () { dropMany(Array.prototype.slice.call(many.files)); many.value = '' });
+    var webBox = h('div', { class: 'fieldgroup web-sfx' }, h('span', { class: 'label' }, 'Real sounds from free libraries'),
+      h('div', { class: 'muted', style: { fontSize: '12.5px', marginBottom: '8px' } }, '1. Copy prompt S6 into a chat that can search the web. It picks the moments and finds real sounds on Pixabay, Mixkit, Freesound, Sonniss and more (only free for YouTube). 2. Paste its list. 3. Download the sounds and drop them here: each goes to its moment, cut to the useful part.'),
+      h('div', { class: 'row', style: { gap: '8px' } },
+        h('button', { class: 'btn primary', onclick: function () { copyText(SD.findPrompt(P), 'Prompt S6 (real sounds) is copied', 'Paste it in a chat with web search on.') } }, icon('copy'), 'Copy prompt S6'),
+        h('button', { class: 'btn', onclick: pasteFind }, icon('paste'), 'Paste the list'),
+        h('button', { class: 'btn', disabled: nWeb ? null : true, onclick: function () { many.click() } }, icon('upload'), 'Drop downloaded files'), many,
+        h('div', { class: 'grow' }), nWeb ? h('span', { class: nWebNo ? 't-warn' : 't-ok', style: { fontSize: '12px' } }, nWebNo ? nWebNo + ' of ' + nWeb + ' still need their file' : 'All ' + nWeb + ' have their file') : null),
+      cr.length ? h('div', { class: 'row', style: { gap: '8px', marginTop: '8px', fontSize: '12px' } }, h('span', { class: 't-warn' }, plural(cr.length, 'credit') + ' needed in the description'), h('button', { class: 'btn small', onclick: function () { copyText('Sound effects:\n' + cr.join('\n'), 'The credits are copied') } }, icon('copy'), 'Copy credits'), h('span', { class: 'muted' }, 'Send to YouTube adds them by itself.')) : null);
+    card.appendChild(webBox);
     var src = SFXFILES ? SFXFILES.length + ' sounds in your folder' : 'No sound folder yet';
     card.appendChild(h('div', { class: 'row', style: { margin: '10px 0', fontSize: '12.5px' } }, h('span', { class: SFXFILES && SFXFILES.length ? 't-ok' : 'muted' }, src), h('button', { class: 'btn small', onclick: pickSfxFolder }, icon('folder'), SFXFILES ? 'Change folder' : 'Pick sound folder'),
       h('span', { class: SD.fsKey() ? 't-ok' : 'muted' }, SD.fsKey() ? 'Freesound key added' : 'No Freesound key'), SD.fsKey() ? null : h('button', { class: 'btn small', onclick: settings }, 'Add key')));
@@ -1667,8 +1705,9 @@
       list.appendChild(h('div', { class: 'pitem' + (c.off ? ' warn' : ''), style: { gridTemplateColumns: '70px 1fr', rowGap: '8px', cursor: 'default', borderLeftColor: c.off ? 'var(--line-2)' : has ? 'var(--ok)' : 'var(--warn)' } },
         h('div', { class: 'mono', style: { fontSize: '13px' } }, fmtT(c.t)),
         h('div', { style: { minWidth: 0 } }, h('div', { class: 'hd' }, h('b', null, c.label), h('span', { class: 'muted' }, c.from === 'auto' ? 'from the video' : c.from === 'sonnet' ? 'from Sonnet' : c.from === 'design' ? 'from the sound plan' : '')),
-          h('div', { class: 'txt' }, c.busy ? 'Looking for a sound…' : has ? (c.pickFrom === 'folder' ? 'Your folder: ' : c.pickFrom === 'code' ? '' : c.pickFrom === 'design' ? 'Sound design: ' : 'Freesound: ') + c.pickName + (c.pickVia ? ' · related sound (searched "' + c.pickVia + '")' : '') : 'No sound yet · search: ' + c.query),
-          c.err && !c.busy ? h('div', { class: 't-bad', style: { fontSize: '12px', marginTop: '3px' } }, c.err) : c.warn ? h('div', { class: 't-warn', style: { fontSize: '12px', marginTop: '3px' } }, c.warn) : null),
+          h('div', { class: 'txt' }, c.busy ? 'Looking for a sound…' : has ? (c.pickFrom === 'folder' ? 'Your folder: ' : c.pickFrom === 'file' ? 'Your file: ' : c.pickFrom === 'code' ? '' : c.pickFrom === 'design' ? 'Sound design: ' : 'Freesound: ') + c.pickName + (c.pickVia ? ' · related sound (searched "' + c.pickVia + '")' : '') : (c.opts && c.opts.length ? 'No file yet: download one of the sounds below and drop it on Add file.' : 'No sound yet · search: ' + c.query)),
+          c.err && !c.busy ? h('div', { class: 't-bad', style: { fontSize: '12px', marginTop: '3px' } }, c.err) : c.warn ? h('div', { class: 't-warn', style: { fontSize: '12px', marginTop: '3px' } }, c.warn) : null,
+          c.opts && c.opts.length ? optList(c) : null),
         h('div', { class: 'row', style: { gridColumn: '2', gap: '6px' } },
           h('button', { class: 'btn small', title: 'Hear it', disabled: has ? null : true, onclick: function () { S.getBlob(P.id + ':sfx:' + c.id).then(function (b) { if (b) SD.playOne(P.id + ':sfx:' + c.id + ':' + c.pickKey, b, (c.vol || .6) * SD.cfg(P).sfxVol) }) } }, icon('play')),
           h('button', { class: 'btn small', title: 'Hear it in the mix: plays from 2 s before it, with your Listen choices', disabled: has ? null : true, onclick: function () { if (SPLAY.playFrom) SPLAY.playFrom(Math.max(0, c.t - 2)) } }, icon('wave'), 'In mix'),
@@ -1676,6 +1715,8 @@
           h('button', { class: 'btn small', title: c.from === 'design' ? 'Build another natural variation of this sound' : 'Use the next best sound', onclick: function () { redoCue(c) } }, icon('redo'), has ? 'Redo' : 'Find'),
           c.from === 'design' && libGet(c.query) ? h('button', { class: 'btn small', title: 'See its layers, hear it near and far, change it', onclick: function () { var Dz = dcfg(SD.cfg(P)); designModal(libGet(c.query), Dz.moments.filter(function (m) { return m.key === c.dmom })[0] || null) } }, 'Design') : null,
           c.pickFrom === 'code' && c.code ? h('button', { class: 'btn small', title: 'Change this code-made sound: size, distance, room, length, brightness, take and layers', onclick: function () { codeLab(c) } }, icon('wave'), 'Shape') : null,
+          dropOne(c),
+          has && c.from !== 'design' && c.pickFrom !== 'code' ? h('button', { class: 'btn small', title: 'Choose the part of the sound to use, and soft starts and ends', onclick: function () { cutModal(c) } }, icon('wave'), c.cut ? 'Cut ' + SDcutLen(c) : 'Cut') : null,
           h('button', { class: 'btn small', onclick: function () { c.off = !c.off; save(); render() } }, c.off ? 'Turn on' : 'Turn off'),
           h('button', { class: 'btn small danger', title: 'Remove', onclick: function () { Sx.cues = Sx.cues.filter(function (x) { return x !== c }); save(); render() } }, icon('trash')))));
     });
@@ -1968,6 +2009,92 @@
         save(true).then(function () { render(); if (changed) redoCue(c); else if (SPLAY.on) liveRestart() });
       } }] });
   }
+  /* ---------- real sounds: the list from S6, a file per moment, the useful part of it ---------- */
+  function SDcutLen(c) { return c.cut ? (c.cut.b - c.cut.a).toFixed(1) + ' s' : '' }
+  function pasteFind() {
+    var ta = h('textarea', { class: 'area', style: { minHeight: '200px' }, placeholder: 'Paste the whole reply to prompt S6 (the ```json list of sounds).' });
+    modal({ title: 'Paste the real sounds list (S6)', body: ta, actions: [{ label: 'Add the moments', primary: true, do: function () {
+      var l = SD.parseFind(ta.value);
+      if (!l) { ta.classList.add('field-bad'); toast('No list was found. The reply must hold {"sounds": [...]} in a json block. Is this the reply to S6?', 'bad', 9000); return false }
+      var Sx = SD.cfg(P), dur = totalDur(), added = 0, upd = 0, noOpt = 0;
+      l.forEach(function (x) {
+        if (x.t > dur + .5) return; if (!x.opts.length) noOpt++;
+        var c = Sx.cues.filter(function (y) { return Math.abs(y.t - x.t) < .6 && !y.off })[0];
+        if (c && c.from !== 'design') { c.opts = x.opts; c.label = x.label; if (c.pickFrom !== 'file') { c.query = x.query; c.from = 'web'; c.pickName = null; c.err = null; c.warn = null } c.vol = x.vol; upd++ }
+        else { Sx.cues.push({ id: newCueId(), t: x.t, label: x.label, query: x.query, vol: x.vol, from: 'web', opts: x.opts }); added++ }
+      });
+      save(true).then(render);
+      toast((added ? plural(added, 'new moment') : '') + (added && upd ? ', ' : '') + (upd ? upd + ' updated' : '') + '. Now download the sounds and press Drop downloaded files (or Add file on a row).' + (noOpt ? ' ' + noOpt + ' had no usable free sound (no link or a non-commercial licence).' : ''), 'ok', 10000);
+    } }] });
+  }
+  function sWords(s) { return String(s || '').toLowerCase().replace(/\.[a-z0-9]{2,4}$/, '').split(/[^a-z0-9]+/).filter(function (w) { return w.length > 2 && !/^(the|and|sound|effect|effects|sfx|free|mp3|wav|with|for|from)$/.test(w) }) }
+  function sScore(a, b) { var A = sWords(a), B = sWords(b); return A.filter(function (w) { return B.some(function (x) { return x === w || (x.length > 4 && w.length > 4 && (x.indexOf(w) === 0 || w.indexOf(x) === 0)) }) }).length }
+  function bestOpt(c, name) { var best = null, bs = 0; (c.opts || []).forEach(function (o) { var sc = sScore(name, o.title + ' ' + o.source); if (sc > bs) { bs = sc; best = o } }); return { o: best, s: bs } }
+  function takeFile(c, f, opt) {
+    if (!/^audio\//.test(f.type) && !/\.(wav|mp3|ogg|m4a|flac|aac|webm)$/i.test(f.name)) { toast(f.name + ' is not a sound file.', 'bad'); return Promise.resolve(false) }
+    var key = 'file:' + Date.now().toString(36), m = opt || bestOpt(c, f.name).o;
+    return S.putBlob(P.id + ':sfx:' + c.id, f).then(function () { return SD.decode(P.id + ':sfx:' + c.id + ':' + key, f) }).then(function (buf) {
+      var tr = SD.trimSilence(buf), cut = m && m.cut && m.cut.a < buf.duration ? { a: Math.max(m.cut.a, tr.a), b: Math.min(m.cut.b, tr.b) } : tr;
+      if (cut.b - cut.a < .05) cut = { a: 0, b: buf.duration };
+      var maxLen = /wind|rain|crowd|room|ambien|traffic|forest|ocean|sea|river|night/i.test(c.label + ' ' + c.query) ? 30 : 8;
+      if (cut.b - cut.a > maxLen) cut.b = cut.a + maxLen;
+      c.cut = { a: Math.round(cut.a * 100) / 100, b: Math.round(cut.b * 100) / 100, fi: 0, fo: cut.b < buf.duration - .05 ? .25 : .03 };
+      c.pickName = f.name; c.pickFrom = 'file'; c.pickKey = key; c.pickVia = null; c.err = null; c.warn = null; delete c.code;
+      var needs = (c.opts || []).some(function (o) { return o.credit });
+      c.credit = m ? m.credit || '' : '';
+      if (!m && needs) c.warn = 'Which sound is this? If it needs a credit, press Edit and check it (the file name did not match a title in the list).';
+      return save(true).then(function () { return true });
+    }).catch(function () { c.err = 'This file could not be read. Try an MP3 or WAV.'; save(); return false });
+  }
+  function dropOne(c) {
+    var fi = h('input', { type: 'file', accept: 'audio/*,.wav,.mp3,.ogg,.m4a,.flac', class: 'hidden-file', 'aria-label': 'Add a file for ' + c.label });
+    fi.addEventListener('change', function () { var f = fi.files[0]; if (!f) return; takeFile(c, f).then(function (ok) { render(); if (ok) toast('Added ' + f.name + ' at ' + fmtT(c.t) + ', cut to ' + SDcutLen(c) + '. Press Cut to change the part.', 'ok', 7000); if (SPLAY.on) liveRestart() }) });
+    return h('span', { style: { display: 'contents' } }, h('button', { class: 'btn small' + (c.opts && c.opts.length && c.pickFrom !== 'file' ? ' primary' : ''), title: 'Use your own downloaded sound file here', onclick: function () { fi.click() } }, icon('upload'), c.pickFrom === 'file' ? 'Change file' : 'Add file'), fi);
+  }
+  /* many files at once: each goes to the moment whose sound title (or name) matches its file name best */
+  function dropMany(files) {
+    var Sx = SD.cfg(P), free = Sx.cues.filter(function (c) { return !c.off && c.from !== 'design' }), used = {}, plan = [], miss = [];
+    files.forEach(function (f) {
+      var best = null, bs = 0, bo = null;
+      free.forEach(function (c) { if (used[c.id]) return; var o = bestOpt(c, f.name), sc = o.s * 2 + sScore(f.name, c.label + ' ' + c.query) + (c.pickFrom === 'file' ? -1 : 0); if (sc > bs) { bs = sc; best = c; bo = o.o } });
+      if (best && bs > 0) { used[best.id] = 1; plan.push([best, f, bo]) } else miss.push(f.name);
+    });
+    plan.reduce(function (pr, x) { return pr.then(function () { return takeFile(x[0], x[1], x[2]) }) }, Promise.resolve()).then(function () {
+      render(); if (SPLAY.on) liveRestart();
+      toast(plural(plan.length, 'file') + ' placed' + (plan.length ? ': ' + plan.map(function (x) { return fmtT(x[0].t) + ' ' + x[0].label }).slice(0, 4).join(', ') + (plan.length > 4 ? '…' : '') : '') + '.' + (miss.length ? ' Not matched (use Add file on the right row): ' + miss.join(', ') + '.' : ''), miss.length ? 'warn' : 'ok', 12000);
+    });
+  }
+  function optList(c) {
+    return h('div', { class: 'opt-list' }, c.opts.map(function (o, i) {
+      return h('div', { class: 'opt' }, h('span', { class: 'mono muted' }, String(i + 1)), h('div', { class: 'opt-t' }, h('b', null, o.title), h('span', { class: 'muted' }, o.source + (o.license ? ' · ' + o.license : '') + (o.credit ? ' · credit needed' : '') + (o.cut ? ' · use ' + o.cut.a + '–' + o.cut.b + ' s' : ''))),
+        h('button', { class: 'btn small', title: o.url, onclick: function () { window.open(o.url, '_blank', 'noopener') } }, 'Open'));
+    }));
+  }
+  /* the part of the sound that is used, with soft ends */
+  function cutModal(c) {
+    var Sx = SD.cfg(P), BUF = null, cut = Object.assign({ a: 0, b: 0, fi: 0, fo: .03 }, c.cut || {});
+    var cv = h('canvas', { class: 'songwave', width: 760, height: 90 });
+    var aIn = h('input', { type: 'range', class: 'range', min: 0, max: 1, step: .01, 'aria-label': 'Start of the part' }), bIn = h('input', { type: 'range', class: 'range', min: 0, max: 1, step: .01, 'aria-label': 'End of the part' });
+    var fiIn = h('input', { type: 'range', class: 'range', min: 0, max: 2, step: .01, value: cut.fi, 'aria-label': 'Soft start' }), foIn = h('input', { type: 'range', class: 'range', min: 0, max: 3, step: .01, value: cut.fo, 'aria-label': 'Soft end' });
+    var vals = h('div', { class: 'muted mono', style: { fontSize: '12px', marginTop: '6px' } });
+    function draw() {
+      if (!BUF) return; var g = cv.getContext('2d'), W = cv.width, H = cv.height, d = BUF.getChannelData(0), N = 380, st = Math.max(1, Math.floor(d.length / N)); g.clearRect(0, 0, W, H);
+      var X = function (t) { return t / BUF.duration * W };
+      g.fillStyle = 'rgba(217,180,90,.14)'; g.fillRect(X(cut.a), 0, X(cut.b) - X(cut.a), H);
+      for (var i = 0; i < N; i++) { var m = 0; for (var j = i * st; j < (i + 1) * st && j < d.length; j += 8) m = Math.max(m, Math.abs(d[j])); var x = i / N * W, t = x / W * BUF.duration, hh = Math.max(1, m * H * .9); g.fillStyle = t >= cut.a && t <= cut.b ? 'rgba(246,222,140,.9)' : 'rgba(236,230,216,.22)'; g.fillRect(x, (H - hh) / 2, Math.max(1, W / N - .5), hh) }
+      g.fillStyle = '#D9B45A'; g.fillRect(X(cut.a) - 1, 0, 2, H); g.fillRect(X(cut.b) - 1, 0, 2, H);
+      vals.textContent = 'Uses ' + cut.a.toFixed(2) + ' s to ' + cut.b.toFixed(2) + ' s (' + (cut.b - cut.a).toFixed(2) + ' s of ' + BUF.duration.toFixed(2) + ' s) · soft start ' + cut.fi.toFixed(2) + ' s · soft end ' + cut.fo.toFixed(2) + ' s';
+    }
+    function upd() { cut.a = Math.min(+aIn.value, cut.b - .05); cut.b = Math.max(+bIn.value, cut.a + .05); aIn.value = cut.a; bIn.value = cut.b; cut.fi = +fiIn.value; cut.fo = +foIn.value; draw() }
+    [aIn, bIn, fiIn, foIn].forEach(function (x) { x.addEventListener('input', upd) });
+    cv.addEventListener('click', function (e) { if (!BUF) return; var r = cv.getBoundingClientRect(), t = (e.clientX - r.left) / r.width * BUF.duration; if (Math.abs(t - cut.a) < Math.abs(t - cut.b)) aIn.value = t; else bIn.value = t; upd() });
+    function hear() { S.getBlob(P.id + ':sfx:' + c.id).then(function (b) { if (!b || !BUF) return; var off = new OfflineAudioContext(2, Math.ceil((cut.b - cut.a + .1) * 48000), 48000); var s2 = off.createBufferSource(), g2 = off.createGain(); s2.buffer = BUF; s2.connect(g2); g2.connect(off.destination); var L = cut.b - cut.a; g2.gain.setValueAtTime(cut.fi ? 0 : 1, 0); if (cut.fi) g2.gain.linearRampToValueAtTime(1, Math.min(cut.fi, L)); if (cut.fo) { g2.gain.setValueAtTime(1, Math.max(0, L - cut.fo)); g2.gain.linearRampToValueAtTime(0, L) } s2.start(0, cut.a, L); return off.startRendering().then(function (o) { return SD.playOne('cut:' + Date.now(), new Blob([FORGE.wav(o)], { type: 'audio/wav' }), (c.vol || .6) * Sx.sfxVol) }) }) }
+    S.getBlob(P.id + ':sfx:' + c.id).then(function (b) { if (!b) return; return SD.decode(P.id + ':sfx:' + c.id + ':' + c.pickKey, b).then(function (buf) { BUF = buf; [aIn, bIn].forEach(function (x) { x.max = buf.duration }); if (!cut.b || cut.b > buf.duration) { var tr = SD.trimSilence(buf); cut.a = tr.a; cut.b = tr.b } aIn.value = cut.a; bIn.value = cut.b; draw() }) });
+    function line(l, inp) { return h('div', { class: 'row', style: { gap: '12px', marginTop: '8px', flexWrap: 'nowrap' } }, h('span', { style: { width: '90px', flex: 'none', fontSize: '12.5px' } }, l), inp) }
+    modal({ title: 'Cut · ' + c.label + ' at ' + fmtT(c.t), wide: true, body: h('div', null, h('div', { class: 'muted', style: { fontSize: '12.5px', marginBottom: '8px' } }, 'Gold is the part that plays. Click the picture to move the nearest edge.'), cv, line('Start', aIn), line('End', bIn), line('Soft start', fiIn), line('Soft end', foIn), vals,
+      h('div', { class: 'row', style: { gap: '8px', marginTop: '10px' } }, h('button', { class: 'btn small', onclick: hear }, icon('play'), 'Hear the part'), h('button', { class: 'btn small', onclick: function () { if (!BUF) return; var tr = SD.trimSilence(BUF); aIn.value = tr.a; bIn.value = tr.b; upd() } }, 'Only the sound (cut silence)'), h('button', { class: 'btn small', onclick: function () { SD.stopOne() } }, icon('stop'), 'Stop'))),
+      actions: [{ label: 'Save the cut', primary: true, do: function () { c.cut = { a: Math.round(cut.a * 100) / 100, b: Math.round(cut.b * 100) / 100, fi: cut.fi, fo: cut.fo }; save(true).then(function () { render(); if (SPLAY.on) liveRestart() }); toast('Cut saved: ' + SDcutLen(c) + '.', 'ok') } }] });
+  }
   function newCueId() { return 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5) }
   function addCues(list) {
     var Sx = SD.cfg(P), n = 0;
@@ -2045,12 +2172,12 @@
       master().then(function (M) { if (!P || P.id !== pid || !M.info.built.length) return; var n = addCues(SD.autoCues(P, M.info.built)); if (n) toast(n + ' sound effect moments found in the built scenes. Finding their sounds now.', 'info', 6000) }).catch(function () {});
       return;
     }
-    var todo = Sx.cues.filter(function (c) { return !c.pickName && !c.off && !c.busy && !AUTOSND.tried[c.id] });
+    var todo = Sx.cues.filter(function (c) { return !c.pickName && !c.off && !c.busy && !AUTOSND.tried[c.id] && c.from !== 'web' });
     if (!todo.length) return;
     loadSfxFolder().then(function () { if (!P || P.id !== pid) return; findAll(true) });
   }
   function findAll(auto) {
-    var Sx = SD.cfg(P), todo = Sx.cues.filter(function (c) { return !c.pickName && !c.off && !c.busy && c.from !== 'design' && (auto !== true || !AUTOSND.tried[c.id]) });
+    var Sx = SD.cfg(P), todo = Sx.cues.filter(function (c) { return !c.pickName && !c.off && !c.busy && c.from !== 'design' && (auto !== true || c.from !== 'web') && (auto !== true || !AUTOSND.tried[c.id]) });
     todo.forEach(function (c) { AUTOSND.tried[c.id] = true });
     if (!todo.length) { if (auto !== true) toast('Every effect has a sound. Use Redo on one to change it.', 'info'); return }
     AUTOSND.busy = true;
@@ -2241,7 +2368,7 @@
     if (!UP) { card.appendChild(h('div', { class: 'warnline' }, 'First make the upload package above (title, description, tags). Then send it here.')); return card }
     var opt = P.ytOpt = P.ytOpt || { privacy: 'private', thumb: 0, synthetic: false };
     if (opt.playlist == null) opt.playlist = UP.playlist || Y.playlistName() || '';
-    var title = UP.titles[UP.best - 1].title, desc = UP.description + (UP.pinned_comment ? '' : '');
+    var crd = SD.credits(P), title = UP.titles[UP.best - 1].title, desc = UP.description + (crd.length ? '\n\nSound effects:\n' + crd.join('\n') : '');
     var plIn = h('input', { class: 'input', value: opt.playlist, placeholder: 'Playlist (made if new), e.g. Medical Miracles', style: { height: '34px' }, 'aria-label': 'Playlist' });
     plIn.addEventListener('input', function () { opt.playlist = plIn.value.trim(); save() });
     var vidLine = h('span', { class: 'muted', style: { fontSize: '12px' } }), file = h('input', { type: 'file', accept: 'video/mp4,video/webm,.mp4,.webm', class: 'hidden-file', 'aria-label': 'Pick the video file' });

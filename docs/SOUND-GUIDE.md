@@ -240,3 +240,19 @@ David heard a high-pitched ringing. These were the causes and fixes:
 - modes above 2 kHz are limited to quality 12
 - bandpass hits above 2 kHz are limited to Q 4, and grains to Q 5
 - the design prompt forbids pure whistles and long-ringing tones above 2 kHz
+
+## Part D · Real sounds and the music bed (2026-12-16)
+
+**Real recorded sounds (prompt S6).** Sound effects > Real sounds from free libraries > Copy prompt S6. Paste it in a chat with web search.
+It chooses the moments (variety: no generic boom/bang, at most 2 impacts and 3 whooshes) and finds 2-3 real sounds per moment on
+Pixabay, Mixkit, YouTube Audio Library, Freesound (CC0/CC BY), Sonniss GDC, OpenGameArt, Zapsplat, SoundBible, Uppbeat.
+Never non-commercial (NC) or BBC (RemArc). Paste the list: each moment shows its sounds with Open. Download and press
+Drop downloaded files: each file goes to the moment whose sound title matches its file name, is cut to the sound (silence
+removed, -45 dB), and carries the credit line if its licence needs one. Cut changes the part and the soft start/end.
+Credits are listed for the description, and Send to YouTube adds them by itself. Web moments are never filled with
+code-made sounds by themselves (press Find on a row for that).
+
+**Music bed.** The song plays from Start at, then repeats: the whole song, or a part you choose (Suggest a part picks a
+steady part whose ends sound alike). Each repeat starts while the one before is still playing: an equal-power overlap of
+the Soft join length (0.5-10 s, at most 40% of the part), so there is never a gap or a jump. Hear the join plays 6 s before,
+the overlap and 6 s after. Ducking under speech, fade in and fade out work on top of it, in the preview and the MP4.
