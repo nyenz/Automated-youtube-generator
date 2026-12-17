@@ -867,3 +867,7 @@ table.sheet td > div + div { margin-top: 3px; }
 .dz-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .dz-chips .chip { height: 28px; font-size: 12px; padding: 0 10px; }
 .dz-chips .chip.on { border-color: var(--warn); color: var(--ink); background: rgba(255,180,107,.12); box-shadow: 0 0 0 1px rgba(255,180,107,.25); }
+.dz-needs { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; padding: 8px 10px; border-radius: 8px; background: rgba(255,255,255,.03); border: 1px solid var(--line); }
+.dz-qchips { display: flex; flex-wrap: wrap; gap: 6px; }
+.dz-qchips .chip { height: 28px; padding: 0 10px; font: 600 12px/1 var(--f-mono); }
+.dz-qchips .chip.cur { border-color: var(--accent); color: var(--ink); box-shadow: 0 0 0 1px rgba(200,32,43,.3); }
