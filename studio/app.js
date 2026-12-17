@@ -1736,7 +1736,40 @@
   function dCount(Dz) { var dur = totalDur() || 60, gap = DCOUNT[P.format === 'long' ? 'long' : 'short'][Dz.count] || 8; return { key: Dz.count, gap: gap, max: Math.max(2, Math.floor(dur / gap)), dur: dur } }
   function thinMoments(list, cnt) { var keep = []; list.slice().sort(function (a, b) { return (b.volume || .6) - (a.volume || .6) }).forEach(function (m) { if (keep.length < cnt.max && keep.every(function (k) { return Math.abs(k.time - m.time) >= cnt.gap * .85 })) keep.push(m) }); return keep.sort(function (a, b) { return a.time - b.time }) }
   function rv(Dz, id) { return Dz.review[id] || (Dz.review[id] = { state: 'new', asks: [], more: 0, note: '' }) }
-  function needGroups(Dz) { var g = []; for (var i = 0; i < Dz.needs.length; i += 3) g.push({ tag: 'D' + String(g.length + 1).padStart(2, '0'), needs: Dz.needs.slice(i, i + 3) }); return g }
+  /* how hard a sound is to design: machines, creatures, crowds and big events take a whole prompt's attention; drips, clicks and rustles are quick */
+  var D_HARD = /engine|motor|helicopter|plane|jet|car\b|truck|train|ship|boat|machine|roar|growl|snarl|creature|beast|lion|tiger|dragon|horse|crowd|battle|army|explosion|blast|thunder|storm|earthquake|avalanche|waterfall|furnace|collapse|siren/i;
+  var D_MID = /wind|rain|fire|flame|crackl|river|stream|sea|wave|ocean|ambien|room|hall|bell|gate|door|footstep|march|walk|run|gallop|whip|flog|cart|wheel|chain|rope|bird|insect|crickets|sparrow/i;
+  function needWeight(n) { var t = n.id + ' ' + (n.object || '') + ' ' + (n.needs || ''); return D_HARD.test(t) ? 3 : D_MID.test(t) ? 2 : 1 }
+  /* prompts by weight: up to 6 points each (6 quick sounds, 3 medium, or 2 hard ones) */
+  function needGroups(Dz) {
+    var g = [], cur = null, w = 0;
+    Dz.needs.forEach(function (n) { var k = needWeight(n); if (!cur || w + k > 6 || cur.length >= 6) { cur = []; w = 0; g.push(cur) } cur.push(n); w += k });
+    return g.map(function (needs, i) { return { tag: 'D' + String(i + 1).padStart(2, '0'), needs: needs, key: needs.map(function (n) { return n.id }).join('|') } });
+  }
+  var DCOPY = false, DSEL = null; try { DCOPY = localStorage.getItem('studio.dCopy') === '1' } catch (e) { }
+  function dPrompt(g) { return SFXD.designPrompt(P, g.needs, g.tag, { made: (LIBLIST || []).filter(function (d) { return !g.needs.some(function (n) { return n.id === d.id }) }).slice(0, 20).map(function (d) { return d.id + ' (' + (d.layers || []).map(function (l) { return (l.source && l.source.type) || l.type || '?' }).join('+') + ')' }) }) }
+  function dCopy(Dz, g) {
+    var t = dPrompt(g), again = Dz.copied && Dz.copied[g.key] && Dz.copied[g.key].open;
+    return copyText(t, 'Prompt ' + g.tag + ' is copied (' + plural(g.needs.length, 'sound') + ')', 'Paste it in a NEW Sonnet chat with web search on.').then(function () {
+      Dz.copied = Dz.copied || {}; var c = Dz.copied[g.key] || { n: 0 }; c.at = Date.now(); c.n = again ? (c.n || 1) + 1 : 1; c.open = true; Dz.copied[g.key] = c;
+      LASTCOPY = { id: 'design:' + g.key, head: t.slice(0, 200) }; save(true).then(render);
+      if (again) setTimeout(function () { toast(g.tag + ' was already copied at ' + clock(c.at) + ' with no reply yet. This is copy number ' + c.n + '.', 'warn', 6000) }, 60);
+    });
+  }
+  /* paste straight from the clipboard; a reply for other sounds still lands in the library, and it says so */
+  function dPasteClip(Dz, g, then) {
+    function use(txt) {
+      var r = SFXD.parseReply(txt, totalDur());
+      if (r.kind === 'none') { toast(LASTCOPY && txt.indexOf(LASTCOPY.head) >= 0 ? 'The clipboard still holds the prompt. Copy Sonnet\u2019s reply first.' : 'Rejected: this is not a sound design reply (no "designs" in a json block).', 'warn', 8000); return }
+      if (r.kind === 'plan') { applyPlan(r); return }
+      var mine = r.results.filter(function (x) { return g && g.needs.some(function (n) { return n.id === x.design.id }) }).length;
+      if (g && !mine && r.results.length) toast('This reply is for other sounds (' + r.results.map(function (x) { return x.design.id }).slice(0, 3).join(', ') + '), not ' + g.tag + '. They are added where they belong.', 'warn', 9000);
+      if (g && Dz.copied && Dz.copied[g.key]) Dz.copied[g.key].open = false;
+      applyDesigns(r.results).then(function () { if (then) then() });
+    }
+    if (!navigator.clipboard || !navigator.clipboard.readText) { pasteDesign(); return }
+    navigator.clipboard.readText().then(function (t) { if (!t || !t.trim()) { toast('The clipboard is empty. Copy Sonnet\u2019s whole reply first.', 'warn'); return } if (LASTCOPY && t.indexOf(LASTCOPY.head) >= 0) { toast('The clipboard still holds the prompt, not Sonnet\u2019s reply. Copy the reply first.', 'warn', 8000); return } use(t) }, function () { pasteDesign() });
+  }
   function momentKey(d, m, c) { return 'design:' + d.id + ':' + (d.ver || 1) + ':' + SFXD.hash(JSON.stringify([m.path, m.space, m.time, m.end, c.seed || 1])).toString(36) }
   function pathText(m) { if (!m.path || !m.path.length) return 'default distance'; var a = m.path[0], b = m.path[m.path.length - 1]; return Math.round(a[1]) === Math.round(b[1]) ? Math.round(a[1]) + ' m' : Math.round(a[1]) + ' m to ' + Math.round(b[1]) + ' m' }
   function renderMoment(c, d, m) {
@@ -1841,14 +1874,35 @@
     card.appendChild(h('div', { class: 'fieldgroup' }, h('span', { class: 'label' }, '1 · Sound plan'),
       h('div', { class: 'row', style: { gap: '8px' } }, h('button', { class: 'btn', onclick: copyPlanPrompt }, icon('copy'), 'Copy plan prompt N01'),
         h('span', { class: Dz.moments.length ? 't-ok' : 'muted', style: { fontSize: '12.5px' } }, Dz.moments.length ? plural(Dz.moments.length, 'moment') + ' planned' : 'Not planned yet. Copy the prompt, paste it in Sonnet, then paste the reply here.'))));
-    var g2 = h('div', { class: 'fieldgroup' }, h('span', { class: 'label' }, '2 · New sounds (research, layers, numbers)'));
+    var g2 = h('div', { class: 'fieldgroup' }, h('div', { class: 'row', style: { gap: '8px', marginBottom: '6px' } }, h('span', { class: 'label', style: { margin: 0 } }, '2 · New sounds (research, layers, numbers)'), h('div', { class: 'grow' }),
+      groups.length ? h('span', { class: 'muted', style: { fontSize: '11.5px' } }, plural(Dz.needs.length, 'sound') + ' in ' + plural(groups.length, 'prompt') + ' (quick sounds share a prompt)') : null,
+      groups.length ? h('button', { class: 'btn small cm-toggle' + (DCOPY ? ' on' : ''), onclick: function () { DCOPY = !DCOPY; try { localStorage.setItem('studio.dCopy', DCOPY ? '1' : '0') } catch (e) { } render() } }, h('span', { class: 'cm-sw' }, h('i')), 'Copy mode') : null));
     if (!Dz.needs.length) g2.appendChild(h('div', { class: 'muted', style: { fontSize: '12.5px' } }, Dz.moments.length ? 'No new sounds needed: the library has them all.' : 'Shows here after the sound plan.'));
-    groups.forEach(function (g) {
-      var done = g.needs.filter(function (n) { return libGet(n.id) }).length, all = done === g.needs.length;
+    function gDone(g) { return g.needs.filter(function (n) { return libGet(n.id) }).length }
+    function stamp(g) { var c = Dz.copied && Dz.copied[g.key]; return c ? h('span', { class: 'cm-stamp' + (c.open ? ' open' : ''), style: { display: 'inline', marginLeft: '6px' } }, (c.open ? 'copied ' : 'last copied ') + clock(c.at) + (c.open && c.n > 1 ? ' · ' + c.n + '×' : '')) : null }
+    if (DCOPY && groups.length) {
+      var todo = groups.filter(function (g) { return gDone(g) < g.needs.length }), cur = groups.filter(function (g) { return g.key === DSEL })[0] || todo[0] || groups[0], ci = groups.indexOf(cur);
+      var open = Dz.copied && Dz.copied[cur.key] && Dz.copied[cur.key].open, all = gDone(cur) === cur.needs.length;
+      function next() { var n = groups.filter(function (g) { return gDone(g) < g.needs.length && g !== cur })[0]; DSEL = n ? n.key : null; render(); toast(n ? cur.tag + ' is in. Next up: ' + n.tag + '.' : 'Every new sound is made. Now listen and approve them (step 3).', 'ok', 6000) }
+      g2.appendChild(h('div', { class: 'cm-card card', style: { padding: '14px', marginBottom: '8px' } },
+        h('div', { class: 'row', style: { gap: '10px', flexWrap: 'nowrap' } }, h('span', { class: 'num big' }, cur.tag), h('div', { class: 'grow' }, h('b', null, plural(cur.needs.length, 'sound') + ' · ' + gDone(cur) + ' made'), h('div', { class: 'muted', style: { fontSize: '12px' } }, todo.length + ' of ' + groups.length + ' prompts still to do')),
+          h('button', { class: 'btn small', disabled: ci > 0 ? null : true, onclick: function () { DSEL = groups[ci - 1].key; render() } }, h('span', { style: { display: 'inline-flex', transform: 'rotate(180deg)' } }, icon('chev'))),
+          h('button', { class: 'btn small', disabled: ci < groups.length - 1 ? null : true, onclick: function () { DSEL = groups[ci + 1].key; render() } }, icon('chev'))),
+        h('div', { class: 'dz-needs' }, cur.needs.map(function (n) { var have = libGet(n.id); return h('div', { class: have ? 't-ok' : '' }, (have ? '\u2713 ' : '\u2022 ') + n.id, n.object ? h('span', { class: 'muted' }, ' · ' + n.object) : null) })),
+        h('div', { class: 'cm-steps' },
+          h('button', { class: 'btn cm-big' + (open || all ? '' : ' primary'), onclick: function () { DSEL = cur.key; dCopy(Dz, cur) } }, h('span', { class: 'cm-n' }, '1'), icon('copy'), open ? 'Copy again' : 'Copy ' + cur.tag),
+          h('button', { class: 'btn cm-big' + (open ? ' primary' : ''), title: 'Reads Sonnet\u2019s reply from your clipboard', onclick: function () { DSEL = cur.key; dPasteClip(Dz, cur, next) } }, h('span', { class: 'cm-n' }, '2'), icon('paste'), 'Paste the reply'),
+          h('button', { class: 'btn small', onclick: pasteDesign }, 'Paste by hand')),
+        h('div', { class: 'cm-line' + (open ? ' open' : '') }, open ? 'Copied ' + ago(Dz.copied[cur.key].at) + '. Next: copy Sonnet\u2019s reply, then press 2.' : all ? 'All made. Pick another prompt, or go to step 3.' : 'Not copied yet.')));
+      g2.appendChild(h('div', { class: 'dz-qchips' }, groups.map(function (g) { var d = gDone(g), a = d === g.needs.length, o = Dz.copied && Dz.copied[g.key] && Dz.copied[g.key].open;
+        return h('button', { class: 'chip' + (g === cur ? ' cur' : '') + (a ? ' ok' : o ? ' warn' : ''), title: g.needs.map(function (n) { return n.id }).join(', '), onclick: function () { DSEL = g.key; render() } }, (a ? '\u2713 ' : '') + g.tag) })));
+    } else groups.forEach(function (g) {
+      var done = gDone(g), all = done === g.needs.length, open = Dz.copied && Dz.copied[g.key] && Dz.copied[g.key].open;
       g2.appendChild(h('div', { class: 'row dz-group', style: { gap: '8px', flexWrap: 'nowrap' } }, h('b', { class: 'mono' }, g.tag),
-        h('span', { style: { flex: 1, minWidth: 0, fontSize: '12.5px' } }, g.needs.map(function (n) { return n.id }).join(', ')),
+        h('span', { style: { flex: 1, minWidth: 0, fontSize: '12.5px' } }, g.needs.map(function (n) { return n.id }).join(', '), stamp(g)),
         h('span', { class: all ? 't-ok' : 't-warn', style: { fontSize: '12px', whiteSpace: 'nowrap' } }, all ? 'In the library' : done + ' of ' + g.needs.length + ' made'),
-        h('button', { class: 'btn small' + (all ? '' : ' primary'), onclick: function () { copyText(SFXD.designPrompt(P, g.needs, g.tag, { made: (LIBLIST || []).filter(function (d) { return !g.needs.some(function (n) { return n.id === d.id }) }).slice(0, 20).map(function (d) { return d.id + ' (' + (d.layers || []).map(function (l) { return (l.source && l.source.type) || l.type || '?' }).join('+') + ')' }) }), 'The sound design prompt ' + g.tag + ' is copied', 'Paste it into a Sonnet chat with web search on, then paste the reply here.') } }, icon('copy'), 'Copy ' + g.tag)));
+        h('button', { class: 'btn small' + (all || open ? '' : ' primary'), onclick: function () { dCopy(Dz, g) } }, icon('copy'), (open ? 'Copy again ' : 'Copy ') + g.tag),
+        h('button', { class: 'btn small' + (open ? ' primary' : ''), title: 'Paste Sonnet\u2019s reply for ' + g.tag + ' from the clipboard', onclick: function () { dPasteClip(Dz, g) } }, icon('paste'), 'Paste')));
     });
     card.appendChild(g2);
     card.appendChild(reviewBox(Sx, Dz));
