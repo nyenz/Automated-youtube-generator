@@ -1619,7 +1619,7 @@
       h('div', { class: 'muted', style: { fontSize: '11.5px', marginTop: '8px' } }, (Sx.music ? 'Music: ' + Sx.music.name : 'No music added') + ' · ' + plural(Sx.cues.filter(function (c) { return c.pickName && !c.off }).length, 'effect') + ' with a sound'));
     var nOn = Sx.cues.filter(function (c) { return !c.off }).length;
     if (LIBLIST === null) loadLib().then(function () { if (STAGE === 'sound') render() }).catch(function () { LIBLIST = [] });
-    pg.appendChild(h('div', { class: 'toolbar' }, tabs([{ id: 'music', label: 'Background music', count: Sx.music ? '1' : '0' }, { id: 'sfx', label: 'Sound effects', count: String(nOn) }, { id: 'design', label: 'Sound design', count: String(dcfg(Sx).moments.length) }, { id: 'lib', label: 'Library', count: LIBLIST ? String(LIBLIST.length) : '…' }], SNDTAB, function (t) { SNDTAB = t; render() })));
+    pg.appendChild(h('div', { class: 'toolbar' }, tabs([{ id: 'music', label: 'Background music', count: Sx.music ? '1' : '0' }, { id: 'design', label: 'Sound design', count: String(dcfg(Sx).moments.length) }, { id: 'sfx', label: 'Sound effects', count: String(nOn) }, { id: 'lib', label: 'Library', count: LIBLIST ? String(LIBLIST.length) : '…' }], SNDTAB, function (t) { SNDTAB = t; render() })));
     var leftCard = SNDTAB === 'sfx' ? cuesCard(Sx) : SNDTAB === 'design' ? designCard(Sx) : SNDTAB === 'lib' ? libraryCard() : music; leftCard.classList.add('scrollbox', 'tabpane');
     pg.appendChild(h('div', { class: 'cols fill fitcols' }, leftCard, preview));
     pg.appendChild(nextBar({ label: stageNames().t, go: 'pick' }, { label: 'Next: Thumbnails', go: 'thumbs' }));
@@ -1730,7 +1730,12 @@
   var LIBLIST = null, DSN = { busy: false, msg: '' }, LIBQ = '';
   function loadLib() { return SFXD.lib.all().then(function (l) { LIBLIST = l; return l }) }
   function libGet(id) { return (LIBLIST || []).filter(function (d) { return d.id === id })[0] || null }
-  function dcfg(Sx) { var d = Sx.design || (Sx.design = { moments: [], needs: [], at: 0 }); d.moments = d.moments || []; d.needs = d.needs || []; return d }
+  function dcfg(Sx) { var d = Sx.design || (Sx.design = { moments: [], needs: [], at: 0 }); d.moments = d.moments || []; d.needs = d.needs || []; d.review = d.review || {}; d.count = d.count || 'mid'; return d }
+  /* how many designed sounds: Low / Mid / High -> the most moments and the smallest gap */
+  var DCOUNT = { short: { low: 12, mid: 8, high: 5 }, long: { low: 30, mid: 18, high: 10 } };
+  function dCount(Dz) { var dur = totalDur() || 60, gap = DCOUNT[P.format === 'long' ? 'long' : 'short'][Dz.count] || 8; return { key: Dz.count, gap: gap, max: Math.max(2, Math.floor(dur / gap)), dur: dur } }
+  function thinMoments(list, cnt) { var keep = []; list.slice().sort(function (a, b) { return (b.volume || .6) - (a.volume || .6) }).forEach(function (m) { if (keep.length < cnt.max && keep.every(function (k) { return Math.abs(k.time - m.time) >= cnt.gap * .85 })) keep.push(m) }); return keep.sort(function (a, b) { return a.time - b.time }) }
+  function rv(Dz, id) { return Dz.review[id] || (Dz.review[id] = { state: 'new', asks: [], more: 0, note: '' }) }
   function needGroups(Dz) { var g = []; for (var i = 0; i < Dz.needs.length; i += 3) g.push({ tag: 'D' + String(g.length + 1).padStart(2, '0'), needs: Dz.needs.slice(i, i + 3) }); return g }
   function momentKey(d, m, c) { return 'design:' + d.id + ':' + (d.ver || 1) + ':' + SFXD.hash(JSON.stringify([m.path, m.space, m.time, m.end, c.seed || 1])).toString(36) }
   function pathText(m) { if (!m.path || !m.path.length) return 'default distance'; var a = m.path[0], b = m.path[m.path.length - 1]; return Math.round(a[1]) === Math.round(b[1]) ? Math.round(a[1]) + ' m' : Math.round(a[1]) + ' m to ' + Math.round(b[1]) + ' m' }
@@ -1769,7 +1774,7 @@
     }).catch(function (e) { DSN.busy = false; render(); toast('The sounds could not be built: ' + (e && e.message || 'unknown problem') + '.', 'bad', 9000); return 0 });
   }
   function copyPlanPrompt() {
-    var go = function (M) { return SFXD.planPrompt(P, { plan: GK.plan(P), built: (M && M.info && M.info.built) || [], code: J.blocks(P).parts, lib: LIBLIST || [] }) };
+    var go = function (M) { return SFXD.planPrompt(P, { plan: GK.plan(P), built: (M && M.info && M.info.built) || [], code: J.blocks(P).parts, lib: LIBLIST || [], count: dCount(dcfg(SD.cfg(P))) }) };
     if (MASTER.info) { copyText(go(MASTER), 'The sound plan prompt (N01) is copied', 'Paste it into a Sonnet chat with web search on, then paste the reply here.'); return }
     toast('Reading the built scenes…', 'info', 2500);
     master().then(function (M) { copyText(go(M), 'The sound plan prompt (N01) is copied', 'Paste it into a Sonnet chat, then paste the reply here.') }).catch(function () { copyText(go(null), 'The sound plan prompt (N01) is copied') });
@@ -1779,19 +1784,34 @@
     return S.snapshot(P, 'Before a new sound plan').catch(function () { }).then(function () {
       var needs = res.needs.slice(), have = {}; needs.forEach(function (n) { have[n.id] = 1 });
       res.moments.forEach(function (m) { if (!have[m.design] && !libGet(m.design)) { have[m.design] = 1; needs.push({ id: m.design, object: m.object || m.label, needs: m.label }) } });
+      var kept = thinMoments(res.moments, dCount(Dz)), cutN = res.moments.length - kept.length; res.moments = kept;
+      var usedIds = {}; kept.forEach(function (m) { usedIds[m.design] = 1 }); needs = needs.filter(function (n) { return usedIds[n.id] });
       Dz.moments = res.moments; Dz.needs = needs; Dz.at = Date.now();
       var newN = needs.filter(function (n) { return !libGet(n.id) }).length;
-      toast('Sound plan: ' + plural(res.moments.length, 'moment') + (newN ? ', ' + plural(newN, 'new sound') + ' to design (step 2).' : ', every sound is already in the library.') + (res.dropped ? ' ' + res.dropped + ' without a time were skipped.' : ''), 'ok', 8000);
+      toast('Sound plan: ' + plural(res.moments.length, 'moment') + (newN ? ', ' + plural(newN, 'new sound') + ' to design (step 2).' : ', every sound is already in the library.') + (res.dropped ? ' ' + res.dropped + ' without a time were skipped.' : '') + (cutN ? ' ' + cutN + ' left out to keep it to "' + Dz.count + '" (How many).' : ''), 'ok', 8000);
       return placeDesigns();
     });
   }
   function applyDesigns(results, forceId) {
     var good = results.filter(function (r) { return r.ok }), badR = results.filter(function (r) { return !r.ok });
     return good.reduce(function (pr, r) { if (forceId) r.design.id = forceId; return pr.then(function () { return SFXD.lib.put(r.design, forceId ? 'Changed with Sonnet' : 'From a design reply') }) }, Promise.resolve()).then(loadLib).then(function () {
+      var Dz = dcfg(SD.cfg(P));
+      good.forEach(function (r) { var id = r.design.id; if (Dz.review[id] && Dz.review[id].state === 'fix') Dz.review[id] = { state: 'new', asks: [], more: 0, note: '', improved: Date.now() } });
+      spreadVariations(Dz);
       var warns = []; results.forEach(function (r) { r.problems.forEach(function (p) { warns.push((r.ok ? '' : 'NOT ADDED · ') + r.design.name + ': ' + p.text) }) });
       if (warns.length) modal({ title: 'Sound designs: ' + good.length + ' added' + (badR.length ? ', ' + badR.length + ' not added' : ''), body: h('div', { class: 'dz-warns scroller' }, warns.map(function (w) { return h('div', { class: /NOT ADDED/.test(w) ? 't-bad' : 't-warn' }, w) })), actions: [] });
       else toast(plural(good.length, 'sound design') + ' added to the library.', 'ok');
       return placeDesigns();
+    });
+  }
+  /* "base", "base-v2", "base-v3" in the library: the moments of that sound take turns, so no two in a row sound the same */
+  function spreadVariations(Dz) {
+    var bases = {};
+    Dz.moments.forEach(function (m) { var b = m.design.replace(/-v\d+$/, ''); (bases[b] = bases[b] || []).push(m) });
+    Object.keys(bases).forEach(function (b) {
+      var vars = [b].concat((LIBLIST || []).map(function (d) { return d.id }).filter(function (id) { return id.indexOf(b + '-v') === 0 && /^\d+$/.test(id.slice(b.length + 2)) }).sort());
+      if (vars.length < 2 || !libGet(b)) return;
+      bases[b].sort(function (x, y) { return x.time - y.time }).forEach(function (m, i) { m.design = vars[i % vars.length] });
     });
   }
   function pasteDesign() {
@@ -1808,6 +1828,16 @@
     var card = h('div', { class: 'card' }, h('div', { class: 'row' }, h('div', { style: { flex: 1, minWidth: '240px' } }, h('h2', null, 'Sound design'), h('p', { class: 'sub', style: { margin: 0 } }, 'Targeted sounds made by code. Sonnet plans which sound happens when and how it moves, researches and designs each new sound in up to 5 layers, and the app builds it with real physics: distance, Doppler, air and echo.')),
       h('button', { class: 'btn primary', onclick: pasteDesign }, icon('paste'), 'Paste reply')));
     if (DSN.busy) card.appendChild(h('div', { class: 'dz-busy t-warn' }, DSN.msg));
+    var cnt = dCount(Dz);
+    card.appendChild(h('div', { class: 'fieldgroup plan-bar' }, h('div', { class: 'row', style: { gap: '10px' } }, h('span', { class: 'label', style: { margin: 0 } }, 'How many'),
+      seg([{ id: 'low', label: 'Low' }, { id: 'mid', label: 'Mid' }, { id: 'high', label: 'High' }], Dz.count, function (v) { Dz.count = v; save(true).then(render) }),
+      h('span', { class: 'muted', style: { fontSize: '12px' } }, 'up to ' + cnt.max + ' designed sounds, at least ' + cnt.gap + ' s apart'), h('div', { class: 'grow' }),
+      h('button', { class: 'btn small', disabled: Dz.moments.length > cnt.max ? null : true, title: 'Keep only the strongest moments, spaced out', onclick: function () { var before = JSON.stringify(Dz.moments); var k = thinMoments(Dz.moments, cnt), n = Dz.moments.length - k.length; Dz.moments = k; placeDesigns().then(function () { toast(n + ' moments removed.', 'info', 8000, { label: 'Undo', do: function () { dcfg(SD.cfg(P)).moments = JSON.parse(before); save(true).then(function () { return placeDesigns() }) } }) }) } }, icon('wave'), 'Thin out'),
+      h('button', { class: 'btn small', disabled: Dz.moments.length ? null : true, title: 'Remove the sound plan and its sounds from this video (the library keeps every design)', onclick: function () {
+        modal({ title: 'Start over with sound design?', body: h('p', null, 'This removes the plan (' + plural(Dz.moments.length, 'moment') + ') and its sounds from this video. Every design stays in the Library, and you can Undo straight after.'), actions: [{ label: 'Remove the plan', primary: true, do: function () {
+          var before = JSON.stringify({ m: Dz.moments, n: Dz.needs, r: Dz.review }); S.snapshot(P, 'Before: sound design start over').catch(function () { });
+          Dz.moments = []; Dz.needs = []; Dz.review = {}; placeDesigns().then(function () { toast('The sound plan was removed. Copy N01 to plan again.', 'info', 9000, { label: 'Undo', do: function () { var o = JSON.parse(before), D2 = dcfg(SD.cfg(P)); D2.moments = o.m; D2.needs = o.n; D2.review = o.r; save(true).then(function () { return placeDesigns() }) } }) });
+        } }] }) } }, icon('redo'), 'Start over'))));
     card.appendChild(h('div', { class: 'fieldgroup' }, h('span', { class: 'label' }, '1 · Sound plan'),
       h('div', { class: 'row', style: { gap: '8px' } }, h('button', { class: 'btn', onclick: copyPlanPrompt }, icon('copy'), 'Copy plan prompt N01'),
         h('span', { class: Dz.moments.length ? 't-ok' : 'muted', style: { fontSize: '12.5px' } }, Dz.moments.length ? plural(Dz.moments.length, 'moment') + ' planned' : 'Not planned yet. Copy the prompt, paste it in Sonnet, then paste the reply here.'))));
@@ -1821,7 +1851,8 @@
         h('button', { class: 'btn small' + (all ? '' : ' primary'), onclick: function () { copyText(SFXD.designPrompt(P, g.needs, g.tag, { made: (LIBLIST || []).filter(function (d) { return !g.needs.some(function (n) { return n.id === d.id }) }).slice(0, 20).map(function (d) { return d.id + ' (' + (d.layers || []).map(function (l) { return (l.source && l.source.type) || l.type || '?' }).join('+') + ')' }) }), 'The sound design prompt ' + g.tag + ' is copied', 'Paste it into a Sonnet chat with web search on, then paste the reply here.') } }, icon('copy'), 'Copy ' + g.tag)));
     });
     card.appendChild(g2);
-    card.appendChild(h('div', { class: 'fieldgroup' }, h('span', { class: 'label' }, '3 · On the timeline'),
+    card.appendChild(reviewBox(Sx, Dz));
+    card.appendChild(h('div', { class: 'fieldgroup' }, h('span', { class: 'label' }, '4 · On the timeline'),
       h('div', { class: 'row', style: { gap: '8px' } }, h('span', { class: placed && placed === Dz.moments.length ? 't-ok' : 'muted', style: { fontSize: '12.5px' } }, placed + ' of ' + Dz.moments.length + ' moments placed. They also show in Sound effects, where you can hear, move, turn off or remove each one.'),
         h('button', { class: 'btn small', disabled: Dz.moments.length && !DSN.busy ? null : true, title: 'Build every planned sound again', onclick: function () { placeDesigns(true) } }, icon('redo'), 'Build again'))));
     if (Dz.moments.length) {
@@ -1841,6 +1872,69 @@
       card.appendChild(list);
     }
     return card;
+  }
+  /* 3 · listen and approve: each designed sound, its fixes (some act at once, the rest go into one improve prompt) */
+  var RVOPEN = {};
+  function reviewBox(Sx, Dz) {
+    var ids = []; Dz.moments.slice().sort(function (a, b) { return a.time - b.time }).forEach(function (m) { if (ids.indexOf(m.design) < 0 && libGet(m.design)) ids.push(m.design) });
+    var box = h('div', { class: 'fieldgroup dz-review' }, h('span', { class: 'label' }, '3 · Listen and approve'));
+    if (!ids.length) { box.appendChild(h('div', { class: 'muted', style: { fontSize: '12.5px' } }, 'The sounds show here once they are made (step 2). Listen to each one, then approve it or mark what to fix.')); return box }
+    var nOk = 0, nFix = 0, nNew = 0; ids.forEach(function (id) { var st = rv(Dz, id).state; if (st === 'ok') nOk++; else if (st === 'fix') nFix++; else nNew++ });
+    box.appendChild(h('div', { class: 'row', style: { gap: '10px', fontSize: '12.5px', marginBottom: '8px' } }, h('span', { class: 't-ok' }, nOk + ' approved'), h('span', { class: nFix ? 't-warn' : 'muted' }, nFix + ' to fix'), h('span', { class: nNew ? 't-info' : 'muted' }, nNew + ' to listen to'), h('div', { class: 'grow' }),
+      h('button', { class: 'btn small', disabled: nNew ? null : true, title: 'Approve every sound you have not marked', onclick: function () { ids.forEach(function (id) { var r = rv(Dz, id); if (r.state === 'new') r.state = 'ok' }); save(true).then(render) } }, icon('check'), 'Approve the rest'),
+      h('button', { class: 'btn small' + (nFix ? ' primary' : ''), disabled: nFix ? null : true, onclick: function () { copyImprove(Sx, Dz, ids) } }, icon('copy'), 'Copy improve prompt R01' + (nFix ? ' (' + nFix + ')' : ''))));
+    ids.forEach(function (id) {
+      var d = libGet(id), r = rv(Dz, id), ms = Dz.moments.filter(function (m) { return m.design === id }), c0 = Sx.cues.filter(function (c) { return c.dmom === (ms[0] && ms[0].key) })[0], open = RVOPEN[id] || r.state === 'fix';
+      var row = h('div', { class: 'dz-rv ' + r.state },
+        h('div', { class: 'row', style: { gap: '8px', flexWrap: 'nowrap' } },
+          h('button', { class: 'btn small', title: 'Hear it', disabled: c0 && c0.pickName ? null : true, onclick: function () { S.getBlob(P.id + ':sfx:' + c0.id).then(function (b) { if (b) SD.playOne(P.id + ':sfx:' + c0.id + ':' + c0.pickKey, b, (c0.vol || .6) * Sx.sfxVol) }) } }, icon('play')),
+          h('div', { style: { flex: 1, minWidth: 0 } }, h('b', null, d.name), h('div', { class: 'muted', style: { fontSize: '11.5px' } }, id + ' · version ' + (d.ver || 1) + ' · used ' + plural(ms.length, 'time') + (r.improved ? ' · improved, listen again' : ''))),
+          h('span', { class: r.state === 'ok' ? 't-ok' : r.state === 'fix' ? 't-warn' : 'muted', style: { fontSize: '12px', whiteSpace: 'nowrap' } }, r.state === 'ok' ? 'Approved' : r.state === 'fix' ? (function (n) { return n === 1 ? '1 fix asked' : n + ' fixes asked' })(r.asks.length + (r.more ? 1 : 0) + (r.note ? 1 : 0)) : 'Not checked'),
+          h('button', { class: 'btn small' + (r.state === 'ok' ? ' on' : ''), onclick: function () { r.state = r.state === 'ok' ? 'new' : 'ok'; r.asks = []; r.more = 0; r.note = ''; RVOPEN[id] = false; save(true).then(render) } }, icon('check'), r.state === 'ok' ? 'Approved' : 'Approve'),
+          h('button', { class: 'btn small' + (open ? ' on' : ''), onclick: function () { RVOPEN[id] = !open; if (!open && r.state !== 'fix') { } render() } }, 'Fix…')));
+      if (open) {
+        function mark() { r.state = r.asks.length || r.more || r.note ? 'fix' : 'new'; save() }
+        var chips = h('div', { class: 'dz-chips' }, Object.keys(SFXD.FIXES).filter(function (k) { return k !== 'variety' }).map(function (k) {
+          var on = r.asks.indexOf(k) >= 0;
+          return h('button', { class: 'chip' + (on ? ' on' : ''), title: SFXD.FIXES[k][1], onclick: function () { if (on) r.asks.splice(r.asks.indexOf(k), 1); else r.asks.push(k); mark(); render() } }, SFXD.FIXES[k][0]);
+        }));
+        var note = h('input', { class: 'input', placeholder: 'Anything else (e.g. "should sound like bare feet on wet stone")', value: r.note || '', style: { height: '32px', flex: 1, minWidth: '0' }, 'aria-label': 'Note for ' + id });
+        note.addEventListener('input', function () { r.note = note.value.trim(); mark() });
+        var more = h('div', { class: 'row', style: { gap: '6px', flexWrap: 'nowrap' } }, h('span', { style: { fontSize: '12px', whiteSpace: 'nowrap' } }, 'More than one:'),
+          h('button', { class: 'btn small', disabled: r.more ? null : true, onclick: function () { r.more = Math.max(0, r.more - 1); mark(); render() } }, '−'), h('span', { class: 'mono', style: { minWidth: '18px', textAlign: 'center' } }, String(r.more || 0)),
+          h('button', { class: 'btn small', disabled: r.more >= 4 ? true : null, title: 'Ask for different versions of this sound; its moments take turns', onclick: function () { r.more = Math.min(4, (r.more || 0) + 1); mark(); render() } }, '+'));
+        var now = h('div', { class: 'row', style: { gap: '6px' } }, h('span', { class: 'muted', style: { fontSize: '12px' } }, 'Right now:'),
+          h('button', { class: 'btn small', title: 'Every moment of this sound a bit louder', onclick: function () { volAll(Sx, ms, 1.41) } }, 'Louder'),
+          h('button', { class: 'btn small', title: 'Every moment of this sound a bit quieter', onclick: function () { volAll(Sx, ms, .71) } }, 'Quieter'),
+          h('button', { class: 'btn small', title: 'Less hiss and air noise (a new version; Undo in Design)', onclick: function () { tweak(d, function (x) { x.tone.denoise = Math.min(1, (x.tone.denoise || .6) + .25) }, 'Less hiss') } }, 'Less hiss'),
+          h('button', { class: 'btn small', title: 'Clearer highs', onclick: function () { tweak(d, function (x) { x.tone.clarity = Math.min(1.5, (x.tone.clarity || 1) + .12) }, 'Clearer') } }, 'Clearer'),
+          h('button', { class: 'btn small', title: 'More bass weight', onclick: function () { tweak(d, function (x) { x.tone.bass_db = Math.min(9, (x.tone.bass_db || 0) + 2) }, 'More bass') } }, 'More bass'),
+          h('button', { class: 'btn small', title: 'Less bass, less boom', onclick: function () { tweak(d, function (x) { x.tone.bass_db = Math.max(-6, (x.tone.bass_db || 0) - 2) }, 'Less bass') } }, 'Less bass'),
+          d.prev && d.prev.length ? h('button', { class: 'btn small', title: 'Back to the version before', onclick: function () { SFXD.lib.undo(id).then(loadLib).then(function () { return placeDesigns() }).then(function () { toast(d.name + ': back to the version before.', 'info') }) } }, icon('undo'), 'Undo') : null);
+        row.appendChild(h('div', { class: 'dz-fix' }, h('div', { class: 'muted', style: { fontSize: '12px', marginBottom: '6px' } }, 'Mark what to fix; they all go into one improve prompt (R01):'), chips, h('div', { class: 'row', style: { gap: '10px', marginTop: '8px', flexWrap: 'nowrap' } }, note, more), now));
+      }
+      box.appendChild(row);
+    });
+    return box;
+  }
+  function volAll(Sx, ms, k) {
+    var keys = ms.map(function (m) { return m.key }), top = false;
+    ms.forEach(function (m) { var v = Math.min(1, Math.max(.05, (m.volume || .6) * k)); if (v >= 1 && k > 1) top = true; m.volume = v });
+    Sx.cues.forEach(function (c) { if (keys.indexOf(c.dmom) >= 0) c.vol = Math.min(1, Math.max(.05, (c.vol || .6) * k)) });
+    save(true).then(render); if (SPLAY.on) liveRestart();
+    toast(top ? 'Already at full volume: mark "Fuller / stronger" for a bigger sound.' : (k > 1 ? 'Louder' : 'Quieter') + ' on every moment of this sound.', top ? 'warn' : 'ok');
+  }
+  function tweak(d, fn, label) {
+    var x = JSON.parse(JSON.stringify(d)); delete x.prev; x.tone = x.tone || { bass_db: 0, clarity: 1, denoise: .6 }; fn(x);
+    SFXD.lib.put(x, label + ' (in the app)').then(loadLib).then(function () { return placeDesigns() }).then(function () { toast(d.name + ': ' + label.toLowerCase() + '. Listen again; Undo is there if it was better before.', 'ok', 6000) });
+  }
+  function copyImprove(Sx, Dz, ids) {
+    var items = ids.filter(function (id) { return rv(Dz, id).state === 'fix' }).map(function (id) {
+      var r = rv(Dz, id), ms = Dz.moments.filter(function (m) { return m.design === id });
+      var checks = Sx.cues.filter(function (c) { return ms.some(function (m) { return m.key === c.dmom }) && c.warn }).map(function (c) { return c.warn.replace(/^Check: /, '') });
+      return { design: libGet(id), asks: r.asks, note: r.note, more: r.more, checks: checks.slice(0, 3), uses: ms.map(function (m) { return fmtT(m.time) + ' ' + m.label + ' (' + pathText(m) + ', ' + SFXD.SPACES[m.space].label + ')' }) };
+    });
+    copyText(SFXD.improvePrompt(items), 'Improve prompt R01 is copied (' + plural(items.length, 'sound') + ')', 'Paste it in Sonnet (web search on), then paste the reply with Paste reply at the top.');
   }
   function libraryCard() {
     var lib = LIBLIST || [], Sx = SD.cfg(P), q = h('input', { class: 'input', placeholder: 'Search the library', value: LIBQ, 'aria-label': 'Search the library' });

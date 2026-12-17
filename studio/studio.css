@@ -857,3 +857,13 @@ table.sheet td > div + div { margin-top: 3px; }
 .plan-bar { margin-top: 10px; }
 .opt.on { border-color: rgba(111,191,115,.45); background: rgba(111,191,115,.07); }
 .opt.on .mono { color: var(--ok); }
+
+/* ===== sound design review ===== */
+.dz-review { margin-top: 10px; }
+.dz-rv { padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); border-left: 3px solid var(--line-2); background: rgba(255,255,255,.02); margin-top: 6px; transition: border-color var(--t), background var(--t); }
+.dz-rv.ok { border-left-color: var(--ok); }
+.dz-rv.fix { border-left-color: var(--warn); background: rgba(255,180,107,.04); }
+.dz-fix { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); animation: tabin .25s ease-out both; }
+.dz-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.dz-chips .chip { height: 28px; font-size: 12px; padding: 0 10px; }
+.dz-chips .chip.on { border-color: var(--warn); color: var(--ink); background: rgba(255,180,107,.12); box-shadow: 0 0 0 1px rgba(255,180,107,.25); }
