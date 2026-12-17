@@ -1590,11 +1590,21 @@
         slider('Music volume', 'musicVol', 0, 1, .01, function (v) { return Math.round(v * 100) + '%' }),
         slider('Drop while speaking', 'duckDb', -30, 0, 1, function (v) { return v + ' dB' }),
         slider('Drop speed', 'attack', .03, .6, .01, function (v) { return v.toFixed(2) + ' s' }),
-        slider('Come back speed', 'release', .1, 2, .05, function (v) { return v.toFixed(2) + ' s' }),
+        slider('Come back speed', 'release', .1, 4, .05, function (v) { return v.toFixed(2) + ' s' }),
+        slider('Stay down in pauses', 'hold', 0, 4, .1, function (v) { return v < .05 ? 'off' : 'under ' + v.toFixed(1) + ' s' }),
         slider('Fade in', 'fadeIn', 0, 6, .1, function (v) { return v.toFixed(1) + ' s' }),
         slider('Fade out', 'fadeOut', 0, 8, .1, function (v) { return v.toFixed(1) + ' s' }),
         slider('Effects volume', 'sfxVol', 0, 1.5, .01, function (v) { return Math.round(v * 100) + '%' }),
-        h('div', { class: 'muted', style: { fontSize: '11.5px', marginTop: '10px' } }, 'The final mix is brought to about -14 LUFS, the loudness YouTube plays at, without clipping.')));
+        h('div', { class: 'muted', style: { fontSize: '11.5px', marginTop: '4px' } }, 'The music drops a little before each sentence, stays down through short pauses, and comes back slowly: the listener should hardly notice.'),
+        h('span', { class: 'label', style: { marginTop: '14px', display: 'block' } }, 'The song'),
+        slider('Even out the song', 'level', 0, 1, .05, function (v) { return v < .03 ? 'off' : Math.round(v * 100) + '%' }),
+        h('div', { class: 'row', style: { gap: '12px', marginTop: '10px', flexWrap: 'nowrap' } }, h('span', { style: { width: '150px', flex: 'none', fontSize: '12.5px' } }, 'Clean the song'),
+          seg([{ id: 'on', label: 'Cut rumble and hiss' }, { id: 'off', label: 'Leave as it is' }], Sx.clean !== false ? 'on' : 'off', function (v) { Sx.clean = v === 'on'; save(true).then(render); liveRestart() })),
+        h('div', { class: 'muted', style: { fontSize: '11.5px', marginTop: '6px' } }, 'Even out: loud parts of the song come down and quiet parts come up (gently, up to 9 dB), peaks are caught, and every song starts at the same loudness. The final mix is brought to about -14 LUFS, the loudness YouTube plays at, without clipping.'),
+        h('div', { class: 'row', style: { gap: '8px', marginTop: '12px' } },
+          h('button', { class: 'btn small', title: 'Use these levels for every new video', onclick: function () { SD.setUserDefaults(Sx); render(); toast('Saved as your defaults: new videos start with these levels.', 'ok') } }, icon('check'), 'Set as my defaults'),
+          h('button', { class: 'btn small', disabled: SD.USERDEF ? null : true, title: 'Put your saved levels on this video', onclick: function () { var before = JSON.stringify(Sx); SD.applyUserDefaults(Sx); save(true).then(render); liveRestart(); toast('Your default levels are on this video.', 'ok', 7000, { label: 'Undo', do: function () { Object.assign(Sx, JSON.parse(before)); save(true).then(render); liveRestart() } }) } }, icon('redo'), 'Use my defaults'),
+          SD.USERDEF ? h('span', { class: 'muted', style: { fontSize: '11.5px' } }, 'You have saved defaults.') : null)));
     // preview
     var tm = h('span', { class: 'mono' }, fmtT(SPLAY.t || 0) + ' / ' + fmtT(totalDur())), pbtn = h('button', { class: 'btn primary', onclick: function () { if (SPLAY.on) stopMix(); else startMix() } }, icon(SPLAY.on ? 'pause' : 'play'), SPLAY.on ? 'Pause' : 'Play the mix');
     var seek = h('input', { type: 'range', class: 'range', min: 0, max: Math.max(1, totalDur()), step: .1, value: SPLAY.t || 0, 'aria-label': 'Where to play from' });
@@ -1661,7 +1671,7 @@
       if (!part) return set('s', t); var d = [['s', Math.abs(t - (Sx.musicStart || 0))], ['a', Math.abs(t - r.A)], ['b', Math.abs(t - r.B)]].sort(function (x, y) { return x[1] - y[1] })[0][0]; set(d, t) });
     function hearJoin() { if (!BUF) return; SD.stopOne(); SD.joinPreview(BUF, Sx).then(function (b) { return SD.playOne('join:' + Date.now(), new Blob([FORGE.wav(b)], { type: 'audio/wav' }), Sx.musicVol * 1.6) }).then(function () { toast('Playing the join: 6 s before, the soft overlap, and 6 s after.', 'info') }).catch(function () { toast('The join could not be played.', 'bad') }) }
     function suggest() { if (!BUF) return; var r = SD.suggestLoop(BUF); Sx.loopMode = 'part'; Sx.loopA = r.A; Sx.loopB = r.B; if ((Sx.musicStart || 0) > r.B) Sx.musicStart = 0; save(true).then(render); toast('Suggested: repeat ' + fmtT(r.A) + ' to ' + fmtT(r.B) + ' (a steady part with ends that sound alike). Press Hear the join to check it.', 'ok', 8000) }
-    S.getBlob(P.id + ':music').then(function (b) { if (!b) return; return SD.decode(P.id + ':music', b).then(function (buf) { BUF = buf; return SD.musicInfo(P.id + ':music', b) }).then(function (i) {
+    S.getBlob(P.id + ':music').then(function (b) { if (!b) return; return SD.musicBuf(P, b).then(function (buf) { BUF = buf; return SD.musicInfo(P.id + ':music', b) }).then(function (i) {
       info = i; [sIn, aIn, bIn].forEach(function (x) { x.max = Math.max(1, i.dur) });
       if (part && (Sx.loopA == null || Sx.loopB == null)) { var sg = SD.suggestLoop(BUF); Sx.loopA = sg.A; Sx.loopB = sg.B; save() }
       sIn.value = Sx.musicStart || 0; aIn.value = Sx.loopA || 0; bIn.value = Sx.loopB || i.dur; paintVals(); draw() }) }).catch(function () { note.textContent = 'This music file could not be read. Try an MP3 or WAV.'; note.className = 't-bad' });
@@ -1671,7 +1681,7 @@
       h('div', { style: { marginTop: '8px' } }, seg([{ id: 'whole', label: 'Repeat the whole song' }, { id: 'part', label: 'Repeat a part I choose' }], part ? 'part' : 'whole', function (v) { Sx.loopMode = v; save(true).then(render); liveRestart() })),
       line('Start at', sIn, sV), part ? line('Repeat from', aIn, aV) : null, part ? line('Repeat to', bIn, bV) : null, line('Soft join', xIn, xV), note,
       h('div', { class: 'row', style: { marginTop: '10px', gap: '8px' } },
-        h('button', { class: 'btn small', onclick: function () { S.getBlob(P.id + ':music').then(function (b) { if (b) return SD.playOne(P.id + ':music', b, Sx.musicVol, Sx.musicStart || 0, 12) }).then(function () { toast('Playing 12 s of the song from ' + fmtT(Sx.musicStart || 0) + '.', 'info') }).catch(function () { toast('The music file could not be played.', 'bad') }) } }, icon('play'), 'Hear the start'),
+        h('button', { class: 'btn small', onclick: function () { (BUF ? Promise.resolve().then(function () { var f0 = Math.floor((Sx.musicStart || 0) * BUF.sampleRate), n = Math.min(BUF.length - f0, Math.floor(12 * BUF.sampleRate)), cut = new AudioBuffer({ length: Math.max(1, n), numberOfChannels: BUF.numberOfChannels, sampleRate: BUF.sampleRate }); for (var ch = 0; ch < BUF.numberOfChannels; ch++) cut.copyToChannel(BUF.getChannelData(ch).subarray(f0, f0 + n), ch); return SD.playOne('mstart:' + Date.now(), new Blob([FORGE.wav(cut)], { type: 'audio/wav' }), Sx.musicVol * 2) }) : S.getBlob(P.id + ':music').then(function (b) { if (b) return SD.playOne(P.id + ':music', b, Sx.musicVol, Sx.musicStart || 0, 12) })).then(function () { toast('Playing 12 s of the song from ' + fmtT(Sx.musicStart || 0) + '.', 'info') }).catch(function () { toast('The music file could not be played.', 'bad') }) } }, icon('play'), 'Hear the start'),
         h('button', { class: 'btn small', title: 'Hear one repeat: 6 s before the join, the overlap, 6 s after', onclick: hearJoin }, icon('wave'), 'Hear the join'),
         h('button', { class: 'btn small', title: 'Let the app pick a steady part of the song to repeat', onclick: suggest }, icon('spark'), 'Suggest a part'),
         h('button', { class: 'btn small', onclick: function () { SD.stopOne() } }, icon('stop'), 'Stop')));

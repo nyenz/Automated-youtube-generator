@@ -11,7 +11,12 @@
   SD.fsKey = function () { return get('studio.freesoundKey', '') };
   SD.setFsKey = function (k) { set('studio.freesoundKey', String(k || '').trim()) };
 
-  SD.defaults = function () { return { music: null, musicVol: 0.35, musicStart: 0, duckDb: -14, attack: .12, release: .45, fadeIn: 1.5, fadeOut: 2.5, density: 'few', loopMode: 'whole', loopA: null, loopB: null, xfade: 4, narrVol: 1, sfxVol: 0.8, cues: [], useHits: true, useWhips: true, listen: { voice: true, music: true, sfx: true } } };
+  /* your own defaults (Set as my defaults) win over the app's */
+  SD.USERDEF = null; try { SD.USERDEF = JSON.parse(localStorage.getItem('studio.soundDefaults') || 'null') } catch (e) { }
+  SD.DEFKEYS = ['musicVol', 'duckDb', 'attack', 'release', 'hold', 'fadeIn', 'fadeOut', 'sfxVol', 'narrVol', 'level', 'clean', 'xfade', 'density'];
+  SD.setUserDefaults = function (S) { var o = {}; SD.DEFKEYS.forEach(function (k) { if (S[k] !== undefined) o[k] = S[k] }); SD.USERDEF = o; try { localStorage.setItem('studio.soundDefaults', JSON.stringify(o)) } catch (e) { } if (window.STORE && STORE.setting) STORE.setting('soundDefaults', o).catch(function () { }); return o };
+  SD.applyUserDefaults = function (S) { var u = SD.USERDEF || {}; SD.DEFKEYS.forEach(function (k) { if (u[k] !== undefined) S[k] = u[k] }); return S };
+  SD.defaults = function () { return Object.assign({ music: null, musicVol: 0.35, musicStart: 0, duckDb: -10, attack: .3, release: 1.5, hold: 1.5, level: .6, clean: true, fadeIn: 1.5, fadeOut: 2.5, density: 'few', loopMode: 'whole', loopA: null, loopB: null, xfade: 4, narrVol: 1, sfxVol: 0.8, cues: [], useHits: true, useWhips: true, listen: { voice: true, music: true, sfx: true } }, SD.USERDEF || {}) };
   SD.cfg = function (P) { // fills missing settings in place: the same object stays in use, so a change made while playing is never lost
     var d = SD.defaults(); if (!P.sound) P.sound = {}; Object.keys(d).forEach(function (k) { if (P.sound[k] === undefined) P.sound[k] = d[k] }); return P.sound };
 
@@ -21,20 +26,59 @@
     map.forEach(function (m) { var l = out[out.length - 1]; if (l && m[0] - l[1] < .6) l[1] = m[1]; else out.push([m[0], m[1]]) });
     return out;
   };
-  function applyMusicGain(g, P, dur, t0, base) { // schedule the duck on a gain node; t0 = video time at context time `base`
-    var S = SD.cfg(P), v = S.musicVol, low = v * Math.pow(10, S.duckDb / 20), at = function (t) { return base + (t - t0) };
-    var speaking = SD.speech(P).some(function (r) { return t0 >= r[0] && t0 < r[1] });
-    var start = Math.min(v, t0 < S.fadeIn ? v * t0 / S.fadeIn : v);
-    g.gain.cancelScheduledValues(base); g.gain.setValueAtTime(speaking ? low : start, base);
-    if (t0 < S.fadeIn && !speaking) g.gain.linearRampToValueAtTime(v, at(S.fadeIn));
-    SD.speech(P).forEach(function (r) {
-      if (r[1] + S.release < t0) return;
-      var a = Math.max(t0, r[0] - S.attack), b = Math.max(t0, r[1]);
-      if (r[0] > t0) { g.gain.setValueAtTime(g.gain.value, at(a)); g.gain.setTargetAtTime(low, at(a), S.attack / 3) }
-      g.gain.setTargetAtTime(v, at(b), S.release / 3);
-    });
-    var fo = Math.max(t0, dur - S.fadeOut); g.gain.setTargetAtTime(0, at(fo), S.fadeOut / 3);
+  /* the music level over the whole video, worked out in one go: down under speech, staying down through short pauses
+     ("hold"), moving smoothly in decibels (attack / release), with the fade in and fade out on top. No jumps, no pumping. */
+  SD.duckCurve = function (P, dur, step) {
+    var S = SD.cfg(P), st = step || .02, n = Math.max(2, Math.ceil(dur / st) + 1), out = new Float32Array(n), hold = S.hold == null ? 1.5 : +S.hold;
+    var reg = []; SD.speech(P).forEach(function (r) { var l = reg[reg.length - 1]; if (l && r[0] - l[1] < hold) l[1] = r[1]; else reg.push([r[0], r[1]]) });
+    var k = 0, db = 0, aT = Math.max(.02, +S.attack || .3), rT = Math.max(.05, +S.release || 1.5), lead = Math.min(aT, .6);
+    var aC = 1 - Math.exp(-st / (aT / 3)), rC = 1 - Math.exp(-st / (rT / 3)), v = S.musicVol, fi = Math.max(.01, S.fadeIn), fo = Math.max(.01, S.fadeOut);
+    for (var i = 0; i < n; i++) {
+      var t = i * st; while (k < reg.length && reg[k][1] < t) k++;
+      var down = k < reg.length && t >= reg[k][0] - lead && t <= reg[k][1], tgt = down ? S.duckDb : 0;
+      db += (tgt - db) * (tgt < db ? aC : rC);
+      var env = Math.min(1, t / fi, Math.max(0, (dur - t) / fo));
+      out[i] = v * Math.pow(10, db / 20) * Math.max(0, env);
+    }
+    return { curve: out, step: st, regions: reg };
+  };
+  function applyMusicGain(g, P, dur, t0, base) { // t0 = video time at context time `base`
+    var c = SD.duckCurve(P, dur), i0 = Math.max(0, Math.min(c.curve.length - 2, Math.floor(t0 / c.step))), part = c.curve.slice(i0);
+    g.gain.cancelScheduledValues(base); g.gain.setValueAtTime(part[0], base);
+    if (part.length > 1) try { g.gain.setValueCurveAtTime(part, base + .001, Math.max(.05, dur - i0 * c.step)) } catch (e) { g.gain.value = part[0] }
   }
+
+  /* ---------- the song itself: clean (cut rumble and hiss), level (loud parts down, quiet parts up, gently), and no peaks ---------- */
+  var PREP = {};
+  SD.prepMusic = function (key, buf, S) {
+    var amt = Math.max(0, Math.min(1, S.level == null ? .6 : +S.level)), clean = S.clean !== false, k = key + '|' + amt + '|' + clean;
+    if (!amt && !clean) return Promise.resolve(buf);
+    if (PREP[k]) return PREP[k];
+    var ch = buf.numberOfChannels, sr = buf.sampleRate, off = new OfflineAudioContext(ch, buf.length, sr), src = off.createBufferSource(), node = src; src.buffer = buf;
+    if (clean) { var hp = off.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 32; hp.Q.value = .7; var lp = off.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 15000; lp.Q.value = .5; var hs = off.createBiquadFilter(); hs.type = 'highshelf'; hs.frequency.value = 9000; hs.gain.value = -2; node.connect(hp); hp.connect(lp); lp.connect(hs); node = hs }
+    node.connect(off.destination); src.start(0);
+    PREP[k] = off.startRendering().then(function (b) {
+      var d = [], c, i, j, N = b.length; for (c = 0; c < ch; c++) d.push(b.getChannelData(c));
+      var blk = Math.round(sr * .05), nb = Math.ceil(N / blk), e = new Float32Array(nb);
+      for (j = 0; j < nb; j++) { var a = 0, s0 = j * blk, s1 = Math.min(N, s0 + blk); for (i = s0; i < s1; i += 2) for (c = 0; c < ch; c++) a += d[c][i] * d[c][i]; e[j] = a / Math.max(1, (s1 - s0) / 2 * ch) }
+      // loudness over about 1.5 s, the song's usual level, and a gentle gain toward it (at most 9 dB either way)
+      var W = 15, lv = new Float32Array(nb);
+      for (j = 0; j < nb; j++) { var sum = 0, cnt = 0; for (var q = Math.max(0, j - W); q <= Math.min(nb - 1, j + W); q++) { sum += e[q]; cnt++ } lv[j] = sum / cnt }
+      var dbs = []; for (j = 0; j < nb; j++) if (lv[j] > 1e-7) dbs.push(10 * Math.log10(lv[j])); dbs.sort(function (x, y) { return x - y });
+      var med = dbs.length ? dbs[Math.floor(dbs.length * .6)] : -20, gdb = new Float32Array(nb), sm = 0, sc = 1 - Math.exp(-1 / 10);
+      for (j = 0; j < nb; j++) { var L = lv[j] > 1e-7 ? 10 * Math.log10(lv[j]) : med - 40, want = L < med - 30 ? 0 : Math.max(-9, Math.min(9, (med - L) * amt)); sm += (want - sm) * sc; gdb[j] = sm }
+      var norm = Math.pow(10, (-20 - med) / 20);   // the song brought to about -20 dB, so Music volume means the same for every song
+      for (j = 0; j < nb; j++) { var g0 = Math.pow(10, gdb[j] / 20) * norm, g1 = Math.pow(10, gdb[Math.min(nb - 1, j + 1)] / 20) * norm, s0b = j * blk, s1b = Math.min(N, s0b + blk);
+        for (i = s0b; i < s1b; i++) { var g = g0 + (g1 - g0) * (i - s0b) / blk; for (c = 0; c < ch; c++) d[c][i] *= g } }
+      // peaks: a soft limiter (looks 5 ms ahead, lets go over 150 ms)
+      var la = Math.round(sr * .005), rel = 1 - Math.exp(-1 / (sr * .15)), gl = 1, lim = .89;
+      for (i = 0; i < N; i++) { var pk = 0, ia = Math.min(N - 1, i + la); for (c = 0; c < ch; c++) pk = Math.max(pk, Math.abs(d[c][ia])); var need = pk > lim ? lim / pk : 1; if (need < gl) gl = need; else gl += (1 - gl) * rel; for (c = 0; c < ch; c++) d[c][i] *= gl }
+      return b;
+    });
+    return PREP[k];
+  };
+  function musicBuf(P, blob) { var S = SD.cfg(P); return SD.decode(P.id + ':music', blob).then(function (b) { return SD.prepMusic(P.id + ':music:' + blob.size, b, S) }) }
+  SD.musicBuf = musicBuf;
 
   /* ---------- cues ---------- */
   var LIB = {
@@ -318,7 +362,7 @@
   /* the whole soundtrack as one buffer (for the MP4); blobs: { narr, music, sfx: {cueId: blob} } */
   SD.mix = function (P, dur, blobs) {
     var S = SD.cfg(P);
-    return Promise.all([blobs.narr ? SD.decode(P.id + ':narr', blobs.narr) : null, blobs.music ? SD.decode(P.id + ':music', blobs.music) : null].concat(S.cues.map(function (c) { var b = blobs.sfx && blobs.sfx[c.id]; return b ? SD.decode(P.id + ':sfx:' + c.id + ':' + (c.pickKey || ''), b) : null })))
+    return Promise.all([blobs.narr ? SD.decode(P.id + ':narr', blobs.narr) : null, blobs.music ? musicBuf(P, blobs.music) : null].concat(S.cues.map(function (c) { var b = blobs.sfx && blobs.sfx[c.id]; return b ? SD.decode(P.id + ':sfx:' + c.id + ':' + (c.pickKey || ''), b) : null })))
       .then(function (bufs) {
         var off = new OfflineAudioContext(2, Math.ceil(dur * 48000), 48000);
         if (bufs[0]) { var n = off.createBufferSource(), ng = off.createGain(); ng.gain.value = S.narrVol; n.buffer = bufs[0]; n.connect(ng); ng.connect(off.destination); n.start(0) }
@@ -334,7 +378,7 @@
     var L = layers || { voice: true, music: true, sfx: true }; blobs = { narr: L.voice ? blobs.narr : null, music: L.music ? blobs.music : null, sfx: L.sfx ? blobs.sfx : {} };
     var S = SD.cfg(P), ctx = new (window.AudioContext || window.webkitAudioContext)(), live = { ctx: ctx, srcs: [], t0: t0, base: 0 };
     LIVE = live;
-    return Promise.all([blobs.narr ? SD.decode(P.id + ':narr', blobs.narr) : null, blobs.music ? SD.decode(P.id + ':music', blobs.music) : null].concat(S.cues.map(function (c) { var b = blobs.sfx && blobs.sfx[c.id]; return b ? SD.decode(P.id + ':sfx:' + c.id + ':' + (c.pickKey || ''), b) : null })))
+    return Promise.all([blobs.narr ? SD.decode(P.id + ':narr', blobs.narr) : null, blobs.music ? musicBuf(P, blobs.music) : null].concat(S.cues.map(function (c) { var b = blobs.sfx && blobs.sfx[c.id]; return b ? SD.decode(P.id + ':sfx:' + c.id + ':' + (c.pickKey || ''), b) : null })))
       .then(function (bufs) {
         if (LIVE !== live) return live;
         var base = ctx.currentTime + .08; live.base = base;
