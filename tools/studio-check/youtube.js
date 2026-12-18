@@ -2,7 +2,7 @@
 // upload with progress, thumbnail, playlist found or made, privacy, a second upload asks first, failures are shown plainly.
 const { chromium } = require('playwright'); const SP=process.argv[2]; const fs=require('fs');
 const R=[]; const ok=(c,m)=>{R.push((c?'PASS ':'FAIL ')+m); if(!c) console.log('FAIL '+m)};
-(async()=>{const b=await chromium.launch();const ctx=await b.newContext({viewport:{width:1366,height:800}});const p=await ctx.newPage();
+(async()=>{const b=await chromium.launch();const ctx=await b.newContext({viewport:{width:1366,height:800}});await ctx.addInitScript(()=>{try{localStorage.setItem('studio.defaultFormat','single')}catch(e){}});const p=await ctx.newPage();
 const errs=[];p.on('pageerror',e=>errs.push(e.message));
 const clear=()=>p.evaluate(()=>document.querySelectorAll('.toast').forEach(t=>t.remove()));const toasts=()=>p.locator('.toast').allInnerTexts().then(a=>a.join('|'));
 const proj=()=>p.evaluate(()=>STORE.list().then(a=>a.filter(x=>x.name==='Tube')[0]));
@@ -22,7 +22,7 @@ await p.fill('textarea',fs.readFileSync(SP+'/script-long.txt','utf8'));await p.s
 // a thumbnail picture and an upload package
 await p.evaluate(()=>STORE.list().then(a=>{const P=a.filter(x=>x.name==='Tube')[0];const c=document.createElement('canvas');c.width=320;c.height=180;c.getContext('2d').fillRect(0,0,320,180);return new Promise(r=>c.toBlob(r)).then(bl=>STORE.putBlob(P.id+':thumb:1',bl)).then(()=>{P.thumbs={concepts:[{n:1,name:'Ice',has:true}]};return STORE.put(P)})}));
 const pid=(await proj()).id;await p.goto('http://localhost:8125/#/'+pid+'/export');await p.reload();await p.waitForTimeout(2500);await p.screenshot({path:SP+'/yt0.png'});
-await p.click('.ws-tabs button:has-text("Upload")');await p.waitForTimeout(500);
+await p.click('.side .stage:has-text("Thumbnails")');await p.waitForTimeout(500);
 ok(await p.locator('.yt-card').count()===1,'Upload has a Send to YouTube card');
 await p.click('.yt-card button:has-text("How to set it up")');await p.waitForTimeout(300);
 ok(await p.locator('.yt-step').count()===8&&/nyenz\.github\.io/.test(await p.locator('.modal').innerText()),'the set-up guide has 8 steps, with the exact address to type');
@@ -30,7 +30,7 @@ await p.click('.modal .x');
 await p.fill('input[aria-label="YouTube client ID"]','my password 123');await clear();await p.click('.yt-card button:has-text("Connect")');await p.waitForTimeout(300);
 ok(/not a client ID/.test(await toasts())&&!(await p.evaluate(()=>localStorage.getItem('studio.ytClient'))),'a wrong client ID is refused and not kept');
 await p.evaluate(()=>YOUTUBE._fake('tok',{id:'UC1',title:'world niches'}));
-await p.click('.ws-tabs button:has-text("Export")');await p.waitForTimeout(200);await p.click('.ws-tabs button:has-text("Upload")');await p.waitForTimeout(300);
+await p.click('.side .stage:has-text("Sound")');await p.waitForTimeout(300);await p.click('.side .stage:has-text("Thumbnails")');await p.waitForTimeout(300);
 ok(/world niches/.test(await p.locator('.yt-card').innerText())&&/upload package above/.test(await p.locator('.yt-card').innerText()),'connected: the channel name shows, and it asks for the upload package first');
 await p.click('.ws-card button:has-text("Paste package")');await p.fill('.modal textarea','```json\n'+JSON.stringify({titles:[{title:'He Was Dead for 66 Minutes Under the Ice',angle:'story'}],best:1,description:'A boy fell through the ice.\nDoctors refused to give up.\n#medicine #survival',hashtags:['#medicine','#survival'],tags:['cold water drowning','hypothermia','miracle'],playlist:'Medical Miracles',pinned_comment:'Would you have kept going?',category:'Education'})+'\n```');
 await p.click('.modal .btn.primary');await p.waitForTimeout(600);if(await p.locator('.veil').count())await p.click('.modal .x');await p.waitForTimeout(300);

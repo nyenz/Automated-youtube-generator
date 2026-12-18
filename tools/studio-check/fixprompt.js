@@ -2,7 +2,7 @@
 // the answer with problems and the problems; random text or another prompt's reply is rejected (nothing saved, no fix offered).
 const { chromium } = require('playwright'); const SP=process.argv[2]; const fs=require('fs');
 const R=[]; const ok=(c,m)=>{R.push((c?'PASS ':'FAIL ')+m); if(!c) console.log('FAIL '+m)};
-(async()=>{const b=await chromium.launch();const ctx=await b.newContext({viewport:{width:1366,height:860},permissions:['clipboard-read','clipboard-write']});const p=await ctx.newPage();
+(async()=>{const b=await chromium.launch();const ctx=await b.newContext({viewport:{width:1366,height:860},permissions:['clipboard-read','clipboard-write']});await ctx.addInitScript(()=>{try{localStorage.setItem('studio.defaultFormat','single')}catch(e){}});const p=await ctx.newPage();
 const errs=[];p.on('pageerror',e=>errs.push(e.message));
 const clear=()=>p.evaluate(()=>document.querySelectorAll('.toast').forEach(t=>t.remove()));const clip=async()=>{await p.waitForTimeout(1300);return p.evaluate(()=>navigator.clipboard.readText())};
 const proj=()=>p.evaluate(()=>STORE.list().then(a=>a.filter(x=>x.name==='Fix')[0]));

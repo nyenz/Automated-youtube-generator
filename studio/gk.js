@@ -43,7 +43,23 @@
     });
     ['continuity', 'chapters', 'places', 'assets_info', 'cast_info', 'state', 'arcs', 'world', 'effects', 'shots'].forEach(function (k) { if (mp[k] != null) base[k] = mp[k] });
     if (!mp.parts) base.todo = 'Run MODE: PROJECT to fill in place, time, moods, cast, assets, joins and beats for every part. The times and words are already final.';
+    if (P.shared && P.shared.names) G.twinAlias(base, P.shared.names);
     return base;
+  };
+  /* a twin's plan uses the other version's names: "palace gate" in the short = "palace-gate-doors" drawn for the long, so nothing is drawn twice */
+  function nkey(n) { return String(n || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(' ').map(function (w) { return w.length > 3 ? w.replace(/([^s])s$/, '$1').replace(/e$/, '') : w }).filter(Boolean) }
+  G.aliasName = function (name, list) {
+    if (!list || !list.length || list.indexOf(name) >= 0) return name;
+    var a = nkey(name), best = null, bs = 0;
+    list.forEach(function (n) { var b = nkey(n); if (a.join(' ') === b.join(' ')) { best = n; bs = 9; return } var hit = a.filter(function (w) { return b.indexOf(w) >= 0 }).length, sc = hit / Math.max(a.length, b.length); if (sc > bs) { bs = sc; best = n } });
+    return bs >= .6 ? best : name;
+  };
+  G.twinAlias = function (plan, names) {
+    var map = {};
+    function al(list, kind) { return (list || []).map(function (n) { var m = G.aliasName(n, names[kind]); if (m !== n) map[n] = m; return m }).filter(function (n, i, arr) { return arr.indexOf(n) === i }) }
+    plan.parts.forEach(function (p) { if (p.assets) p.assets = al(p.assets, 'assets'); if (p.cast) p.cast = al(p.cast, 'cast') });
+    ['assets_info', 'cast_info'].forEach(function (k) { var o = plan[k]; if (!o) return; Object.keys(o).forEach(function (n) { if (map[n] && !o[map[n]]) { o[map[n]] = o[n]; delete o[n] } }) });
+    plan.aliases = map; return plan;
   };
 
   /* ---------- the file ---------- */

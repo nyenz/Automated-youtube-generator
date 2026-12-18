@@ -2,7 +2,7 @@
 // "copied" marks and a short history so nothing is copied twice by mistake, the prompt preview, keys, and lists that keep their place.
 const { chromium } = require('playwright'); const SP=process.argv[2]; const fs=require('fs');
 const R=[]; const ok=(c,m)=>{R.push((c?'PASS ':'FAIL ')+m); if(!c) console.log('FAIL '+m)};
-(async()=>{const b=await chromium.launch();const ctx=await b.newContext({viewport:{width:1366,height:720},permissions:['clipboard-read','clipboard-write']});const p=await ctx.newPage();
+(async()=>{const b=await chromium.launch();const ctx=await b.newContext({viewport:{width:1366,height:720},permissions:['clipboard-read','clipboard-write']});await ctx.addInitScript(()=>{try{localStorage.setItem('studio.defaultFormat','single')}catch(e){}});const p=await ctx.newPage();
 const errs=[];p.on('pageerror',e=>errs.push(e.message));
 const clear=()=>p.evaluate(()=>document.querySelectorAll('.toast').forEach(t=>t.remove()));const toasts=()=>p.locator('.toast').allInnerTexts().then(a=>a.join('|'));
 const setClip=t=>p.evaluate(t=>navigator.clipboard.writeText(t),t);const getClip=()=>p.evaluate(()=>navigator.clipboard.readText());

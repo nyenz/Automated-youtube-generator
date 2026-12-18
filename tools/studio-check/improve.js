@@ -1,7 +1,7 @@
 // Stage 7, Watch & improve: player, timeline, problem finder, improve prompts (I01...), before/after report, keep/undo, review R01, fit and phone.
 const { chromium } = require('playwright'); const SP=process.argv[2]; const fs=require('fs');
 const R=[]; const ok=(c,m)=>{R.push((c?'PASS ':'FAIL ')+m); if(!c) console.log('FAIL '+m)};
-(async()=>{const b=await chromium.launch({args:['--autoplay-policy=no-user-gesture-required']});const ctx=await b.newContext({viewport:{width:1366,height:720},permissions:['clipboard-read','clipboard-write']});const p=await ctx.newPage();
+(async()=>{const b=await chromium.launch({args:['--autoplay-policy=no-user-gesture-required']});const ctx=await b.newContext({viewport:{width:1366,height:720},permissions:['clipboard-read','clipboard-write']});await ctx.addInitScript(()=>{try{localStorage.setItem('studio.defaultFormat','single')}catch(e){}});const p=await ctx.newPage();
 const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error'&&!/ERR_TUNNEL|fonts|404|ERR_INTERNET/.test(m.text()))errs.push(m.text())});
 const shot=n=>p.screenshot({path:SP+'/w-'+n+'.png'});
 const clipRaw=async()=>{await p.waitForTimeout(1200);return p.evaluate(()=>navigator.clipboard.readText())};
@@ -63,7 +63,7 @@ await shot('2-issues');
 await p.click('.ws-cell >> nth=0');await p.waitForTimeout(300);await p.keyboard.press('Home');await p.waitForTimeout(400);
 await p.click('.ws-tabs button:has-text("Improve")');await p.waitForTimeout(400);
 ok(/S01/.test(await p.locator('.ws-moment').innerText())&&/“/.test(await p.locator('.ws-quote').innerText()),'Improve shows the moment and its words');
-ok(await p.locator('.ws-types .chip').count()===10,'ten kinds of improvement');
+ok(await p.locator('.ws-types .chip').count()===14,'fourteen kinds of improvement');
 await p.click('.ws-types .chip:has-text("Faces and acting")');await p.click('.ws-types .chip:has-text("Special shot")');await p.waitForTimeout(200);
 await p.click('.ws-shot .btn');await p.click('.menu button:has-text("X-ray")');await p.waitForTimeout(200);ok(/X-ray/.test(await p.locator('.ws-shot').innerText()),'special shot can be picked');
 await p.click('text=checks that go into the prompt');await p.waitForTimeout(200);ok((await p.locator('.ws-body .howbox li').count())>=10,'the checks of the chosen kinds can be seen');
@@ -117,8 +117,22 @@ ok(await p.evaluate(()=>STORE.list().then(a=>!(a[0].improved||[]).some(x=>x.id==
 await p.click('.ws-tabs button:has-text("Changes")');await p.waitForTimeout(300);ok(/Undone/.test(await p.locator('.ws-change').first().innerText()),'Changes shows I01 undone');
 // export and upload tabs
 await p.click('.ws-tabs button:has-text("Export")');await p.waitForTimeout(300);ok(await p.locator('button:has-text("Make the MP4")').count()===1,'Export tab: Make the MP4');
-await p.click('.ws-tabs button:has-text("Upload")');await p.waitForTimeout(300);ok(await p.locator('.card:has-text("Upload package")').count()===1,'Upload tab: the upload package');
+await p.click('.side .stage:has-text("Thumbnails")');await p.waitForTimeout(300);ok(await p.locator('.card:has-text("Upload package")').count()===1,'Upload tab: the upload package');
 const fit2=await p.evaluate(()=>{const m=document.querySelector('.main');return [m.scrollHeight,m.clientHeight]});ok(fit2[0]<=fit2[1]+2,'still fits with every tab');
+// copy mode: every part in one list, new kinds of improvement
+await p.click('.side .stage:has-text("Watch")');await p.waitForTimeout(1500);await p.click('.ws-tabs button:has-text("Improve")');await p.waitForTimeout(300);
+const kinds=await p.locator('.ws-types').innerText();ok(/Asset detail/.test(kinds)&&/Camera move/.test(kinds)&&/Character action/.test(kinds)&&/Camera angle and variety/.test(kinds),'new kinds: asset detail, camera move, character action, camera angle');
+await p.click('.ws-mode .seg button:has-text("Copy mode")');await p.waitForTimeout(300);
+const nParts=await p.evaluate(()=>STORE.list().then(a=>(a[0].plan||{parts:[]}).parts.length));
+ok(await p.locator('.ws-cmr').count()===nParts&&nParts>0,'copy mode lists every part ('+nParts+')');
+await p.click('.ws-types button:has-text("Character action")');await p.click('.ws-types button:has-text("Camera angle")');await p.waitForTimeout(200);
+const row=p.locator('.ws-cmr').first();const btn=row.locator('button:has-text("Copy")').first();
+if(await btn.count()){await btn.click();await p.waitForTimeout(1200);const cp=await p.evaluate(()=>navigator.clipboard.readText());
+  ok(/MODE: IMPROVE/.test(cp)&&/hands doing it are on screen/.test(cp)&&/over-the-shoulder/.test(cp),'Copy in copy mode: the prompt carries the action and angle checks');
+  ok(/Waiting for the reply/.test(await row.innerText())&&await row.locator('button:has-text("Paste I")').count()===1,'the row now waits for its reply, with Paste');
+  ok(await p.locator('.ws-mode .seg button.on:has-text("Copy mode"), .ws-mode .seg button[aria-pressed=true]:has-text("Copy mode")').count()>=1||/Every part in one list/.test(await p.locator('.ws-mode').innerText()),'it stays in copy mode after copying');}
+else ok(/Compare|kept|undone|not built/.test(await row.innerText()),'first row shows its state');
+await p.click('.ws-mode .seg button:has-text("One moment")');await p.waitForTimeout(200);
 // phone
 await p.setViewportSize({width:390,height:844});await p.waitForTimeout(900);
 ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1&&[...document.querySelectorAll('.page *')].every(e=>e.getBoundingClientRect().right<=innerWidth+1||e.closest('.scrollbox,.scroller,.tabs,.side,.jt-body,.chips'))),'phone 390 px: nothing spills sideways');

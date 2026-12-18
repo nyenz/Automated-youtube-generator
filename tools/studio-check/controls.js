@@ -1,6 +1,6 @@
 const { chromium } = require('playwright'); const SP=process.argv[2]; const fs=require('fs');
 const R=[]; const ok=(c,m)=>{R.push((c?'PASS ':'FAIL ')+m)};
-(async()=>{const b=await chromium.launch({args:['--autoplay-policy=no-user-gesture-required']});const p=await b.newPage({viewport:{width:1366,height:720}});
+(async()=>{const b=await chromium.launch({args:['--autoplay-policy=no-user-gesture-required']});const p=await b.newPage({viewport:{width:1366,height:720}});await p.addInitScript(()=>{try{localStorage.setItem('studio.defaultFormat','single')}catch(e){}});
 const errs=[];p.on('pageerror',e=>errs.push(e.message));
 await p.goto('http://localhost:8125/');await p.waitForTimeout(800);
 await p.click('.newcard');await p.fill('.modal input','Controls');await p.press('.modal input','Enter');await p.waitForTimeout(800);

@@ -80,8 +80,8 @@
     { id: 'prompts', t: 'Prompts', s: 'Plan, assets, scenes' },
     { id: 'pick', t: 'Pick the best', s: 'A/B and the critic' },
     { id: 'sound', t: 'Sound', s: 'Music and effects' },
-    { id: 'thumbs', t: 'Thumbnails', s: 'Three designs' },
-    { id: 'export', t: 'Watch & improve', s: 'Improve, MP4, upload' }
+    { id: 'export', t: 'Watch & improve', s: 'Improve and the MP4' },
+    { id: 'thumbs', t: 'Thumbnails & upload', s: 'Thumbnail, YouTube' }
   ];
   var ALL = [], P = null, STAGE = 'style', HOMETAB = 'videos', AUDIOTAB = 'inputs', SELPART = 0, SELWORD = -1, PREVIEW = null, INSTALL = null;
   var AUDIOEL = new Audio(), AUDIOURL = '', PLAYEND = null, RAF = 0, BUSY = false, PROG = { msg: '', f: null };
@@ -235,7 +235,8 @@
     modal({ title: 'New video', body: h('div', null, h('p', { class: 'muted', style: { margin: '0 0 12px', fontSize: '13px' } }, 'Give it a name. You can change it later.'), h('label', { class: 'label' }, 'Name'), inp),
       actions: [{ label: 'Create', primary: true, do: function () {
         var name = inp.value.trim(); if (!name) { inp.classList.remove('field-bad'); void inp.offsetWidth; inp.classList.add('field-bad'); inp.focus(); return false }
-        var p = { id: S.newId(), name: name, created: Date.now(), style: 'gilded', format: 'short', script: '', cuts: [] };
+        var both = (function () { try { return localStorage.getItem('studio.defaultFormat') !== 'single' } catch (e) { return true } })();
+        var p = { id: S.newId(), name: name, created: Date.now(), style: 'gilded', format: both ? 'long' : 'short', script: '', cuts: [], wantBoth: both, write: both ? { words: window.SCRIPTW ? window.SCRIPTW.defaultWords('long') : 1296 } : undefined };
         S.put(p).then(function () { ALL.push(p); toast('Created "' + name + '". Now pick its style.', 'ok'); go(p.id + '/style') });
       } }] });
     inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') inp.closest('.modal').querySelector('.btn.primary').click() });
@@ -325,7 +326,9 @@
     var cur = window.styleById(P.style), prev = window.styleById(PREVIEW || P.style), main = ST[0], aside = ST.slice(1);
     var asideOpen = !main || prev.id !== main.id || P.style !== main.id;
     function useStyle(s) {
-      function apply() { P.style = s.id; P.styleChosen = true; PREVIEW = s.id; save(true).then(function () { toast('Style set to ' + s.name + '.', 'ok'); go(P.id + '/audio') }) }
+      function apply() { P.style = s.id; P.styleChosen = true; PREVIEW = s.id;
+        var mk = P.wantBoth && !twinOf(P) ? createTwin(P).then(function (c) { P.both = true; c.both = true; P.wantBoth = false; (P.write = P.write || {}).fmtSet = true; return S.put(c) }) : Promise.resolve();
+        mk.then(function () { return save(true) }).then(function () { toast('Style set to ' + s.name + '.' + (P.both ? ' This video is made two ways: long and short, sharing everything.' : ''), 'ok', 6000); go(P.id + '/audio') }) }
       if (s.ready) return apply();
       modal({ title: s.name + ' is kept aside', body: h('p', { style: { fontSize: '13px', color: 'var(--ink-2)' } }, s.name + ' is not finished. Script & audio will work, but the next stages (prompts, assets, scenes) are built for Gilded only for now.'),
         actions: [{ label: 'Use ' + s.name + ' anyway', do: apply }, { label: 'Keep Gilded', primary: true, do: function () { PREVIEW = 'gilded'; render() } }] });
@@ -1572,8 +1575,14 @@
   var SPLAY = { on: false, raf: 0 };
   function soundPage() {
     var nt = needTiming(); if (nt) return h('div', { class: 'page' }, pageHead(5, 'Sound', 'Music and sound effects.'), nt);
+    var tw = twinOf(P), twHas = tw && tw.timing && tw.sound && ((tw.sound.cues || []).length || tw.sound.music || (tw.sound.design && (tw.sound.design.moments || []).length));
+    var mine = P.sound && ((P.sound.cues || []).length || P.sound.music || (P.sound.design && (P.sound.design.moments || []).length));
+    if (twHas && !mine && !P.soundTwinAsked) { P.soundTwinAsked = true; twinSounds(tw, true) }
     var Sx = SD.cfg(P);
     var pg = h('div', { class: 'page fit' }, pageHead(5, 'Sound', 'Optional. Background music that drops while the narrator speaks, and sound effects on the right moments.'));
+    if (twHas) { var tf = Sx.twinFrom;
+      pg.appendChild(h('div', { class: 'twin-line row' }, icon('copy'), h('span', null, tf ? ['2-for-1: the sounds come from ', h('b', null, tw.name), ' · ' + plural(tf.kept, 'sound') + ' moved onto this version\u2019s words' + (tf.dropped ? ', ' + tf.dropped + ' left out (not said here)' : '') + '. Music and settings are the same.'] : ['The ', h('b', null, tw.name), ' version has sounds you can reuse here.']), h('div', { class: 'grow' }),
+        h('button', { class: 'btn small', title: 'Copy the music, sound effects and sound designs again from the other version (yours are kept in History)', onclick: function () { twinSounds(tw, false) } }, icon('copy'), tf ? 'Copy again' : 'Use its sounds'))) }
     var mfile = h('input', { type: 'file', accept: 'audio/*', class: 'hidden-file' });
     mfile.addEventListener('change', function () { var f = mfile.files[0]; if (!f) return; S.putBlob(P.id + ':music', f).then(function () { SD.forget(P.id + ':music'); Sx.music = { name: f.name, size: f.size }; save(true).then(render); toast('Music added: ' + f.name + '.', 'ok') }) });
     function slider(label, key, min, max, step, fmt) {
@@ -1634,7 +1643,7 @@
     if (LASTSNDTAB !== SNDTAB + P.id) { leftCard.classList.add('tabpane'); LASTSNDTAB = SNDTAB + P.id }
     var kk = 'snd-' + SNDTAB + (SNDTAB === 'design' && DCOPY ? '-copy' : ''); leftCard.setAttribute('data-keep', kk); leftCard.addEventListener('scroll', function () { SCROLLS[kk] = leftCard.scrollTop });
     pg.appendChild(h('div', { class: 'cols fill fitcols' }, leftCard, preview));
-    pg.appendChild(nextBar({ label: stageNames().t, go: 'pick' }, { label: 'Next: Thumbnails', go: 'thumbs' }));
+    pg.appendChild(nextBar({ label: stageNames().t, go: 'pick' }, { label: 'Next: Watch & improve', go: 'export' }));
     setTimeout(autoSound, 300);
     return pg;
   }
@@ -1801,6 +1810,18 @@
     }).catch(function (e) { c.err = 'Could not build this sound: ' + (e && e.message || 'unknown problem'); return false });
   }
   /* put every planned moment whose design is in the library on the timeline (only what changed is built again) */
+  /* 2-for-1: bring the other version's music, effects, designs and settings here, moved onto this version's words */
+  function twinSounds(tw, auto) {
+    var r = SD.mapTwin(tw, P), pid = P.id, before = P.sound ? JSON.parse(JSON.stringify(P.sound)) : null;
+    if (P.sound && ((P.sound.cues || []).length || P.sound.music)) S.snapshot(P, 'Before copying sounds from ' + tw.name);
+    var keys = r.blobs.map(function (id) { return ':sfx:' + id }).concat(r.sound.music ? [':music'] : []);
+    return Promise.all(keys.map(function (k) { return S.getBlob(tw.id + k).then(function (b) { return b ? S.putBlob(pid + k, b) : null }) })).then(function () {
+      if (!P || P.id !== pid) return;
+      keys.forEach(function (k) { SD.forget(pid + k) }); P.sound = r.sound; SD.cfg(P);
+      return save(true).then(function () { render();
+        toast((auto ? '2-for-1: ' : '') + 'Copied ' + plural(r.kept, 'sound') + ' and the music from "' + tw.name + '", moved onto this version\u2019s words.' + (r.dropped.length ? ' ' + r.dropped.length + ' left out: their words are not in this version.' : ''), 'ok', 9000, before || auto ? { label: 'Undo', do: function () { P.sound = before; save(true).then(render) } } : null) });
+    }).catch(function () { toast('Could not copy the sounds from "' + tw.name + '". Try Copy again.', 'bad') });
+  }
   function placeDesigns(force) {
     if (!P || DSN.busy) return Promise.resolve(0);
     var pid = P.id;
@@ -2593,7 +2614,7 @@
   }
   var THOWOPEN = false;
   function thumbsPage() {
-    var nt = needTiming(); if (nt) return h('div', { class: 'page' }, pageHead(6, 'Thumbnails', 'Three designs.'), nt);
+    var nt = needTiming(); if (nt) return h('div', { class: 'page' }, pageHead(7, 'Thumbnails & upload', 'Three designs.'), nt);
     P.thumbs = P.thumbs || {}; var T = P.thumbs, cs = T.concepts || [], F = thumbFormat();
     function pasteDesigns() {
       var ta = h('textarea', { class: 'area', style: { minHeight: '220px' }, placeholder: 'Paste the Sonnet reply with the thumbnails JSON.' });
@@ -2606,12 +2627,13 @@
     }
     var howBox = h('div', { class: 'howbox', style: { display: THOWOPEN || !cs.length ? '' : 'none' } }, '1. Copy the prompt for Sonnet. It writes 3 designs from your story. 2. Paste its reply. 3. Press Image prompt 1, 2 or 3: the app adds the Gilded style and the full-frame rules. Paste it in an image AI (Gemini, ChatGPT, Ideogram) and set the aspect ratio to ' + F.ar + ' in its settings too. 4. Add each picture here and pick your favourite.');
     var howBtn = h('button', { class: 'btn' + (THOWOPEN ? ' on' : ''), onclick: function () { THOWOPEN = !THOWOPEN; howBox.style.display = THOWOPEN ? '' : 'none'; howBtn.classList.toggle('on', THOWOPEN) } }, icon('spark'), 'How it works');
-    var pg = h('div', { class: 'page fit' }, pageHead(6, 'Thumbnails', 'Three designs, each made in an image AI. ' + F.ar + ', full frame.',
+    var pg = h('div', { class: 'page fit' }, pageHead(7, 'Thumbnails & upload', 'Three thumbnail designs, then the upload package and your YouTube channel. ' + F.ar + ', full frame.',
       cs.length ? howBtn : null,
       h('button', { class: 'btn', onclick: function () { copyText(thumbPrompt(), 'Thumbnail prompt T is copied', 'Paste it in a new Sonnet chat (no file needed).') } }, icon('copy'), 'Copy prompt for Sonnet'),
       h('button', { class: 'btn' + (cs.length ? '' : ' primary'), onclick: pasteDesigns }, icon('paste'), cs.length ? 'Replace designs' : 'Paste designs')));
     pg.appendChild(howBox);
-    if (!cs.length) { pg.appendChild(h('div', { class: 'card empty fill' }, 'No designs yet. Copy the prompt for Sonnet, then paste its reply.')); pg.appendChild(nextBar({ label: 'Sound', go: 'sound' }, { label: 'Next: Watch & export', go: 'export' })); return pg }
+    var upCol = h('div', { class: 'scrollbox up-col', 'data-keep': 'thumbs-up' }, uploadCards(render));
+    if (!cs.length) { pg.appendChild(h('div', { class: 'cols fill fitcols' }, h('div', { class: 'card empty' }, 'No thumbnail designs yet. Copy the prompt for Sonnet, then paste its reply.'), upCol)); pg.appendChild(nextBar({ label: 'Watch & improve', go: 'export' }, null)); return pg }
     var grid = h('div', { class: 'grid thumbgrid fill' });
     cs.forEach(function (c) {
       var fav = T.fav === c.n;
@@ -2629,8 +2651,8 @@
           fav ? null : h('button', { class: 'btn small', title: 'Make this the favourite', onclick: function () { T.fav = c.n; save(true).then(render) } }, icon('check'), 'Favourite?'),
           c.has ? h('button', { class: 'btn small', title: 'Download', 'aria-label': 'Download', onclick: function () { S.getBlob(P.id + ':thumb:' + c.n).then(function (b) { if (b) download(safeName(P.name) + ' - T0' + c.n + '.' + ((b.type.split('/')[1] || 'png').replace('jpeg', 'jpg')), b) }) } }, icon('download')) : null)));
     });
-    pg.appendChild(grid);
-    pg.appendChild(nextBar({ label: 'Sound', go: 'sound' }, { label: 'Next: Watch & export', go: 'export' }));
+    pg.appendChild(h('div', { class: 'cols fill fitcols' }, h('div', { class: 'scrollbox', 'data-keep': 'thumbs-grid' }, grid), upCol));
+    pg.appendChild(nextBar({ label: 'Watch & improve', go: 'export' }, null));
     return pg;
   }
 
@@ -2768,6 +2790,24 @@
     }
     return card;
   }
+  function uploadCards(paintRight) {
+    var body = { list: [], appendChild: function (el) { this.list.push(el) } };
+      var chIn = h('input', { class: 'input', placeholder: 'Channel name (optional), e.g. NYENZ LEARN', value: channelName(), style: { height: '34px' } });
+      chIn.addEventListener('input', function () { try { localStorage.setItem('studio.channel', chIn.value.trim()) } catch (e) { } });
+      function pastePack() {
+        var ta = h('textarea', { class: 'area', style: { minHeight: '220px' }, placeholder: 'Paste the whole Sonnet reply (the json code block).' });
+        modal({ title: 'Paste the upload package', body: ta, actions: [{ label: 'Check and save', primary: true, do: function () { var r = parsePack(ta.value); if (r.err) { ta.classList.add('field-bad'); toast(r.err, 'warn', 9000); return false } P.uploadPack = r.pack; P.upload = ta.value; save(true).then(function () { paintRight(); packModal() }) } }] });
+      }
+      var UP = P.uploadPack, upChecks = UP ? packChecks(UP) : [];
+      body.appendChild(h('div', { class: 'card ws-card' }, h('h2', { class: 'ws-h2' }, 'Upload package'), h('p', { class: 'sub muted', style: { fontSize: '12.5px' } }, 'Titles, description, tags, hashtags and a pinned comment, written for clicks without misleading.'),
+        chIn,
+        h('div', { class: 'row', style: { margin: '10px 0 0' } }, h('button', { class: 'btn', onclick: function () { copyText(uploadPrompt(), 'Upload prompt U01 is copied', 'Paste it in a new Sonnet chat (no file needed).') } }, icon('copy'), 'Copy prompt'),
+          h('button', { class: 'btn' + (UP ? '' : ' primary'), onclick: pastePack }, icon('paste'), UP ? 'Replace' : 'Paste package'),
+          UP ? h('button', { class: 'btn primary', onclick: packModal }, icon('spark'), 'Open package') : null),
+        UP ? h('div', { style: { marginTop: '10px', fontSize: '12.5px' } }, h('div', null, h('span', { class: 'muted' }, 'Title: '), h('b', null, UP.titles[UP.best - 1].title)), h('div', { class: upChecks.some(function (c) { return c[0] === 'bad' }) ? 't-bad' : upChecks.length ? 't-warn' : 't-ok', style: { marginTop: '4px', fontSize: '12px' } }, upChecks.length ? plural(upChecks.length, 'thing') + ' to look at' : UP.titles.length + ' titles · ' + UP.tags.length + ' tags · ' + UP.hashtags.length + ' hashtags · all within YouTube’s limits')) : null));
+      body.appendChild(ytCard(paintRight));
+      return body.list;
+  }
   function packModal() {
     var j = P.uploadPack; if (!j) return;
     var long = P.format === 'long', shut = null;
@@ -2792,7 +2832,8 @@
       actions: [{ label: 'Copy title + description', primary: true, do: function () { copyText(j.titles[j.best - 1].title + '\n\n' + j.description, 'Title and description are copied'); return false } }] });
   }
   /* ================= 7. Watch & improve ================= */
-  var WSS = { tab: 'improve', types: ['logic'], shot: 'dive', scope: 'here', focus: 0, notes: {}, ticks: {}, loop: false, checksOpen: false, part: null };
+  var LASTWSTAB = '';
+  var WSS = { tab: 'improve', copy: false, cmSel: null, types: ['logic'], shot: 'dive', scope: 'here', focus: 0, notes: {}, ticks: {}, loop: false, checksOpen: false, part: null };
   var WSA = { key: '', parts: {}, done: 0, total: 0, run: null, onStep: null };
   var WSKEY = null;
   function ensureWS() { if (!P.workshop || typeof P.workshop !== 'object') P.workshop = { n: 0, items: [], review: null }; if (!Array.isArray(P.workshop.items)) P.workshop.items = []; P.workshop.n = P.workshop.n || P.workshop.items.length; return P.workshop }
@@ -2827,13 +2868,13 @@
   function wsSec(label, body, extra) { return h('div', { class: 'ws-sec' }, h('div', { class: 'ws-k' }, h('span', null, label), extra ? h('span', { class: 'muted' }, extra) : null), body) }
 
   function exportPage() {
-    var nt = needTiming(); if (nt) return h('div', { class: 'page' }, pageHead(7, 'Watch & improve', 'The finished video.'), nt);
+    var nt = needTiming(); if (nt) return h('div', { class: 'page' }, pageHead(6, 'Watch & improve', 'The finished video.'), nt);
     ensureJobs(); ensureWS();
     var plan = GK.plan(P), wide = P.format === 'long', dur = totalDur(), WSD = P.workshop;
     if (!(WSS.focus >= 0 && WSS.focus < dur)) WSS.focus = 0;
     if (WSS.pid !== P.id) { WSS.pid = P.id; WSS.focus = 0; WSS.notes = {}; WSS.ticks = {}; WATCH.t = 0 }
     WATCH.rate = WATCH.rate || 1;
-    var pg = h('div', { class: 'page fit ws-page' }, pageHead(7, 'Watch & improve', 'Watch the video, pick what to make better, send it to Sonnet, then compare before and after.',
+    var pg = h('div', { class: 'page fit ws-page' }, pageHead(6, 'Watch & improve', 'Watch the video, pick what to make better, send it to Sonnet, then compare before and after.',
       h('button', { class: 'btn', onclick: fileForModel }, icon('download'), 'Project file')));
 
     /* ---------- the player ---------- */
@@ -2960,14 +3001,16 @@
     setTimeout(function () { if (body.isConnected && !tabBar.children.length) paintRight() }, 0);
     function tabList() {
       var n = allIssues().filter(function (x) { return x.level !== 'info' }).length;
-      return [{ id: 'improve', label: 'Improve' }, { id: 'issues', label: 'Issues', count: String(n) }, { id: 'changes', label: 'Changes', count: WSD.items.length ? String(WSD.items.length) : null }, { id: 'export', label: 'Export' }, { id: 'upload', label: 'Upload' }];
+      return [{ id: 'improve', label: 'Improve' }, { id: 'issues', label: 'Issues', count: String(n) }, { id: 'changes', label: 'Changes', count: WSD.items.length ? String(WSD.items.length) : null }, { id: 'export', label: 'Export' }];
     }
     function paintTabs() { tabBar.innerHTML = ''; tabBar.appendChild(tabs(tabList(), WSS.tab, function (t) { WSS.tab = t; paintRight() })) }
     function paintRight() {
       if (!body.isConnected && body.parentNode) return;
-      paintTabs(); body.innerHTML = ''; foot.innerHTML = ''; foot.style.display = '';
+      var keepTop = body.scrollTop; paintTabs(); body.innerHTML = ''; foot.innerHTML = ''; foot.style.display = '';
+      if (WSS.tab === 'upload') WSS.tab = 'export';
       ({ improve: improveTab, issues: issuesTab, changes: changesTab, export: exportTab, upload: uploadTab })[WSS.tab]();
       if (!foot.children.length) foot.style.display = 'none';
+      if (WSS.tab === LASTWSTAB) body.scrollTop = keepTop; LASTWSTAB = WSS.tab; // no jump to the top after a copy or a paste
     }
     function issueRow(x, withPart) {
       var p = plan.parts.filter(function (q) { return q.id === x.part })[0];
@@ -2979,7 +3022,41 @@
             x.t != null && p ? h('button', { class: 'linkbtn', onclick: function () { seek(p.start + x.t) } }, 'at ' + x.t.toFixed(1) + ' s') : null),
           h('div', { class: 'ws-id muted' }, x.detail)));
     }
+    function kindChips() {
+      return h('div', { class: 'ws-types' }, WS.TYPES.map(function (t) {
+        var on = WSS.types.indexOf(t.id) >= 0;
+        return h('button', { class: 'chip toggle' + (on ? ' on' : ''), title: t.hint, 'aria-pressed': String(on), onclick: function () { var i = WSS.types.indexOf(t.id); if (i >= 0) WSS.types.splice(i, 1); else WSS.types.push(t.id); paintRight() } }, h('span', { class: 'tick' }, icon('check')), h('span', null, t.label));
+      }));
+    }
+    function modeSwitch() { return h('div', { class: 'row ws-mode' }, seg([{ id: 'one', label: 'One moment' }, { id: 'copy', label: 'Copy mode' }], WSS.copy ? 'copy' : 'one', function (v) { WSS.copy = v === 'copy'; paintRight() }), h('span', { class: 'muted' }, WSS.copy ? 'Every part in one list: copy, paste, compare.' : 'The part at the playhead.')) }
+    /* copy mode: one calm list of every part; the row you work on stays where it is */
+    function improveCopy() {
+      var built = (MASTER.info && MASTER.info.built || []).map(function (b) { return b.id });
+      body.appendChild(wsSec('What to improve (for every prompt)', kindChips()));
+      body.appendChild(h('div', { class: 'cm-line' }, h('span', { class: 'cm-n' }, '1'), ' Tick problems or write a note (One moment) or pick kinds above  ', h('span', { class: 'cm-n' }, '2'), ' Copy  ', h('span', { class: 'cm-n' }, '3'), ' Paste the reply  ', h('span', { class: 'cm-n' }, '4'), ' Compare before and after, keep the better one'));
+      var list = h('div', { class: 'ws-cm' }), todo = 0;
+      plan.parts.forEach(function (p) {
+        var its = WSD.items.filter(function (i) { return i.part === p.id }), it = its[its.length - 1], isB = built.indexOf(p.id) >= 0;
+        var nT = partIssues(p.id).filter(ticked).length, note = (WSS.notes[p.id] || '').trim(), sel = WSS.cmSel === p.id;
+        var mm = { part: p, a: 0, b: Math.max(.1, p.end - p.start), whole: true };
+        var stt = !it ? (nT || note ? ['t-warn', 'Ready to copy'] : ['muted', 'Nothing asked yet']) : it.status === 'waiting' ? (it.reply ? ['t-warn', 'Reply in · compare it'] : ['t-warn', 'Waiting for the reply to ' + it.id]) : it.status === 'checked' ? ['t-warn', 'Compared · pick the better one'] : it.status === 'kept' ? ['t-ok', it.id + ': new version kept'] : it.status === 'dropped' ? ['muted', it.id + ': old version kept'] : ['muted', it.id + ' undone'];
+        if (stt[0] === 't-warn') todo++;
+        var acts = [];
+        if (!isB) acts.push(h('span', { class: 'muted' }, 'not built yet'));
+        else if (it && it.status === 'waiting' && !it.reply) { acts.push(h('button', { class: 'btn small primary', onclick: function (e) { e.stopPropagation(); WSS.cmSel = p.id; pasteImprove(it) } }, icon('paste'), 'Paste ' + it.id)); acts.push(h('button', { class: 'btn small', onclick: function (e) { e.stopPropagation(); WSS.cmSel = p.id; copyImprove(mm, note) } }, icon('copy'), 'Copy again')) }
+        else if (it && (it.status === 'checked' || (it.status === 'waiting' && it.reply))) acts.push(h('button', { class: 'btn small primary', onclick: function (e) { e.stopPropagation(); WSS.cmSel = p.id; runCompare(it) } }, icon('spark'), 'Compare'));
+        else acts.push(h('button', { class: 'btn small' + (nT || note ? ' primary' : ''), onclick: function (e) { e.stopPropagation(); WSS.cmSel = p.id; copyImprove(mm, note) } }, icon('copy'), 'Copy ' + (it ? tagI(WSD.n + 1) : 'prompt')));
+        acts.push(h('button', { class: 'btn small', title: 'Watch this part', 'aria-label': 'Watch ' + tagS(p.id), onclick: function (e) { e.stopPropagation(); WSS.cmSel = p.id; seek(p.start + .05); paintRight() } }, icon('play')));
+        list.appendChild(h('div', { class: 'ws-cmr' + (sel ? ' on' : ''), onclick: function () { WSS.cmSel = p.id; paintRight() } },
+          h('span', { class: 'num mono' }, tagS(p.id)),
+          h('div', { class: 'ws-cmt' }, h('b', null, p.title || 'Part ' + p.id), h('div', { class: 'muted' }, (nT ? plural(nT, 'problem') + ' ticked' : 'no problems ticked') + (note ? ' · your note' : '') + (its.length > 1 ? ' · ' + its.length + ' rounds' : ''))),
+          h('span', { class: stt[0] + ' ws-cms' }, stt[1]), h('div', { class: 'row ws-cma' }, acts)));
+      });
+      body.appendChild(wsSec('Parts', list, todo ? todo + ' to do' : 'nothing waiting'));
+    }
     function improveTab() {
+      body.appendChild(modeSwitch());
+      if (WSS.copy) return improveCopy();
       var m = moment(); if (!m) { body.appendChild(h('p', { class: 'muted' }, 'This video has no parts yet.')); return }
       var p = m.part, built = MASTER.info && (MASTER.info.built || []).some(function (b) { return b.id === p.id });
       body.appendChild(h('div', { class: 'ws-moment' },
@@ -2988,10 +3065,7 @@
           seg([{ id: 'here', label: 'Around here' }, { id: 'whole', label: 'Whole part' }], WSS.scope, function (v) { WSS.scope = v; paintBand(); paintRight() })),
         h('div', { class: 'ws-quote' }, '“' + ((m.whole ? p.text : WS.words(P, p.start + m.a, p.start + m.b)) || '(no words here)') + '”')));
       if (!built) body.appendChild(h('div', { class: 'warnline' }, 'This part is not built yet. Build it in Prompts, then improve it here.'));
-      body.appendChild(wsSec('What to improve', h('div', { class: 'ws-types' }, WS.TYPES.map(function (t) {
-        var on = WSS.types.indexOf(t.id) >= 0;
-        return h('button', { class: 'chip toggle' + (on ? ' on' : ''), title: t.hint, 'aria-pressed': String(on), onclick: function () { var i = WSS.types.indexOf(t.id); if (i >= 0) WSS.types.splice(i, 1); else WSS.types.push(t.id); paintRight() } }, h('span', { class: 'tick' }, icon('check')), h('span', null, t.label));
-      }))));
+      body.appendChild(wsSec('What to improve', kindChips()));
       if (WSS.types.indexOf('special') >= 0) {
         var sh = WS.shot(WSS.shot), sb = h('button', { class: 'btn small', onclick: function (e) { e.stopPropagation(); menu(sb, WS.SHOTS.map(function (s) { return { label: s[1], icon: s[0] === sh[0] ? 'check' : null, do: function () { WSS.shot = s[0]; paintRight() } } })) } }, h('span', { class: 'muted' }, 'Shot:'), sh[1], h('span', { style: { display: 'inline-flex', transform: 'rotate(90deg)' } }, icon('chev')));
         body.appendChild(h('div', { class: 'ws-shot' }, sb, h('span', { class: 'muted' }, sh[2])));
@@ -3092,22 +3166,7 @@
           .then(function () { BUSY = false; render() });
       }
     }
-    function uploadTab() {
-      var chIn = h('input', { class: 'input', placeholder: 'Channel name (optional), e.g. NYENZ LEARN', value: channelName(), style: { height: '34px' } });
-      chIn.addEventListener('input', function () { try { localStorage.setItem('studio.channel', chIn.value.trim()) } catch (e) { } });
-      function pastePack() {
-        var ta = h('textarea', { class: 'area', style: { minHeight: '220px' }, placeholder: 'Paste the whole Sonnet reply (the json code block).' });
-        modal({ title: 'Paste the upload package', body: ta, actions: [{ label: 'Check and save', primary: true, do: function () { var r = parsePack(ta.value); if (r.err) { ta.classList.add('field-bad'); toast(r.err, 'warn', 9000); return false } P.uploadPack = r.pack; P.upload = ta.value; save(true).then(function () { paintRight(); packModal() }) } }] });
-      }
-      var UP = P.uploadPack, upChecks = UP ? packChecks(UP) : [];
-      body.appendChild(h('div', { class: 'card ws-card' }, h('h2', { class: 'ws-h2' }, 'Upload package'), h('p', { class: 'sub muted', style: { fontSize: '12.5px' } }, 'Titles, description, tags, hashtags and a pinned comment, written for clicks without misleading.'),
-        chIn,
-        h('div', { class: 'row', style: { margin: '10px 0 0' } }, h('button', { class: 'btn', onclick: function () { copyText(uploadPrompt(), 'Upload prompt U01 is copied', 'Paste it in a new Sonnet chat (no file needed).') } }, icon('copy'), 'Copy prompt'),
-          h('button', { class: 'btn' + (UP ? '' : ' primary'), onclick: pastePack }, icon('paste'), UP ? 'Replace' : 'Paste package'),
-          UP ? h('button', { class: 'btn primary', onclick: packModal }, icon('spark'), 'Open package') : null),
-        UP ? h('div', { style: { marginTop: '10px', fontSize: '12.5px' } }, h('div', null, h('span', { class: 'muted' }, 'Title: '), h('b', null, UP.titles[UP.best - 1].title)), h('div', { class: upChecks.some(function (c) { return c[0] === 'bad' }) ? 't-bad' : upChecks.length ? 't-warn' : 't-ok', style: { marginTop: '4px', fontSize: '12px' } }, upChecks.length ? plural(upChecks.length, 'thing') + ' to look at' : UP.titles.length + ' titles · ' + UP.tags.length + ' tags · ' + UP.hashtags.length + ' hashtags · all within YouTube’s limits')) : null));
-      body.appendChild(ytCard(paintRight));
-    }
+    function uploadTab() { uploadCards(paintRight).forEach(function (el) { body.appendChild(el) }) }
 
     /* ---------- paste a reply, check it, compare before and after ---------- */
     function pasteImprove(item) {
@@ -3227,7 +3286,7 @@
     }
 
     pg.appendChild(h('div', { class: 'ws fill' }, left, right));
-    pg.appendChild(nextBar({ label: 'Thumbnails', go: 'thumbs' }, null));
+    pg.appendChild(nextBar({ label: 'Sound', go: 'sound' }, { label: 'Next: Thumbnails & upload', go: 'thumbs' }));
     WSA.onStep = function () { if (!stage.isConnected) return; paintStrip(); if (WSS.tab === 'improve' || WSS.tab === 'issues') paintRight(); else paintTabs() };
     master().then(function (M) {
       if (!stage.isConnected) return;

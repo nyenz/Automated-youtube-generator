@@ -1,7 +1,7 @@
 // Little scrolling: every stage page must fit a 1366 x 720 window (long lists scroll inside their own box), and nothing may spill sideways on a 390 px phone.
 const { chromium } = require('playwright'); const SP=process.argv[2]; const fs=require('fs');
 const R=[]; const ok=(c,m)=>{R.push((c?'PASS ':'FAIL ')+m); if(!c) console.log('FAIL '+m)};
-(async()=>{const b=await chromium.launch();const ctx=await b.newContext({viewport:{width:1366,height:720},permissions:['clipboard-read','clipboard-write']});const p=await ctx.newPage();
+(async()=>{const b=await chromium.launch();const ctx=await b.newContext({viewport:{width:1366,height:720},permissions:['clipboard-read','clipboard-write']});await ctx.addInitScript(()=>{try{localStorage.setItem('studio.defaultFormat','single')}catch(e){}});const p=await ctx.newPage();
 const errs=[];p.on('pageerror',e=>errs.push(e.message));
 const shot=n=>p.screenshot({path:SP+'/o-'+n+'.png'});
 const clip=()=>p.evaluate(()=>navigator.clipboard.readText());const promptOf=t=>t.includes('</project_file>')?t.slice(t.indexOf('</project_file>')+15).trim():t;const clipP=async()=>{await p.waitForTimeout(1200);return promptOf(await p.evaluate(()=>navigator.clipboard.readText()))};const clipRaw=async()=>{await p.waitForTimeout(1200);return p.evaluate(()=>navigator.clipboard.readText())};
@@ -53,7 +53,7 @@ ok(await p.evaluate(()=>STORE.list().then(a=>JOBS.list(a[0]).every(j=>JOBS.picke
 
 await p.evaluate(()=>document.querySelectorAll('.toasts').forEach(t=>t.remove()));
 const M=async n=>{await p.waitForTimeout(1200);const r=await p.evaluate(()=>{const m=document.querySelector('.main');return [m.scrollHeight,m.clientHeight]});ok(r[0]<=r[1]+2,'page fits 1366x720 without scrolling: '+n+' ('+r[0]+' / '+r[1]+')');await p.screenshot({path:SP+'/m-'+n+'.png'})};
-for(const [n,st] of [['style','Style'],['audio','Script'],['prompts','Prompts'],['results','Results'],['sound','Sound'],['thumbs','Thumbnails'],['export','Watch']]){await p.click('.side .stage:has-text("'+st+'")');await M(n)}
+for(const [n,st] of [['style','Style'],['audio','Script'],['prompts','Prompts'],['results','Results'],['sound','Sound'],['export','Watch'],['thumbs','Thumbnails']]){await p.click('.side .stage:has-text("'+st+'")');await M(n)}
 await p.click('.side .stage:has-text("Sound")');await p.click('.tabs button:has-text("Sound effects")');await M('sound-sfx');
 await p.click('.side .stage:has-text("Script")');await p.click('.tabs button:has-text("Voice & audio")');await M('audio-inputs');
 await p.click('.side .stage:has-text("Results")');await p.click('.tabs button:has-text("All")');await p.locator('.jt-body .jt-row',{hasText:'Part 1'}).click();await M('result-scene');

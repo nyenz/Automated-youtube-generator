@@ -5,7 +5,7 @@
 const { chromium } = require('playwright'); const SP=process.argv[2]; const fs=require('fs');
 const R=[]; const ok=(c,m)=>{R.push((c?'PASS ':'FAIL ')+m); if(!c) console.log('FAIL '+m)};
 (async()=>{const b=await chromium.launch({args:['--autoplay-policy=no-user-gesture-required']});
-const ctx=await b.newContext({viewport:{width:1366,height:720},permissions:['clipboard-read','clipboard-write'],acceptDownloads:true});
+const ctx=await b.newContext({viewport:{width:1366,height:720},permissions:['clipboard-read','clipboard-write'],acceptDownloads:true});await ctx.addInitScript(()=>{try{localStorage.setItem('studio.defaultFormat','single')}catch(e){}});
 const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message+' @ '+(e.stack||'').split('\n').slice(1,3).join(' ')));
 const clear=()=>p.evaluate(()=>document.querySelectorAll('.toast').forEach(t=>t.remove()));
 const toasts=()=>p.locator('.toast').allInnerTexts().then(a=>a.join('|'));

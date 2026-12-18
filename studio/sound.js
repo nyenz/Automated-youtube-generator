@@ -293,6 +293,40 @@
     return DEC[key];
   };
   SD.forget = function (key) { delete DEC[key] };
+  /* TWIN 2-for-1: move the other version's sounds onto this version's words.
+     Each sound is placed where the same words are said in this version; a sound whose words are not in this version is left out. */
+  var STOP = /^(the|and|but|that|this|with|from|then|they|them|their|there|were|was|have|has|had|into|onto|what|when|which|while|just|very|your|you|our|for|are|not|its|his|her|him|she|all|one|out|off|who|how|now|been|than|over)$/;
+  function wkey(w) { var k = String(w).toLowerCase().replace(/[^a-z0-9]/g, ''); if (k.length < 3 || STOP.test(k)) return ''; return k.length > 4 ? k.replace(/(ing|ed|es|s)$/, '') : k }
+  SD.twinTime = function (WL, WS, t, label) {
+    var near = [], lab = String(label || '').toLowerCase().split(/[^a-z0-9]+/).map(wkey).filter(Boolean);
+    WL.forEach(function (w) { if (Math.abs(w[1] - t) <= 2.5) { var k = wkey(w[0]); if (k) near.push({ k: k, d: w[1] - t }) } });
+    if (!near.length && !lab.length) return null;
+    var best = null, bs = 0;
+    for (var j = 0; j < WS.length; j++) {
+      var k = wkey(WS[j][0]); if (!k) continue;
+      var anchor = near.filter(function (n) { return n.k === k })[0], isLab = lab.indexOf(k) >= 0; if (!anchor && !isLab) continue;
+      var t0 = WS[j][1] - (anchor ? anchor.d : 0), sc = 0, seen = {};
+      WS.forEach(function (w) { if (Math.abs(w[1] - t0) > 3) return; var kk = wkey(w[0]); if (!kk || seen[kk]) return; if (near.some(function (n) { return n.k === kk })) { seen[kk] = 1; sc += 1 } if (lab.indexOf(kk) >= 0) { seen[kk] = 1; sc += 1.5 } });
+      if (sc > bs) { bs = sc; best = t0 }
+    }
+    return bs >= 2 ? Math.max(0, Math.round(best * 100) / 100) : null;
+  };
+  SD.mapTwin = function (src, dst) {
+    var WL = (src.timing && src.timing.words) || [], WS = (dst.timing && dst.timing.words) || [];
+    var from = JSON.parse(JSON.stringify(src.sound || {})), out = Object.assign({}, from), dur = WS.length ? WS[WS.length - 1][2] || WS[WS.length - 1][1] + 1 : 0, kept = 0, dropped = [];
+    out.cues = (from.cues || []).map(function (c) {
+      var t = SD.twinTime(WL, WS, c.t, c.label || c.name);
+      if (t == null || (dur && t > dur + 1)) { dropped.push(c.label || c.name || 'sound'); return null }
+      kept++; c.fromT = c.t; c.t = t; return c;
+    }).filter(Boolean);
+    var ids = {}; out.cues.forEach(function (c) { ids[c.id] = 1 });
+    if (from.design) {
+      out.design = from.design;
+      out.design.moments = (from.design.moments || []).map(function (m) { var t = SD.twinTime(WL, WS, m.time, m.what || m.name || m.key); if (t == null) return null; m.time = t; return m }).filter(Boolean);
+    }
+    out.twinFrom = { id: src.id, name: src.name, at: Date.now(), kept: kept, dropped: dropped.length };
+    return { sound: out, kept: kept, dropped: dropped, blobs: Object.keys(ids) };
+  };
   function musicAt(S, b) { return Math.max(0, Math.min(+S.musicStart || 0, b.duration - 1)) }
   /* ---------- the music bed: the song plays from its start point, then a chosen part repeats with soft overlapping joins
      (each repeat fades in while the one before fades out, equal-power, so there is never a gap or a jump) ---------- */
