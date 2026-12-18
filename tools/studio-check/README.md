@@ -28,6 +28,7 @@ node <repo>/tools/studio-check/sfxflow.js /tmp/sc      # How many (Few/Some/Many
 node <repo>/tools/studio-check/dreview.js /tmp/sc      # Sound design: tab order, How many (Low/Mid/High), N01 variety, Listen and approve, Fix chips + note + variations, instant Louder/Less hiss/Undo, R01, Start over + Undo
 node <repo>/tools/studio-check/dcopy.js /tmp/sc        # Sound design prompts grouped by weight, row Paste from clipboard + copied stamp, Copy mode moves on, wrong pastes refused
 node <repo>/tools/studio-check/musicmix.js /tmp/sc     # music drop is smooth + holds in short pauses, Even out the song (leveler) + peaks, Clean, Set as my defaults (needs song2.wav: 10 s quiet + 10 s loud)
+node <repo>/tools/studio-check/dcm.js /tmp/sc          # Sound design Copy mode: one calm view, groups, make/listen/fix/R01 per group, auto-approve on moving on, un-approve, no jumping
 node <repo>/tools/studio-check/audio-parts.js /tmp/sc  # narration in parts: join in order, trim, loudness match, reorder/replace/remove/add, old file becomes part 1, listen and split, voice parts
 node <repo>/tools/studio-check/script-write.js /tmp/sc # write the script by prompt: W01 prompt, reply cleaning, guide checks, Use this script, fits
 node <repo>/tools/studio-check/design.js /tmp/sc       # sound design by prompt: physics (distance, carry, air, Doppler, arrival, under water), voice, modes, hits, drive, tone, replies, library versions/undo/file, plan -> designs -> placed, design window, reuse in a new video
