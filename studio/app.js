@@ -1746,7 +1746,9 @@
   /* how many designed sounds: Low / Mid / High -> the most moments and the smallest gap */
   var DCOUNT = { short: { low: 12, mid: 8, high: 5 }, long: { low: 30, mid: 18, high: 10 } };
   function dCount(Dz) { var dur = totalDur() || 60, gap = DCOUNT[P.format === 'long' ? 'long' : 'short'][Dz.count] || 8; return { key: Dz.count, gap: gap, max: Math.max(2, Math.floor(dur / gap)), dur: dur } }
-  function thinMoments(list, cnt) { var keep = []; list.slice().sort(function (a, b) { return (b.volume || .6) - (a.volume || .6) }).forEach(function (m) { if (keep.length < cnt.max && keep.every(function (k) { return Math.abs(k.time - m.time) >= cnt.gap * .85 })) keep.push(m) }); return keep.sort(function (a, b) { return a.time - b.time }) }
+  function thinMoments(list, cnt) { var keep = list.filter(function (m) { return m.tier === 1 }); list.filter(function (m) { return m.tier !== 1 }).sort(function (a, b) { return ((a.tier || 1) - (b.tier || 1)) || ((b.volume || .6) - (a.volume || .6)) }).forEach(function (m) { if (keep.length < cnt.max + list.filter(function (x) { return x.tier === 1 }).length && keep.every(function (k) { return Math.abs(k.time - m.time) >= cnt.gap * .85 })) keep.push(m) }); return keep.sort(function (a, b) { return a.time - b.time }) }
+  /* the moments of the tiers that are on (Low = tier 1, Mid = up to 2, High = up to 3) */
+  function tierOn(Dz, m) { return (m.tier || 1) <= (SD.TIERMAX[Dz.count] || 2) }
   function rv(Dz, id) { return Dz.review[id] || (Dz.review[id] = { state: 'new', asks: [], more: 0, note: '' }) }
   /* how hard a sound is to design: machines, creatures, crowds and big events take a whole prompt's attention; drips, clicks and rustles are quick */
   var D_HARD = /engine|motor|helicopter|plane|jet|car\b|truck|train|ship|boat|machine|roar|growl|snarl|creature|beast|lion|tiger|dragon|horse|crowd|battle|army|explosion|blast|thunder|storm|earthquake|avalanche|waterfall|furnace|collapse|siren/i;
@@ -1754,9 +1756,12 @@
   function needWeight(n) { var t = n.id + ' ' + (n.object || '') + ' ' + (n.needs || ''); return D_HARD.test(t) ? 3 : D_MID.test(t) ? 2 : 1 }
   /* prompts by weight: up to 6 points each (6 quick sounds, 3 medium, or 2 hard ones) */
   function needGroups(Dz) {
-    var g = [], cur = null, w = 0;
-    Dz.needs.forEach(function (n) { var k = needWeight(n); if (!cur || w + k > 6 || cur.length >= 6) { cur = []; w = 0; g.push(cur) } cur.push(n); w += k });
-    return g.map(function (needs, i) { return { tag: 'D' + String(i + 1).padStart(2, '0'), needs: needs, key: needs.map(function (n) { return n.id }).join('|') } });
+    var g = [], cur = null, w = 0, tierOf = {};
+    Dz.moments.forEach(function (m) { if (!tierOn(Dz, m)) return; var t = m.tier || 1; if (!tierOf[m.design] || t < tierOf[m.design]) tierOf[m.design] = t });
+    var needs = Dz.needs.filter(function (n) { return tierOf[n.id] }).sort(function (a, b) { return tierOf[a.id] - tierOf[b.id] });
+    var lastT = 0;
+    needs.forEach(function (n) { if (tierOf[n.id] !== lastT) { cur = null; lastT = tierOf[n.id] } n.tier = tierOf[n.id]; var k = needWeight(n); if (!cur || w + k > 6 || cur.length >= 6) { cur = []; w = 0; g.push(cur) } cur.push(n); w += k });
+    return g.map(function (needs, i) { return { tag: 'D' + String(i + 1).padStart(2, '0'), needs: needs, tier: needs[0].tier || 1, key: needs.map(function (n) { return n.id }).join('|') } });
   }
   var DCOPY = false, DSEL = null; try { DCOPY = localStorage.getItem('studio.dCopy') === '1' } catch (e) { }
   function dPrompt(g) { return SFXD.designPrompt(P, g.needs, g.tag, { made: (LIBLIST || []).filter(function (d) { return !g.needs.some(function (n) { return n.id === d.id }) }).slice(0, 20).map(function (d) { return d.id + ' (' + (d.layers || []).map(function (l) { return (l.source && l.source.type) || l.type || '?' }).join('+') + ')' }) }) }
@@ -1808,6 +1813,7 @@
         var d = libGet(m.design); if (!d) return;
         var c = Sx.cues.filter(function (x) { return x.dmom === m.key })[0];
         if (!c) { c = { id: newCueId(), t: m.time, label: m.label, query: m.design, vol: m.volume, from: 'design', dmom: m.key, seed: 1 }; Sx.cues.push(c) }
+        c.tier = m.tier || 1;
         if (force || c.pickKey !== momentKey(d, m, c) || c.err) todo.push([c, d, m]);
       });
       if (!todo.length) return save(true).then(function () { render(); return 0 });
@@ -1819,7 +1825,7 @@
     }).catch(function (e) { DSN.busy = false; render(); toast('The sounds could not be built: ' + (e && e.message || 'unknown problem') + '.', 'bad', 9000); return 0 });
   }
   function copyPlanPrompt() {
-    var go = function (M) { return SFXD.planPrompt(P, { plan: GK.plan(P), built: (M && M.info && M.info.built) || [], code: J.blocks(P).parts, lib: LIBLIST || [], count: dCount(dcfg(SD.cfg(P))) }) };
+    var go = function (M) { return SFXD.planPrompt(P, { plan: GK.plan(P), built: (M && M.info && M.info.built) || [], code: J.blocks(P).parts, lib: LIBLIST || [], count: dCount(dcfg(SD.cfg(P))), hints: SD.hints(P).slice(0, 40).map(function (x) { return x.word + ' at ' + x.t.toFixed(1) + ' s' }) }) };
     if (MASTER.info) { copyText(go(MASTER), 'The sound plan prompt (N01) is copied', 'Paste it into a Sonnet chat with web search on, then paste the reply here.'); return }
     toast('Reading the built scenes…', 'info', 2500);
     master().then(function (M) { copyText(go(M), 'The sound plan prompt (N01) is copied', 'Paste it into a Sonnet chat, then paste the reply here.') }).catch(function () { copyText(go(null), 'The sound plan prompt (N01) is copied') });
@@ -1877,14 +1883,14 @@
     if (DSN.busy) card.appendChild(h('div', { class: 'dz-busy t-warn' }, DSN.msg));
     var cnt = dCount(Dz);
     card.appendChild(h('div', { class: 'fieldgroup plan-bar' }, h('div', { class: 'row', style: { gap: '10px' } }, h('span', { class: 'label', style: { margin: 0 } }, 'How many'),
-      seg([{ id: 'low', label: 'Low' }, { id: 'mid', label: 'Mid' }, { id: 'high', label: 'High' }], Dz.count, function (v) { Dz.count = v; save(true).then(render) }),
+      seg([{ id: 'low', label: 'Low \u00b7 tier 1' }, { id: 'mid', label: 'Mid \u00b7 + tier 2' }, { id: 'high', label: 'High \u00b7 + tier 3' }], Dz.count, function (v) { Dz.count = v; save(true).then(render); liveRestart() }),
       h('span', { class: 'muted', style: { fontSize: '12px' } }, 'up to ' + cnt.max + ' designed sounds, at least ' + cnt.gap + ' s apart'), h('div', { class: 'grow' }),
       h('button', { class: 'btn small', disabled: Dz.moments.length > cnt.max ? null : true, title: 'Keep only the strongest moments, spaced out', onclick: function () { var before = JSON.stringify(Dz.moments); var k = thinMoments(Dz.moments, cnt), n = Dz.moments.length - k.length; Dz.moments = k; placeDesigns().then(function () { toast(n + ' moments removed.', 'info', 8000, { label: 'Undo', do: function () { dcfg(SD.cfg(P)).moments = JSON.parse(before); save(true).then(function () { return placeDesigns() }) } }) }) } }, icon('wave'), 'Thin out'),
       h('button', { class: 'btn small', disabled: Dz.moments.length ? null : true, title: 'Remove the sound plan and its sounds from this video (the library keeps every design)', onclick: function () {
         modal({ title: 'Start over with sound design?', body: h('p', null, 'This removes the plan (' + plural(Dz.moments.length, 'moment') + ') and its sounds from this video. Every design stays in the Library, and you can Undo straight after.'), actions: [{ label: 'Remove the plan', primary: true, do: function () {
           var before = JSON.stringify({ m: Dz.moments, n: Dz.needs, r: Dz.review }); S.snapshot(P, 'Before: sound design start over').catch(function () { });
           Dz.moments = []; Dz.needs = []; Dz.review = {}; placeDesigns().then(function () { toast('The sound plan was removed. Copy N01 to plan again.', 'info', 9000, { label: 'Undo', do: function () { var o = JSON.parse(before), D2 = dcfg(SD.cfg(P)); D2.moments = o.m; D2.needs = o.n; D2.review = o.r; save(true).then(function () { return placeDesigns() }) } }) });
-        } }] }) } }, icon('redo'), 'Start over'))));
+        } }] }) } }, icon('redo'), 'Start over')), missLine(), Dz.moments.length ? h('div', { class: 'muted', style: { fontSize: '12px', marginTop: '6px' } }, [1, 2, 3].map(function (t) { var n = Dz.moments.filter(function (m) { return (m.tier || 1) === t }).length; return 'tier ' + t + ': ' + n + (t <= (SD.TIERMAX[Dz.count] || 2) ? ' on' : ' off') }).join(' \u00b7 ') + '. Make tier 1 first; switch on more tiers when you want more.') : null));
     card.appendChild(h('div', { class: 'fieldgroup' }, h('span', { class: 'label' }, '1 · Sound plan'),
       h('div', { class: 'row', style: { gap: '8px' } }, h('button', { class: 'btn', onclick: copyPlanPrompt }, icon('copy'), 'Copy plan prompt N01'),
         h('span', { class: Dz.moments.length ? 't-ok' : 'muted', style: { fontSize: '12.5px' } }, Dz.moments.length ? plural(Dz.moments.length, 'moment') + ' planned' : 'Not planned yet. Copy the prompt, paste it in Sonnet, then paste the reply here.'))));
@@ -1912,7 +1918,7 @@
         return h('button', { class: 'chip' + (g === cur ? ' cur' : '') + (a ? ' ok' : o ? ' warn' : ''), title: g.needs.map(function (n) { return n.id }).join(', '), onclick: function () { DSEL = g.key; render() } }, (a ? '\u2713 ' : '') + g.tag) })));
     } else groups.forEach(function (g) {
       var done = gDone(g), all = done === g.needs.length, open = Dz.copied && Dz.copied[g.key] && Dz.copied[g.key].open;
-      g2.appendChild(h('div', { class: 'row dz-group', style: { gap: '8px', flexWrap: 'nowrap' } }, h('b', { class: 'mono' }, g.tag),
+      g2.appendChild(h('div', { class: 'row dz-group', style: { gap: '8px', flexWrap: 'nowrap' } }, h('b', { class: 'mono' }, g.tag), h('span', { class: 'tier-tag t' + (g.tier || 1) }, 'tier ' + (g.tier || 1)),
         h('span', { style: { flex: 1, minWidth: 0, fontSize: '12.5px' } }, g.needs.map(function (n) { return n.id }).join(', '), stamp(g)),
         h('span', { class: all ? 't-ok' : 't-warn', style: { fontSize: '12px', whiteSpace: 'nowrap' } }, all ? 'In the library' : done + ' of ' + g.needs.length + ' made'),
         h('button', { class: 'btn small' + (all || open ? '' : ' primary'), onclick: function () { dCopy(Dz, g) } }, icon('copy'), (open ? 'Copy again ' : 'Copy ') + g.tag),
@@ -1955,8 +1961,8 @@
   /* the groups to review: the D prompt groups, plus sounds already in the library */
   function reviewGroups(Dz) {
     var gs = needGroups(Dz), seen = {}; gs.forEach(function (g) { g.needs.forEach(function (n) { seen[n.id] = 1 }) });
-    var lib = []; Dz.moments.slice().sort(function (a, b) { return a.time - b.time }).forEach(function (m) { if (!seen[m.design] && lib.indexOf(m.design) < 0) lib.push(m.design) });
-    gs = gs.map(function (g) { return { tag: g.tag, key: g.key, needs: g.needs, ids: g.needs.map(function (n) { return n.id }), d: g } });
+    var lib = []; Dz.moments.slice().sort(function (a, b) { return a.time - b.time }).forEach(function (m) { if (tierOn(Dz, m) && !seen[m.design] && lib.indexOf(m.design) < 0) lib.push(m.design) });
+    gs = gs.map(function (g) { return { tag: g.tag, key: g.key, needs: g.needs, tier: g.tier, ids: g.needs.map(function (n) { return n.id }), d: g } });
     if (lib.length) gs.push({ tag: 'LIB', key: 'lib|' + lib.join('|'), needs: [], ids: lib, lib: true });
     return gs;
   }
@@ -1983,7 +1989,7 @@
     var left = h('div', { class: 'dcm-left scrollbox', 'data-keep': 'dcm-left' }, gs.map(function (g) {
       var st = grpState(Dz, g), on = g === cur, lab = { make: 'make', listen: 'listen', fix: 'fix', done: 'done' }[st.step];
       return h('div', { class: 'dcm-g' + (on ? ' on' : '') + ' ' + st.step },
-        h('button', { class: 'dcm-gh', onclick: function () { pick(g) } }, h('span', { class: 'mono' }, g.lib ? 'Library' : g.tag), h('span', { class: 'grow', style: { minWidth: 0 } }, plural(g.ids.length, 'sound')), h('span', { class: 'dcm-st ' + st.step }, st.step === 'done' ? '\u2713 done' : lab + (st.step === 'fix' ? ' ' + st.fix : st.step === 'listen' ? ' ' + st.fresh : st.step === 'make' ? ' ' + (st.all - st.made) : ''))),
+        h('button', { class: 'dcm-gh', onclick: function () { pick(g) } }, h('span', { class: 'mono' }, g.lib ? 'Library' : g.tag), g.tier ? h('span', { class: 'tier-tag t' + g.tier }, 'tier ' + g.tier) : null, h('span', { class: 'grow', style: { minWidth: 0 } }, plural(g.ids.length, 'sound')), h('span', { class: 'dcm-st ' + st.step }, st.step === 'done' ? '\u2713 done' : lab + (st.step === 'fix' ? ' ' + st.fix : st.step === 'listen' ? ' ' + st.fresh : st.step === 'make' ? ' ' + (st.all - st.made) : ''))),
         on ? h('div', { class: 'dcm-ss' }, g.ids.map(function (id) { var r = rv(Dz, id), have = libGet(id); return h('div', { class: 'dcm-s ' + (have ? r.state : 'none') }, h('i'), h('span', null, have ? have.name : id)) })) : null);
     }));
     left.addEventListener('scroll', function () { SCROLLS['dcm-left'] = left.scrollTop });
@@ -2287,8 +2293,8 @@
       l.forEach(function (x) {
         if (x.t > dur + .5) return; if (!x.opts.length) noOpt++;
         var c = Sx.cues.filter(function (y) { return Math.abs(y.t - x.t) < .6 && !y.off })[0];
-        if (c && c.from !== 'design') { c.opts = x.opts; c.label = x.label; if (c.pickFrom !== 'file') { c.query = x.query; c.from = 'web'; c.pickName = null; c.err = null; c.warn = null } c.vol = x.vol; upd++ }
-        else { Sx.cues.push({ id: newCueId(), t: x.t, label: x.label, query: x.query, vol: x.vol, from: 'web', opts: x.opts, fresh: 1 }); added++ }
+        if (c && c.from !== 'design') { c.opts = x.opts; c.label = x.label; c.tier = x.tier; if (c.pickFrom !== 'file') { c.query = x.query; c.from = 'web'; c.pickName = null; c.err = null; c.warn = null } c.vol = x.vol; upd++ }
+        else { Sx.cues.push({ id: newCueId(), t: x.t, tier: x.tier, label: x.label, query: x.query, vol: x.vol, from: 'web', opts: x.opts, fresh: 1 }); added++ }
       });
       var th = SD.thin(P, Sx.cues), cut = th.drop.filter(function (c) { return c.fresh }); Sx.cues = Sx.cues.filter(function (c) { return cut.indexOf(c) < 0 }); Sx.cues.forEach(function (c) { delete c.fresh }); added -= cut.length;
       save(true).then(render);
@@ -2373,14 +2379,20 @@
     var line = on.length ? plural(on.length, 'effect') + ' in ' + fmtT(d.dur) + ' · about 1 every ' + every + ' s' : 'No effects yet.';
     return h('div', { class: 'fieldgroup plan-bar' },
       h('div', { class: 'row', style: { gap: '10px' } }, h('span', { class: 'label', style: { margin: 0 } }, 'How many'),
-        seg([{ id: 'few', label: 'Few' }, { id: 'some', label: 'Some' }, { id: 'many', label: 'Many' }], d.key, function (v) { Sx.density = v; save(true).then(render) }),
+        seg([{ id: 'few', label: 'Low \u00b7 tier 1' }, { id: 'some', label: 'Mid \u00b7 + tier 2' }, { id: 'many', label: 'High \u00b7 + tier 3' }], d.key, function (v) { Sx.density = v; save(true).then(render); liveRestart() }),
         h('span', { class: 'muted', style: { fontSize: '12px' } }, 'up to ' + SD.density(P).max + ', at least ' + d.gap + ' s apart'), h('div', { class: 'grow' }),
         h('button', { class: 'btn small', disabled: tooMany ? null : true, title: 'Keep only the best ones, spaced out', onclick: thinOut }, icon('wave'), 'Thin out'),
         h('button', { class: 'btn small', disabled: Sx.cues.length ? null : true, title: 'Remove every sound effect (you can undo it) and choose again', onclick: startOver }, icon('redo'), 'Start over')),
       h('div', { class: 'row', style: { gap: '10px', marginTop: '8px', fontSize: '12.5px' } }, h('span', { class: tooMany ? 't-warn' : 'muted' }, line + (tooMany ? ': too many for "' + d.key + '" (up to ' + d.max + '). Press Thin out.' : '')),
         same.repeats.length ? h('span', { class: 't-warn' }, plural(same.repeats.length, 'sound') + ' used twice (' + same.repeats.slice(0, 3).map(function (r) { return fmtT(r[0].t) + ' = ' + fmtT(r[1].t) }).join(', ') + '). Press Redo on one.') : null,
         same.heavy ? h('span', { class: 't-warn' }, 'Too much of one kind: ' + same.topN + ' of ' + same.n + ' are "' + same.top + '".') : null,
-        !same.repeats.length && !same.heavy && on.length > 2 ? h('span', { class: 't-ok' }, 'Varied: no sound used twice.') : null));
+        !same.repeats.length && !same.heavy && on.length > 2 ? h('span', { class: 't-ok' }, 'Varied: no sound used twice.') : null),
+      missLine());
+  }
+  /* likely must-have sounds the narration names but nothing plays near */
+  function missLine() {
+    var ms = SD.missing(P); if (!ms.length) return null;
+    return h('div', { class: 't-warn', style: { fontSize: '12px', marginTop: '6px' } }, plural(ms.length, 'likely must-have sound') + ' with nothing near it: ' + ms.slice(0, 5).map(function (x) { return x.word + ' ' + fmtT(x.t) }).join(', ') + (ms.length > 5 ? '…' : '') + '. The plan prompts list them as tier 1.');
   }
   function withUndoSfx(label, change) {
     var before = JSON.stringify(SD.cfg(P).cues); S.snapshot(P, 'Before: ' + label).catch(function () { });

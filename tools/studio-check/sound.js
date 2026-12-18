@@ -32,7 +32,7 @@ await p.locator('.panel.short input[type=range]').fill('30');await p.waitForTime
 await p.click('.panel.short .btn.primary');await p.waitForTimeout(300);ok(/Play the mix/.test(await p.locator('.panel.short .btn.primary').innerText()),'pause works');
 // effects
 await p.click('.tabs button:has-text("Sound effects")');await p.waitForTimeout(400);
-await p.click('.plan-bar .seg button:has-text("Many")');await p.waitForTimeout(300);await p.click('button:has-text("Paste cues")');await p.fill('.modal textarea','{"cues":[{"time":1.0,"label":"Thermometer beeps","search":"thermometer beep"},{"time":8,"label":"Arm drops","search":"body fall"},{"time":15,"label":"Ice cracks","search":"ice crack"}]}');await p.click('.modal .btn.primary');await p.waitForTimeout(800);
+await p.click('.plan-bar .seg button:has-text("High")');await p.waitForTimeout(300);await p.click('button:has-text("Paste cues")');await p.fill('.modal textarea','{"cues":[{"time":1.0,"label":"Thermometer beeps","search":"thermometer beep"},{"time":8,"label":"Arm drops","search":"body fall"},{"time":15,"label":"Ice cracks","search":"ice crack"}]}');await p.click('.modal .btn.primary');await p.waitForTimeout(800);
 ok((await p.locator('.card .pitem').count())===3,'3 cues pasted');
 // no key, no folder: every cue still gets a sound made by code, by itself
 await p.waitForFunction(()=>[...document.querySelectorAll('.card .pitem')].filter(r=>/made by code/.test(r.innerText)).length===3,null,{timeout:20000}).catch(()=>{});
