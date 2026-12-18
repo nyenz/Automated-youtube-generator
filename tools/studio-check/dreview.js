@@ -15,7 +15,7 @@ await p.fill('textarea',fs.readFileSync(SP+'/script-long.txt','utf8'));await p.s
 const pid=(await proj()).id;await p.goto('http://localhost:8125/#/'+pid+'/sound');await p.reload();await p.waitForTimeout(1500);
 const tabs=await p.locator('.toolbar .tabs button').allInnerTexts();ok(/Background music/.test(tabs[0])&&/Sound design/.test(tabs[1])&&/Sound effects/.test(tabs[2])&&/Library/.test(tabs[3]),'tab order: Background music, Sound design, Sound effects, Library');
 await p.click('.tabs button:has-text("Sound design")');await p.waitForTimeout(500);
-ok((await p.locator('.plan-bar .seg button.on').innerText())==='Mid'&&/up to \d+ designed sounds, at least 18 s apart/.test(await p.locator('.plan-bar').innerText()),'How many: Low / Mid / High (Mid to start: at least 18 s apart on a long video)');
+ok((await p.locator('.plan-bar .seg button.on').innerText()).startsWith('Mid')&&/up to \d+ designed sounds, at least 18 s apart/.test(await p.locator('.plan-bar').innerText()),'How many: Low / Mid / High (Mid to start: at least 18 s apart on a long video)');
 await p.click('button:has-text("Copy plan prompt N01")');let n01=await clip();
 ok(/HOW MANY: at most \d+ sound moments/.test(n01)&&/VARIETY \(very important\)/.test(n01)&&/three guards marching on gravel/.test(n01),'N01 says how many and asks for a different sound per scene (footsteps example)');
 // a plan with too many moments

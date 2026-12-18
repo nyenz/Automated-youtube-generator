@@ -18,7 +18,7 @@ await p.fill('textarea',fs.readFileSync(SP+'/script-long.txt','utf8'));await p.s
 const pid=(await proj()).id;await p.goto('http://localhost:8125/#/'+pid+'/sound');await p.reload();await p.waitForTimeout(1500);
 await p.click('.tabs button:has-text("Sound effects")');await p.waitForTimeout(400);
 const bar=()=>p.locator('.plan-bar').innerText();
-ok(/How many/i.test(await bar())&&(await p.locator('.plan-bar .seg button.on').innerText())==='Few','the top bar has How many: Few / Some / Many (Few to start)');
+ok(/How many/i.test(await bar())&&(await p.locator('.plan-bar .seg button.on').innerText()).startsWith('Low'),'the top bar has How many: Few / Some / Many (Few to start)');
 const cap=await p.evaluate(()=>STORE.list().then(a=>SOUND.density(a.filter(x=>x.name==='Flow')[0])));
 ok(/up to \d+, at least 20 s apart/.test(await bar()),'Few on a long video: up to '+cap.max+', at least 20 s apart');
 await p.click('button:has-text("Copy prompt S6")');await p.waitForTimeout(1200);let pr=await p.evaluate(()=>navigator.clipboard.readText());
@@ -50,10 +50,10 @@ const by=await p.evaluate(()=>SOUND.freesoundGet('2').then(r=>r.credit));ok(/by 
 await p.evaluate(()=>STORE.list().then(a=>{const P=a.filter(x=>x.name==='Flow')[0];P.sound.cues[1].pickKey=P.sound.cues[0].pickKey;return STORE.put(P)}));await p.reload();await p.waitForTimeout(1200);await p.click('.tabs button:has-text("Sound effects")');await p.waitForTimeout(400);
 ok(/used twice/.test(await bar()),'the same sound on two moments is pointed out');
 // Many -> more; Few -> too many -> Thin out (Undo)
-await p.click('.plan-bar .seg button:has-text("Many")');await p.waitForTimeout(400);
+await p.click('.plan-bar .seg button:has-text("High")');await p.waitForTimeout(400);
 await clear();await p.click('button:has-text("Paste the list")');await p.fill('.modal textarea','```json\n'+JSON.stringify({sounds:list.map(x=>Object.assign({},x,{time:x.time+3}))})+'\n```');await p.click('.modal .btn.primary');await p.waitForTimeout(800);
 const nMany=(await proj()).sound.cues.length;
-await p.click('.plan-bar .seg button:has-text("Few")');await p.waitForTimeout(400);
+await p.click('.plan-bar .seg button:has-text("Low")');await p.waitForTimeout(400);
 ok(/too many for "few"/.test(await bar())&&await p.locator('.plan-bar button:has-text("Thin out"):not([disabled])').count()===1,'switching to Few says there are too many, and Thin out is ready ('+nMany+')');
 await clear();await p.click('.plan-bar button:has-text("Thin out")');await p.waitForTimeout(600);A=await proj();ok(A.sound.cues.length<=cap.max&&A.sound.cues.length<nMany,'Thin out keeps the best ones, spaced ('+A.sound.cues.length+')');
 await p.click('.toast button.act');await p.waitForTimeout(600);ok((await proj()).sound.cues.length===nMany,'Undo brings them all back');
@@ -64,7 +64,7 @@ await p.click('.toast button.act');await p.waitForTimeout(600);ok((await proj())
 await p.click('.plan-bar button:has-text("Start over")');await p.click('.modal .btn.primary');await p.waitForTimeout(800);await p.waitForTimeout(1500);
 ok((await proj()).sound.cues.length===0,'after Start over the app does not refill the moments by itself');
 // code sounds vary: two cues with the same words
-await p.click('.plan-bar .seg button:has-text("Many")');await p.waitForTimeout(300);
+await p.click('.plan-bar .seg button:has-text("High")');await p.waitForTimeout(300);
 await p.click('button:has-text("Paste cues")');await p.fill('.modal textarea',JSON.stringify({cues:[{time:5,label:'Hit',search:'impact',volume:.6},{time:40,label:'Hit again',search:'impact',volume:.6},{time:80,label:'Third hit',search:'impact',volume:.6}]}));await p.click('.modal .btn.primary');
 for(let k=0;k<40;k++){const n=(await proj()).sound.cues.filter(c=>c.pickName).length;if(n===3)break;await p.waitForTimeout(500)}
 A=await proj();const keys=A.sound.cues.map(c=>c.pickKey);ok(A.sound.cues.length===3&&new Set(keys).size===3,'three moments with the same words get three different sounds ('+A.sound.cues.map(c=>c.pickName).join(' / ')+')');
