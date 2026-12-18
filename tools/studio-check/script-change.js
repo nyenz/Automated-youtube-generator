@@ -1,5 +1,5 @@
 const { chromium } = require('playwright'); const SP=process.argv[2];
-(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1300,height:860}});const errs=[];p.on('pageerror',e=>errs.push(e.message));
+(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:1300,height:860}});await p.addInitScript(()=>{try{localStorage.setItem('studio.defaultFormat','single')}catch(e){}});const errs=[];p.on('pageerror',e=>errs.push(e.message));
 await p.goto('http://localhost:8125/');await p.waitForTimeout(800);
 await p.click('.newcard');await p.fill('.modal input','Change test');await p.press('.modal input','Enter');await p.waitForTimeout(800);
 await p.click('text=Use Gilded');await p.waitForTimeout(700);await p.click('.tabs button:has-text("Voice & audio")');await p.waitForTimeout(300);await p.fill('textarea',require('fs').readFileSync(SP+'/script-short.txt','utf8'));

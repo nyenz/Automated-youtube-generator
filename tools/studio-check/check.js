@@ -1,6 +1,6 @@
 const { chromium } = require('playwright'); const SP=process.argv[2]; const fs=require('fs');
 const R=[]; const ok=(c,m)=>{R.push((c?'PASS ':'FAIL ')+m)};
-(async()=>{const b=await chromium.launch();const ctx=await b.newContext({viewport:{width:1300,height:860},acceptDownloads:true,permissions:['clipboard-read','clipboard-write']});const p=await ctx.newPage();
+(async()=>{const b=await chromium.launch();const ctx=await b.newContext({viewport:{width:1300,height:860},acceptDownloads:true,permissions:['clipboard-read','clipboard-write']});await ctx.addInitScript(()=>{try{localStorage.setItem('studio.defaultFormat','single')}catch(e){}});const p=await ctx.newPage();
 const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error'&&!/ERR_TUNNEL|fonts|404/.test(m.text()))errs.push(m.text())});
 const toastHas=async(t)=>{await p.waitForTimeout(250);return (await p.locator('.toast').allInnerTexts()).join(' | ').includes(t)};
 const clearToasts=()=>p.evaluate(()=>document.querySelectorAll('.toast').forEach(t=>t.remove()));

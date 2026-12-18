@@ -11,7 +11,7 @@ function quietNear(t){let best=t*sr,bv=1e9;for(let c=Math.floor((t-6)*sr);c<(t+6
 const c1=quietNear(38),c2=quietNear(77);
 const P1=W.s.slice(0,c1),P2=W.s.slice(c1,c2).map(x=>x*.35),P3=W.s.slice(c2);
 wavWrite(SP+'/narr-part-1.wav',sr,P1);wavWrite(SP+'/narr-part-2.wav',sr,P2);wavWrite(SP+'/narr-part-3.wav',sr,P3);
-(async()=>{const b=await chromium.launch({args:['--autoplay-policy=no-user-gesture-required']});const ctx=await b.newContext({viewport:{width:1366,height:720},permissions:['clipboard-read','clipboard-write']});
+(async()=>{const b=await chromium.launch({args:['--autoplay-policy=no-user-gesture-required']});const ctx=await b.newContext({viewport:{width:1366,height:720},permissions:['clipboard-read','clipboard-write']});await ctx.addInitScript(()=>{try{localStorage.setItem('studio.defaultFormat','single')}catch(e){}});
 const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
 const toasts=()=>p.locator('.toast').allInnerTexts().then(a=>a.join('|'));const clear=()=>p.evaluate(()=>document.querySelectorAll('.toast').forEach(t=>t.remove()));
 const proj=n=>p.evaluate(n=>STORE.list().then(a=>a.filter(x=>x.name===n)[0]),n);

@@ -62,6 +62,26 @@
       'Before a special shot the camera flies to the spot first (push in on the eye before the dive, sink to the water before going under).',
       'A carry join starts exactly where the part before stopped (the same first camera key and the same place) and ends on a calm framing the next part can carry on from.',
       'No paper transition, morph, match cut or split screen unless the plan asks for one (a new chapter only).'] },
+    { id: 'asset', label: 'Asset detail', hint: 'objects look real, detailed and alive', checks: [
+      'The asset is clearly the thing named, with rich detail where the camera comes close: wear, seams, bolts, labels, scratches, texture marks. Far away it stays simple.',
+      'Besides its main moving part it has 1 or 2 small motions (a flicker, a tremble, a drip, a sway) at different speeds, so it never looks like a loop.',
+      'It shows the state the story is in (open or closed, lit or off, whole, cracked or broken, clean or dirty), and the state changes on its word.',
+      'The story detail is visible (the number on the screen, the crack, the name on the sign). Size and perspective match the people next to it.'] },
+    { id: 'move', label: 'Camera move', hint: 'how the camera travels', checks: [
+      'Every camera move has a reason: it follows a moving person or thing, pushes in on the word that matters, or turns to reveal what comes next.',
+      'The move flows like one continuous shot: smooth start and stop, no jump; a change of place hides behind something passing close to the camera.',
+      'Things near the camera cross the screen faster than the far background (parallax), so the move feels deep.',
+      'The part ends where the next part starts, so the take carries on.'] },
+    { id: 'action', label: 'Character action', hint: 'hands and bodies do the real thing', checks: [
+      'The action is shown, not just implied: the hands doing it are on screen (a thumb scrolling the phone, hands closing on a neck, fingers on a handle).',
+      'Cause then effect: the contact point and the result are visible (a car hit: the dent, cracks spreading from the hit point, glass falling, the body jolting).',
+      'A small wind-up before a big action and a follow-through after it; others react about 0.3 s later.',
+      'Shadow figures are full silhouettes with a head, arms and legs that move, of different heights, and they look near or far (far = smaller, higher, paler, slower).'] },
+    { id: 'angle', label: 'Camera angle and variety', hint: 'overhead, POV, over-the-shoulder, low, high', checks: [
+      'The angle fits the meaning: low for power or threat, high for small or trapped, overhead for a map of the place or someone lying down, POV when we are the person, over-the-shoulder when someone faces someone or something.',
+      'The same angle or the same shot size is never used twice in a row; the part has at least one new angle where it fits.',
+      'Wide shows where we are; close-ups and extreme close-ups show the eyes, the hands and the object that matters.',
+      'Depth in every shot: something near, the subject, and a far background that is lighter and less detailed.'] },
     { id: 'free', label: 'Free note', hint: 'only what you write', checks: [] }
   ];
   W.type = function (id) { return W.TYPES.filter(function (t) { return t.id === id })[0] };

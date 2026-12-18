@@ -11,7 +11,7 @@ Every instinct says warm him up. Wrong. A freezing brain works like a phone drop
 So the doctors did the opposite. They warmed him slowly — one degree at a time. They pumped his chest for over an hour. Nurses swapped every two minutes when their arms gave out. Nothing. Then a flicker on the monitor. Then another.
 
 Three weeks later, he asked for apple juice. A year later, he rode his tricycle again. In the cold, nobody is dead until they are warm and dead.`;
-(async()=>{const b=await chromium.launch();const ctx=await b.newContext({viewport:{width:1366,height:720},permissions:['clipboard-read','clipboard-write']});
+(async()=>{const b=await chromium.launch();const ctx=await b.newContext({viewport:{width:1366,height:720},permissions:['clipboard-read','clipboard-write']});await ctx.addInitScript(()=>{try{localStorage.setItem('studio.defaultFormat','single')}catch(e){}});
 const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
 const toasts=()=>p.locator('.toast').allInnerTexts().then(a=>a.join('|'));const clear=()=>p.evaluate(()=>document.querySelectorAll('.toast').forEach(t=>t.remove()));
 await p.goto('http://localhost:8125/');await p.waitForTimeout(700);
