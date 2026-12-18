@@ -32,12 +32,13 @@ await setClip('```json\n'+JSON.stringify({reply:'SOUND DESIGN D01',designs:des})
 ok(/In the library/.test(await p.locator('.dz-group').first().innerText()),'Paste on the row: D01\'s 6 sounds are made');
 // copy mode
 await p.click('.fieldgroup:has-text("2 · New sounds") .cm-toggle');await p.waitForTimeout(400);
-ok(/D02/.test(await p.locator('.cm-card .num.big').innerText())&&/1 of 2 prompts still to do/.test(await p.locator('.cm-card').innerText()),'Copy mode opens on the next prompt to do (D02)');
-ok(await p.locator('.dz-qchips .chip').count()===2&&/✓ D01/.test(await p.locator('.dz-qchips').innerText()),'the small chips show every prompt and which are done');
+ok(/D01/.test(await p.locator('.dcm-g.on').innerText())&&/listen/.test(await p.locator('.dcm-g.on').innerText()),'Copy mode opens on the first group with work: D01, made, to listen to');
+await p.locator('.dcm-g',{hasText:'D02'}).locator('.dcm-gh').click();await p.waitForTimeout(500);ok(/make/.test(await p.locator('.dcm-g.on').innerText()),'D02 is still to make');
+ok(await p.locator('.dcm-g').count()===2&&/D01/.test(await p.locator('.dcm-left').innerText()),'the groups are listed on the left');
 await clear();await p.click('.cm-big:has-text("Copy D02")');const d02=await getClip();ok(/steam-engine-chug/.test(d02)&&/Copied just now/.test(await p.locator('.cm-line').innerText()),'1: copies D02 and says so');
 const des2=await p.evaluate(()=>['steam-engine-chug','lion-roar-cave'].map(id=>Object.assign({},SFXD.EXAMPLE,{id,name:id})));
 await setClip('```json\n'+JSON.stringify({reply:'SOUND DESIGN D02',designs:des2})+'\n```');await clear();await p.click('.cm-big:has-text("Paste the reply")');await p.waitForTimeout(4500);if(await p.locator('.veil').count())await p.click('.modal .x').catch(()=>{});
-ok(/Every new sound is made/.test(await toasts())||/D02 is in/.test(await toasts()),'2: the reply is used and it moves on (all made)');
-ok(/✓ D02/.test(await p.locator('.dz-qchips').innerText()),'both prompts are now done');
+ok(/D02/.test(await p.locator('.dcm-g.on').innerText())&&/Approve the rest/.test(await p.locator('.cm-steps').innerText()),'2: the reply is used; it stays on D02 to listen');
+ok(!/make/.test(await p.locator('.dcm-left').innerText()),'every group is made');
 ok(!errs.length,'no page errors '+errs.join(' | '));
 console.log(R.join('\n'));await b.close()})();

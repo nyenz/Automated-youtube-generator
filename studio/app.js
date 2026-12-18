@@ -1630,13 +1630,15 @@
     var nOn = Sx.cues.filter(function (c) { return !c.off }).length;
     if (LIBLIST === null) loadLib().then(function () { if (STAGE === 'sound') render() }).catch(function () { LIBLIST = [] });
     pg.appendChild(h('div', { class: 'toolbar' }, tabs([{ id: 'music', label: 'Background music', count: Sx.music ? '1' : '0' }, { id: 'design', label: 'Sound design', count: String(dcfg(Sx).moments.length) }, { id: 'sfx', label: 'Sound effects', count: String(nOn) }, { id: 'lib', label: 'Library', count: LIBLIST ? String(LIBLIST.length) : '…' }], SNDTAB, function (t) { SNDTAB = t; render() })));
-    var leftCard = SNDTAB === 'sfx' ? cuesCard(Sx) : SNDTAB === 'design' ? designCard(Sx) : SNDTAB === 'lib' ? libraryCard() : music; leftCard.classList.add('scrollbox', 'tabpane');
+    var leftCard = SNDTAB === 'sfx' ? cuesCard(Sx) : SNDTAB === 'design' ? designCard(Sx) : SNDTAB === 'lib' ? libraryCard() : music; leftCard.classList.add('scrollbox');
+    if (LASTSNDTAB !== SNDTAB + P.id) { leftCard.classList.add('tabpane'); LASTSNDTAB = SNDTAB + P.id }
+    var kk = 'snd-' + SNDTAB + (SNDTAB === 'design' && DCOPY ? '-copy' : ''); leftCard.setAttribute('data-keep', kk); leftCard.addEventListener('scroll', function () { SCROLLS[kk] = leftCard.scrollTop });
     pg.appendChild(h('div', { class: 'cols fill fitcols' }, leftCard, preview));
     pg.appendChild(nextBar({ label: stageNames().t, go: 'pick' }, { label: 'Next: Thumbnails', go: 'thumbs' }));
     setTimeout(autoSound, 300);
     return pg;
   }
-  var SNDTAB = 'music', LIVET = 0;
+  var SNDTAB = 'music', LIVET = 0, LASTSNDTAB = '';
   function liveRestart() { clearTimeout(LIVET); LIVET = setTimeout(function () { if (SPLAY.restart) SPLAY.restart() }, 250) }
   /* the song: where it starts, which part repeats for a long video, and how soft the joins are */
   function songStart(Sx) {
@@ -1868,6 +1870,8 @@
   }
   function designCard(Sx) {
     var Dz = dcfg(Sx), groups = needGroups(Dz), placed = Sx.cues.filter(function (c) { return c.from === 'design' && c.pickName }).length;
+    autoMarkChecks(Sx, Dz);
+    if (DCOPY && (groups.length || Dz.moments.length)) return designCopyCard(Sx, Dz);
     var card = h('div', { class: 'card' }, h('div', { class: 'row' }, h('div', { style: { flex: 1, minWidth: '240px' } }, h('h2', null, 'Sound design'), h('p', { class: 'sub', style: { margin: 0 } }, 'Targeted sounds made by code. Sonnet plans which sound happens when and how it moves, researches and designs each new sound in up to 5 layers, and the app builds it with real physics: distance, Doppler, air and echo.')),
       h('button', { class: 'btn primary', onclick: pasteDesign }, icon('paste'), 'Paste reply')));
     if (DSN.busy) card.appendChild(h('div', { class: 'dz-busy t-warn' }, DSN.msg));
@@ -1935,6 +1939,108 @@
       });
       card.appendChild(list);
     }
+    return card;
+  }
+  /* sounds whose checks failed go straight to "to fix" (their check lines go into R01); nothing to fix -> approved when you move on */
+  function failingChecks(Sx, Dz, id) {
+    var keys = Dz.moments.filter(function (m) { return m.design === id }).map(function (m) { return m.key });
+    return Sx.cues.filter(function (c) { return keys.indexOf(c.dmom) >= 0 && (c.err || (c.warn && /^Check/.test(c.warn))) }).map(function (c) { return (c.err || c.warn).replace(/^Check: /, '') });
+  }
+  function autoMarkChecks(Sx, Dz) {
+    Dz.moments.forEach(function (m) { var id = m.design; if (!libGet(id)) return; var r = rv(Dz, id); if (r.state === 'new' && !r.checked && failingChecks(Sx, Dz, id).length) { r.state = 'fix'; r.byCheck = true; r.checked = true } });
+  }
+  function autoApprove(Dz, ids) {
+    var n = 0; ids.forEach(function (id) { var r = rv(Dz, id); if (r.state === 'new' && libGet(id)) { r.state = 'ok'; r.auto = true; n++ } }); return n;
+  }
+  /* the groups to review: the D prompt groups, plus sounds already in the library */
+  function reviewGroups(Dz) {
+    var gs = needGroups(Dz), seen = {}; gs.forEach(function (g) { g.needs.forEach(function (n) { seen[n.id] = 1 }) });
+    var lib = []; Dz.moments.slice().sort(function (a, b) { return a.time - b.time }).forEach(function (m) { if (!seen[m.design] && lib.indexOf(m.design) < 0) lib.push(m.design) });
+    gs = gs.map(function (g) { return { tag: g.tag, key: g.key, needs: g.needs, ids: g.needs.map(function (n) { return n.id }), d: g } });
+    if (lib.length) gs.push({ tag: 'LIB', key: 'lib|' + lib.join('|'), needs: [], ids: lib, lib: true });
+    return gs;
+  }
+  function grpState(Dz, g) {
+    var made = g.ids.filter(function (id) { return libGet(id) }), st = { made: made.length, all: g.ids.length, ok: 0, fix: 0, fresh: 0 };
+    made.forEach(function (id) { var r = rv(Dz, id).state; if (r === 'ok') st.ok++; else if (r === 'fix') st.fix++; else st.fresh++ });
+    st.step = st.made < st.all && !g.lib ? 'make' : st.fix ? 'fix' : st.fresh ? 'listen' : 'done';
+    return st;
+  }
+  var DGSEL = null, DSSEL = null;
+  /* copy mode for sound design: one calm, fixed view. Left: the groups and their sounds. Right: the current group, with the next step always in the same place */
+  function designCopyCard(Sx, Dz) {
+    var gs = reviewGroups(Dz);
+    var cur = gs.filter(function (g) { return g.key === DGSEL })[0] || gs.filter(function (g) { return grpState(Dz, g).step !== 'done' })[0] || gs[0];
+    var tot = { make: 0, ok: 0, fix: 0, fresh: 0 }; gs.forEach(function (g) { var st = grpState(Dz, g); tot.make += st.all - st.made; tot.ok += st.ok; tot.fix += st.fix; tot.fresh += st.fresh });
+    function pick(g) { if (cur && g !== cur) { var n = autoApprove(Dz, cur.ids.filter(function (id) { return !failingChecks(Sx, Dz, id).length })); if (n) toast(plural(n, 'sound') + ' in ' + cur.tag + ' had nothing to fix: approved.', 'ok', 4000) } DGSEL = g.key; DSSEL = null; save(true).then(render) }
+    var card = h('div', { class: 'card dcm' });
+    card.appendChild(h('div', { class: 'row', style: { gap: '10px', flexWrap: 'nowrap' } }, h('h2', { style: { margin: 0 } }, 'Sound design'),
+      h('span', { class: 'muted', style: { fontSize: '12px' } }, (tot.make ? tot.make + ' to make · ' : '') + tot.fresh + ' to listen · ' + tot.fix + ' to fix · ' + tot.ok + ' approved'), h('div', { class: 'grow' }),
+      h('button', { class: 'btn small cm-toggle on', title: 'Back to the full page', onclick: function () { DCOPY = false; try { localStorage.setItem('studio.dCopy', '0') } catch (e) { } render() } }, h('span', { class: 'cm-sw' }, h('i')), 'Copy mode')));
+    if (DSN.busy) card.appendChild(h('div', { class: 'dz-busy t-warn' }, DSN.msg));
+    if (!gs.length) { card.appendChild(h('div', { class: 'muted', style: { padding: '14px 0' } }, 'Make the sound plan first: switch Copy mode off and use step 1 (N01).')); return card }
+    // left: groups with their sounds
+    var left = h('div', { class: 'dcm-left scrollbox', 'data-keep': 'dcm-left' }, gs.map(function (g) {
+      var st = grpState(Dz, g), on = g === cur, lab = { make: 'make', listen: 'listen', fix: 'fix', done: 'done' }[st.step];
+      return h('div', { class: 'dcm-g' + (on ? ' on' : '') + ' ' + st.step },
+        h('button', { class: 'dcm-gh', onclick: function () { pick(g) } }, h('span', { class: 'mono' }, g.lib ? 'Library' : g.tag), h('span', { class: 'grow', style: { minWidth: 0 } }, plural(g.ids.length, 'sound')), h('span', { class: 'dcm-st ' + st.step }, st.step === 'done' ? '\u2713 done' : lab + (st.step === 'fix' ? ' ' + st.fix : st.step === 'listen' ? ' ' + st.fresh : st.step === 'make' ? ' ' + (st.all - st.made) : ''))),
+        on ? h('div', { class: 'dcm-ss' }, g.ids.map(function (id) { var r = rv(Dz, id), have = libGet(id); return h('div', { class: 'dcm-s ' + (have ? r.state : 'none') }, h('i'), h('span', null, have ? have.name : id)) })) : null);
+    }));
+    left.addEventListener('scroll', function () { SCROLLS['dcm-left'] = left.scrollTop });
+    // right: the current group
+    var st = grpState(Dz, cur), right = h('div', { class: 'dcm-right' });
+    var idx = gs.indexOf(cur), nextG = gs.slice(idx + 1).concat(gs.slice(0, idx)).filter(function (g) { return grpState(Dz, g).step !== 'done' })[0];
+    right.appendChild(h('div', { class: 'row', style: { gap: '10px', flexWrap: 'nowrap' } }, h('span', { class: 'num big' }, cur.lib ? 'LIB' : cur.tag),
+      h('div', { class: 'grow', style: { minWidth: 0 } }, h('b', null, cur.lib ? 'Sounds already in the library' : plural(cur.ids.length, 'new sound')), h('div', { class: 'muted', style: { fontSize: '12px' } }, st.made + ' of ' + st.all + ' made · ' + st.ok + ' approved · ' + st.fix + ' to fix')),
+      h('button', { class: 'btn small', disabled: idx > 0 ? null : true, title: 'Previous group', onclick: function () { pick(gs[idx - 1]) } }, h('span', { style: { display: 'inline-flex', transform: 'rotate(180deg)' } }, icon('chev'))),
+      h('button', { class: 'btn small', disabled: idx < gs.length - 1 ? null : true, title: 'Next group', onclick: function () { pick(gs[idx + 1]) } }, icon('chev'))));
+    var copied = Dz.copied && Dz.copied[cur.key], rk = 'r01|' + cur.key, rcop = Dz.copied && Dz.copied[rk];
+    var steps = h('div', { class: 'cm-steps' }), line;
+    if (st.step === 'make') {
+      var open = copied && copied.open;
+      steps.appendChild(h('button', { class: 'btn cm-big' + (open ? '' : ' primary'), onclick: function () { dCopy(Dz, cur.d) } }, h('span', { class: 'cm-n' }, '1'), icon('copy'), open ? 'Copy again' : 'Copy ' + cur.tag));
+      steps.appendChild(h('button', { class: 'btn cm-big' + (open ? ' primary' : ''), onclick: function () { dPasteClip(Dz, cur.d, function () { render() }) } }, h('span', { class: 'cm-n' }, '2'), icon('paste'), 'Paste the reply'));
+      line = open ? 'Copied ' + ago(copied.at) + '. In Sonnet, copy the whole reply, then press 2.' : 'Step 1: copy the prompt for these ' + plural(cur.ids.length, 'sound') + ' into a new Sonnet chat.';
+    } else if (st.step === 'fix') {
+      var ropen = rcop && rcop.open;
+      steps.appendChild(h('button', { class: 'btn cm-big' + (ropen ? '' : ' primary'), onclick: function () { copyImprove(Sx, Dz, cur.ids); Dz.copied = Dz.copied || {}; Dz.copied[rk] = { at: Date.now(), open: true, n: ((rcop && rcop.n) || 0) + 1 }; save(true).then(render) } }, h('span', { class: 'cm-n' }, '1'), icon('copy'), (ropen ? 'Copy again' : 'Copy fix prompt R01') + ' (' + st.fix + ')'));
+      steps.appendChild(h('button', { class: 'btn cm-big' + (ropen ? ' primary' : ''), onclick: function () { dPasteClip(Dz, null, function () { if (Dz.copied && Dz.copied[rk]) Dz.copied[rk].open = false; save(true).then(render) }) } }, h('span', { class: 'cm-n' }, '2'), icon('paste'), 'Paste the fixed sounds'));
+      line = ropen ? 'Fix prompt copied ' + ago(rcop.at) + '. Paste Sonnet\u2019s reply with 2; the fixed sounds come back to listen to.' : 'Listen below, mark what is wrong, then copy one fix prompt for this group.';
+    } else if (st.step === 'listen') {
+      steps.appendChild(h('button', { class: 'btn cm-big primary', title: 'Everything here without a fix is approved', onclick: function () { var n = autoApprove(Dz, cur.ids); save(true).then(render); toast(plural(n, 'sound') + ' approved.', 'ok', 3000) } }, icon('check'), 'Approve the rest'));
+      line = 'Listen below. Mark only what needs fixing; the rest is approved when you move on.';
+    } else {
+      line = 'All approved.';
+    }
+    if (nextG && nextG !== cur) steps.appendChild(h('button', { class: 'btn cm-big' + (st.step === 'done' ? ' primary' : ''), onclick: function () { pick(nextG) } }, 'Next: ' + (nextG.lib ? 'Library' : nextG.tag), icon('chev')));
+    right.appendChild(steps); right.appendChild(h('div', { class: 'cm-line' + ((copied && copied.open) || (rcop && rcop.open) ? ' open' : '') }, line));
+    // the sounds of this group: listen, approve, fix
+    var list = h('div', { class: 'dcm-list scrollbox', 'data-keep': 'dcm-list-' + cur.key });
+    cur.ids.forEach(function (id) {
+      var d = libGet(id), r = rv(Dz, id), ms = Dz.moments.filter(function (m) { return m.design === id }), c0 = Sx.cues.filter(function (c) { return c.dmom === (ms[0] && ms[0].key) })[0], fc = d ? failingChecks(Sx, Dz, id) : [], open = DSSEL === id;
+      var row = h('div', { class: 'dz-rv ' + (d ? r.state : 'none') + (open ? ' open' : '') },
+        h('div', { class: 'row', style: { gap: '8px', flexWrap: 'nowrap' } },
+          h('button', { class: 'btn small', title: 'Hear it', disabled: c0 && c0.pickName ? null : true, onclick: function () { r.heard = true; S.getBlob(P.id + ':sfx:' + c0.id).then(function (b) { if (b) SD.playOne(P.id + ':sfx:' + c0.id + ':' + c0.pickKey, b, (c0.vol || .6) * Sx.sfxVol) }) } }, icon('play')),
+          h('div', { style: { flex: 1, minWidth: 0 } }, h('b', null, d ? d.name : id), h('div', { class: 'muted', style: { fontSize: '11.5px' } }, d ? 'used ' + plural(ms.length, 'time') + (fc.length ? ' · check: ' + fc[0] : '') + (r.improved ? ' · improved, listen again' : '') : 'not made yet')),
+          d ? h('span', { class: r.state === 'ok' ? 't-ok' : r.state === 'fix' ? 't-warn' : 'muted', style: { fontSize: '12px', whiteSpace: 'nowrap' } }, r.state === 'ok' ? (r.auto ? 'Auto-approved' : 'Approved') : r.state === 'fix' ? (r.byCheck && !r.asks.length ? 'Check failed' : 'To fix') : 'Listen') : null,
+          d ? h('button', { class: 'btn small' + (r.state === 'ok' ? ' on' : ''), title: r.state === 'ok' ? 'Un-approve' : 'Approve', onclick: function () { r.state = r.state === 'ok' ? 'new' : 'ok'; r.auto = false; r.asks = []; r.more = 0; r.note = ''; DSSEL = null; save(true).then(render) } }, icon('check')) : null,
+          d ? h('button', { class: 'btn small' + (open ? ' on' : ''), onclick: function () { DSSEL = open ? null : id; render() } }, 'Fix\u2026') : null));
+      if (open && d) {
+        function mark() { r.state = r.asks.length || r.more || r.note || r.byCheck ? 'fix' : 'new'; r.auto = false; save() }
+        row.appendChild(h('div', { class: 'dz-fix' }, h('div', { class: 'dz-chips' }, Object.keys(SFXD.FIXES).filter(function (k) { return k !== 'variety' }).map(function (k) {
+          var on = r.asks.indexOf(k) >= 0; return h('button', { class: 'chip' + (on ? ' on' : ''), title: SFXD.FIXES[k][1], onclick: function () { if (on) r.asks.splice(r.asks.indexOf(k), 1); else r.asks.push(k); mark(); render() } }, SFXD.FIXES[k][0]) })),
+          h('div', { class: 'row', style: { gap: '8px', marginTop: '8px', flexWrap: 'nowrap' } }, (function () { var nt = h('input', { class: 'input', placeholder: 'Anything else', value: r.note || '', style: { height: '30px', flex: 1, minWidth: 0 }, 'aria-label': 'Note for ' + id }); nt.addEventListener('input', function () { r.note = nt.value.trim(); mark() }); return nt })(),
+            h('span', { style: { fontSize: '12px', whiteSpace: 'nowrap' } }, 'More than one:'), h('button', { class: 'btn small', disabled: r.more ? null : true, onclick: function () { r.more = Math.max(0, r.more - 1); mark(); render() } }, '\u2212'), h('span', { class: 'mono' }, String(r.more || 0)), h('button', { class: 'btn small', disabled: r.more >= 4 ? true : null, onclick: function () { r.more = Math.min(4, (r.more || 0) + 1); mark(); render() } }, '+')),
+          h('div', { class: 'row', style: { gap: '6px', marginTop: '8px' } }, h('span', { class: 'muted', style: { fontSize: '12px' } }, 'Right now:'),
+            h('button', { class: 'btn small', onclick: function () { volAll(Sx, ms, 1.41) } }, 'Louder'), h('button', { class: 'btn small', onclick: function () { volAll(Sx, ms, .71) } }, 'Quieter'),
+            h('button', { class: 'btn small', onclick: function () { tweak(d, function (x) { x.tone.denoise = Math.min(1, (x.tone.denoise || .6) + .25) }, 'Less hiss') } }, 'Less hiss'),
+            d.prev && d.prev.length ? h('button', { class: 'btn small', onclick: function () { SFXD.lib.undo(id).then(loadLib).then(function () { return placeDesigns() }) } }, icon('undo'), 'Undo') : null)));
+      }
+      list.appendChild(row);
+    });
+    list.addEventListener('scroll', function () { SCROLLS['dcm-list-' + cur.key] = list.scrollTop });
+    right.appendChild(list);
+    card.appendChild(h('div', { class: 'dcm-wrap' }, left, right));
     return card;
   }
   /* 3 · listen and approve: each designed sound, its fixes (some act at once, the rest go into one improve prompt) */
