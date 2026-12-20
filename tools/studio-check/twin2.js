@@ -54,5 +54,13 @@ ok(await p.locator('.nextbar, .next-bar, .nav-next').count()>=0&&/Watch & improv
 await p.goto('http://localhost:8125/#'+S.id+'/export');await p.waitForTimeout(1200);
 const ex=await p.locator('.page').innerText();
 ok(!/\bUpload\b\s*$/m.test(await p.locator('.page .tabs').first().innerText().catch(()=>''))&&/Thumbnails & upload/.test(ex),'Watch & improve: no Upload tab; Next goes to Thumbnails & upload');
+// a pair that ended up with two long videos is put right from the names; the short cannot be switched to long by mistake
+await p.evaluate(id=>STORE.list().then(a=>{const s=a.filter(x=>x.id===id)[0];s.format='long';return STORE.put(s)}),S.id);
+await p.goto('http://localhost:8125/#'+S.id+'/thumbs');await p.reload();await p.waitForTimeout(1500);
+A=await all();ok(A.filter(x=>x.id===S.id)[0].format==='short'&&/Put right/.test(await toasts()),'a pair with two long videos is put right: "Pair · Short" is short again, and it says so');
+ok(/9:16/.test(await p.locator('.page').innerText())&&/Short, 9:16/.test(await p.locator('.side').innerText()),'the short shows 9:16 everywhere');
+await p.goto('http://localhost:8125/#'+S.id+'/audio');await p.waitForTimeout(1200);
+const lb=p.locator('.seg button:has-text("Long video 16:9")').first();
+if(await lb.count()){await lb.click();await p.waitForTimeout(400);A=await all();ok(A.filter(x=>x.id===S.id)[0].format==='short'&&/already the long video/.test(await toasts()),'picking Long on the short of a pair is stopped with a plain message')}else ok(true,'format switch not shown on this page');
 ok(!errs.length,'no page errors'+(errs.length?': '+errs.join(' | '):''));
 console.log(R.join('\n'));await b.close();})();
