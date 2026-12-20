@@ -3,8 +3,9 @@
    the app never sees your password. The sign-in (a token) lives only in memory and ends after about an hour.
    Needs a free "OAuth client ID" from Google Cloud (Settings -> YouTube), made once. */
 (function () {
-  var Y = {}, TOKEN = null, TOKEN_END = 0, GIS = null, CH = null;
-  var SCOPE = 'https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube';
+  var Y = {}, TOKEN = null, TOKEN_END = 0, GIS = null, CH = null, TOKEN_R = null;
+  /* upload + manage your videos and playlists + captions and comments (force-ssl is what YouTube asks for those two) */
+  var SCOPE = 'https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube https://www.googleapis.com/auth/youtube.force-ssl';
   var API = 'https://www.googleapis.com/youtube/v3/', UP = 'https://www.googleapis.com/upload/youtube/v3/';
 
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k) || ''; if (v) localStorage.setItem(k, v); else localStorage.removeItem(k) } catch (e) { return '' } }
@@ -32,9 +33,13 @@
     return loadGis().then(function () {
       return new Promise(function (res, rej) {
         var c = google.accounts.oauth2.initTokenClient({ client_id: id, scope: SCOPE,
-          callback: function (r) { if (r && r.access_token) { TOKEN = r.access_token; TOKEN_END = Date.now() + (+r.expires_in || 3600) * 1000; res() } else rej(new Error(nice(r && r.error) || 'Google did not allow the sign-in.')) },
+          callback: function (r) { if (r && r.access_token) { TOKEN_R = r; TOKEN = r.access_token; TOKEN_END = Date.now() + (+r.expires_in || 3600) * 1000; res() } else rej(new Error(nice(r && r.error) || 'Google did not allow the sign-in.')) },
           error_callback: function (e) { rej(new Error(e && e.type === 'popup_closed' ? 'The Google window was closed before you finished.' : e && e.type === 'popup_failed_to_open' ? 'The browser blocked the Google window. Allow pop-ups for this site and try again.' : 'Google sign-in did not finish.')) } });
         c.requestAccessToken({ prompt: TOKEN ? '' : 'consent' });
+      });
+    }).then(function () {
+      return new Promise(function (res, rej) { // older sign-ins did not allow captions and comments: say so plainly
+        if (google.accounts.oauth2.hasGrantedAllScopes && TOKEN_R && !google.accounts.oauth2.hasGrantedAllScopes(TOKEN_R, 'https://www.googleapis.com/auth/youtube.force-ssl')) Y.partial = true; else Y.partial = false; res();
       });
     }).then(function () { return api('GET', 'channels?part=snippet,status&mine=true') }).then(function (j) {
       var it = j.items && j.items[0]; if (!it) throw new Error('This Google account has no YouTube channel. Sign in with the account that owns your channel.');
@@ -66,8 +71,8 @@
     var tags = [], len = 0;
     (o.tags || []).forEach(function (t) { t = clean(t).replace(/,/g, ' ').trim(); if (!t) return; var add = t.length + (/\s/.test(t) ? 2 : 0) + (tags.length ? 1 : 0); if (len + add <= 490 && tags.indexOf(t) < 0) { tags.push(t); len += add } });
     var snippet = { title: clean(o.title).slice(0, 100), description: clean(o.description).slice(0, 5000), tags: tags, categoryId: o.categoryId || '27', defaultLanguage: 'en', defaultAudioLanguage: 'en' };
-    var status = { privacyStatus: o.privacy || 'private', selfDeclaredMadeForKids: !!o.forKids, containsSyntheticMedia: !!o.synthetic, embeddable: true };
-    if (o.publishAt && o.privacy === 'private') status.publishAt = new Date(o.publishAt).toISOString();
+    var status = { privacyStatus: o.publishAt ? 'private' : o.privacy || 'private', selfDeclaredMadeForKids: !!o.forKids, containsSyntheticMedia: !!o.synthetic, embeddable: true, publicStatsViewable: true, license: 'youtube' };
+    if (o.publishAt) status.publishAt = new Date(o.publishAt).toISOString(); // scheduled: private until then, then public by itself
     return { snippet: snippet, status: status };
   };
   Y.category = function (txt) { return /science|tech/i.test(txt || '') ? '28' : '27' };
@@ -106,14 +111,67 @@
         .then(function (r) { if (!r.ok) return r.text().then(function (t) { var j = null; try { j = JSON.parse(t) } catch (e) { } throw fail(r, j) }) });
     });
   };
-  /* playlist by name: found among yours, or made (with the same privacy as the video, never more open) */
-  Y.addToPlaylist = function (videoId, name, privacy) {
+  /* playlist by name: found among yours, or made with its description (with the same privacy as the video, never more open).
+     A private playlist is opened up when a public video goes in; an empty description is filled. Gives back the video before this one. */
+  Y.addToPlaylist = function (videoId, name, privacy, desc) {
     name = String(name || '').trim().slice(0, 150); if (!name) return Promise.resolve(null);
     function find(token) { return api('GET', 'playlists?part=snippet&mine=true&maxResults=50' + (token ? '&pageToken=' + token : '')).then(function (j) { var hit = (j.items || []).filter(function (p) { return p.snippet.title.trim().toLowerCase() === name.toLowerCase() })[0]; return hit || (j.nextPageToken ? find(j.nextPageToken) : null) }) }
     return find('').then(function (pl) {
-      return pl ? { pl: pl, made: false } : api('POST', 'playlists?part=snippet,status', { snippet: { title: name }, status: { privacyStatus: privacy === 'private' ? 'private' : privacy === 'unlisted' ? 'unlisted' : 'public' } }).then(function (p) { return { pl: p, made: true } });
-    }).then(function (o) { return api('POST', 'playlistItems?part=snippet', { snippet: { playlistId: o.pl.id, resourceId: { kind: 'youtube#video', videoId: videoId } } }).then(function () { return { id: o.pl.id, title: o.pl.snippet.title, made: o.made } }) });
+      var pv = privacy === 'private' ? 'private' : privacy === 'unlisted' ? 'unlisted' : 'public', d = String(desc || '').replace(/[<>]/g, '').slice(0, 5000);
+      if (!pl) return api('POST', 'playlists?part=snippet,status', { snippet: { title: name, description: d, defaultLanguage: 'en' }, status: { privacyStatus: pv } }).then(function (p) { return { pl: p, made: true } });
+      var rank = { 'private': 0, unlisted: 1, 'public': 2 }, cur = (pl.status && pl.status.privacyStatus) || 'public', needD = d && !(pl.snippet.description || '').trim(), needP = rank[pv] > rank[cur];
+      if (!needD && !needP) return { pl: pl, made: false };
+      return api('PUT', 'playlists?part=snippet,status', { id: pl.id, snippet: { title: pl.snippet.title, description: needD ? d : pl.snippet.description || '' }, status: { privacyStatus: needP ? pv : cur } }).then(function () { return { pl: pl, made: false, opened: needP, described: needD } }, function () { return { pl: pl, made: false } });
+    }).then(function (o) {
+      return Y.playlistLast(o.pl.id).catch(function () { return null }).then(function (prev) {
+        return api('POST', 'playlistItems?part=snippet', { snippet: { playlistId: o.pl.id, resourceId: { kind: 'youtube#video', videoId: videoId } } }).then(function () { return { id: o.pl.id, title: o.pl.snippet.title, made: o.made, opened: o.opened, described: o.described, prev: prev && prev.id !== videoId ? prev : null } });
+      });
+    });
   };
+  /* the last video already in a playlist (for "Previous video" links) */
+  Y.playlistLast = function (plId) {
+    function page(token, last) { return api('GET', 'playlistItems?part=snippet&maxResults=50&playlistId=' + encodeURIComponent(plId) + (token ? '&pageToken=' + token : '')).then(function (j) { var it = (j.items || []).slice(-1)[0]; last = it ? { id: it.snippet.resourceId.videoId, title: it.snippet.title } : last; return j.nextPageToken ? page(j.nextPageToken, last) : last }) }
+    return page('', null);
+  };
+  /* captions from the app's own word timings (SRT), sent as a finished track */
+  Y.srt = function (words, opt) {
+    opt = opt || {}; var max = opt.max || 42, gap = opt.gap || .7, out = [], cur = null;
+    function ts(t) { t = Math.max(0, t); var hh = Math.floor(t / 3600), mm = Math.floor(t / 60) % 60, ss = Math.floor(t) % 60, ms = Math.round((t - Math.floor(t)) * 1000); if (ms === 1000) { ms = 999 } function p(n, l) { n = String(n); while (n.length < l) n = '0' + n; return n } return p(hh, 2) + ':' + p(mm, 2) + ':' + p(ss, 2) + ',' + p(ms, 3) }
+    (words || []).forEach(function (w) {
+      var txt = String(w[0] || '').trim(); if (!txt) return; var a = +w[1] || 0, b = +w[2] || a + .3;
+      if (cur && (cur.t.length + 1 + txt.length > max || a - cur.b > gap || /[.!?]$/.test(cur.t))) { out.push(cur); cur = null }
+      if (!cur) cur = { a: a, b: b, t: txt }; else { cur.t += ' ' + txt; cur.b = b }
+    });
+    if (cur) out.push(cur);
+    return out.map(function (c, i) { var nx = out[i + 1], end = Math.max(c.b, c.a + .8); if (nx) end = Math.min(end, nx.a - .01); return (i + 1) + '\n' + ts(c.a) + ' --> ' + ts(end) + '\n' + c.t + '\n' }).join('\n');
+  };
+  Y.captions = function (videoId, srt, lang) {
+    if (!Y.ready()) return Promise.reject(new Error('The sign-in ended. Press Connect again.'));
+    var bd = 'nyenz' + Date.now(), meta = { snippet: { videoId: videoId, language: lang || 'en', name: 'English', isDraft: false } };
+    var body = '--' + bd + '\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n' + JSON.stringify(meta) + '\r\n--' + bd + '\r\nContent-Type: application/octet-stream\r\n\r\n' + srt + '\r\n--' + bd + '--';
+    return fetch(UP + 'captions?uploadType=multipart&part=snippet', { method: 'POST', headers: { Authorization: 'Bearer ' + TOKEN, 'Content-Type': 'multipart/related; boundary=' + bd }, body: body })
+      .then(function (r) { return r.text().then(function (t) { var j = null; try { j = t ? JSON.parse(t) : {} } catch (e) { } if (!r.ok) throw fail(r, j); return j || {} }) });
+  };
+  /* the first comment under the video (YouTube does not let apps pin it: one tap on your phone or in Studio) */
+  Y.comment = function (videoId, text) { return api('POST', 'commentThreads?part=snippet', { snippet: { videoId: videoId, topLevelComment: { snippet: { textOriginal: String(text || '').slice(0, 9000) } } } }) };
+  /* where the video stands on YouTube: uploaded, processing, done, failed or rejected */
+  Y.status = function (videoId) {
+    return api('GET', 'videos?part=status,processingDetails,snippet&id=' + encodeURIComponent(videoId)).then(function (j) {
+      var it = j.items && j.items[0]; if (!it) return { gone: true };
+      var st = it.status || {}, pd = it.processingDetails || {}, th = (it.snippet && it.snippet.thumbnails) || {};
+      return { upload: st.uploadStatus, privacy: st.privacyStatus, publishAt: st.publishAt, failure: st.failureReason, rejection: st.rejectionReason, processing: pd.processingStatus, left: pd.processingProgress && +pd.processingProgress.timeLeftMs || null,
+        title: it.snippet && it.snippet.title, customThumb: !!(th.maxres || th.standard) };
+    });
+  };
+  /* change a video's description (e.g. add a link to the twin that went up later) */
+  Y.editDescription = function (videoId, fn) {
+    return api('GET', 'videos?part=snippet&id=' + encodeURIComponent(videoId)).then(function (j) {
+      var it = j.items && j.items[0]; if (!it) throw new Error('That video is no longer on the channel.');
+      var sn = it.snippet, d = fn(sn.description || ''); if (d == null || d === sn.description) return false;
+      return api('PUT', 'videos?part=snippet', { id: videoId, snippet: { title: sn.title, description: String(d).replace(/[<>]/g, '').slice(0, 5000), tags: sn.tags, categoryId: sn.categoryId, defaultLanguage: sn.defaultLanguage, defaultAudioLanguage: sn.defaultAudioLanguage } }).then(function () { return true });
+    });
+  };
+  Y.goPublic = function (videoId) { return api('GET', 'videos?part=status&id=' + encodeURIComponent(videoId)).then(function (j) { var it = j.items && j.items[0]; if (!it) throw new Error('That video is no longer on the channel.'); var st = it.status; st.privacyStatus = 'public'; delete st.publishAt; delete st.uploadStatus; delete st.failureReason; delete st.rejectionReason; return api('PUT', 'videos?part=status', { id: videoId, status: st }) }) };
   Y.link = function (id) { return 'https://youtu.be/' + id };
   Y.studio = function (id) { return 'https://studio.youtube.com/video/' + id + '/edit' };
   /* for tests: pretend to be signed in */

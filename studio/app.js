@@ -188,6 +188,7 @@
   }
   function render() {
     PLAYBTNS = []; PLAYERUI = null;
+    if (P && fixPair(P)) toast('This pair had two ' + (P.format === 'long' ? 'short' : 'long') + ' videos by mistake. Put right: "' + P.name + '" is the ' + P.format + ' one.', 'info', 9000);
     sidebar(); crumb();
     var keep = {}; mainEl.querySelectorAll('[data-keep]').forEach(function (el) { keep[el.getAttribute('data-keep')] = el.scrollTop });
     mainEl.innerHTML = ''; mainEl.scrollTop = 0;
@@ -266,6 +267,15 @@
     createTwin(p).then(function (c) { toast('Made the ' + (c.format === 'long' ? 'long' : 'short') + ' version: "' + c.name + '". Same story; it reuses every person and asset already drawn.', 'ok', 9000); go(c.id + '/audio') }).catch(function () { toast('The other version could not be made. Try again.', 'bad') });
   }
   /* make the twin without leaving this page (returns it; an existing twin is returned as it is) */
+  /* a pair must be one long and one short; a mix-up (both the same) is put right from the names */
+  function fixPair(p) {
+    var t = twinOf(p); if (!t || t.format !== p.format) return false;
+    var mine = / · Short$/.test(p.name) ? 'short' : / · Long$/.test(p.name) ? 'long' : / · Short$/.test(t.name) ? 'long' : / · Long$/.test(t.name) ? 'short' : null;
+    if (!mine) return false;
+    var fix = mine === p.format ? t : p; fix.format = fix.format === 'long' ? 'short' : 'long';
+    if (fix.write && fix.write.lenMode !== 'custom' && window.SCRIPTW) fix.write.words = window.SCRIPTW.defaultWords(fix.format);
+    S.put(fix); return true;
+  }
   function createTwin(p) {
     var t = twinOf(p); if (t) return Promise.resolve(t);
     var other = p.format === 'long' ? 'short' : 'long', w = p.write || {}, Wr = window.SCRIPTW;
@@ -486,6 +496,8 @@
   function formatSeg() {
     var w = wcfg(), both = !!(P.both && twinOf(P)), Wr = window.SCRIPTW;
     return seg([{ id: 'short', label: 'Short 9:16' }, { id: 'long', label: 'Long video 16:9' }, { id: 'both', label: 'Both · long + short' }], w.fmtSet !== false ? (both ? 'both' : P.format) : '', function (f) {
+      var tw1 = twinOf(P);
+      if (f !== 'both' && tw1 && tw1.format === f) { toast('"' + tw1.name + '" is already the ' + (f === 'long' ? 'long' : 'short') + ' video of this story. Use the Long / Short switch at the top to open it.', 'warn', 9000); return }
       w.fmtSet = true;
       if (f === 'both') { if (both) { save(true); render(); return } setBoth(true); return }
       if (both) setBoth(false);
@@ -2680,7 +2692,7 @@
       'HASHTAGS: 3 to 5, all about this video. The FIRST 3 appear above the title, so put the strongest topic first' + (long ? '' : ' and include #Shorts') + '. No unrelated trending hashtags.\n\n' +
       'TAGS: 10 to 15 (YouTube says tags matter little; they help with misspellings and other names for the topic): the exact topic, 2 or 3 other ways or misspellings people write it, the science or medical term, the broader topic' + (ch ? ', the channel name' : '') + '. All together under 450 characters.\n\n' +
       'PINNED COMMENT: one or two lines that ask a question viewers want to answer about THIS story (an opinion, a "did you know", or what to cover next).\n\n' +
-      J.jsonRules() + '{"titles": [{"title": "", "angle": "why | number | question | story | science | free"}], "best": 1, "why_best": "one line", "description": "the full description with \\n between lines, hashtags on the last line", "hashtags": ["#..."], "tags": ["..."], "playlist": "a short series name this video belongs in (2 to 4 words, e.g. Medical Miracles); reuse the same name for videos of the same kind", "pinned_comment": "", "category": "Education or Science & Technology"' + (long ? ', "chapters": "0:00 ...\\n..."' : '') + '}';
+      J.jsonRules() + '{"titles": [{"title": "", "angle": "why | number | question | story | science | free"}], "best": 1, "why_best": "one line", "description": "the full description with \\n between lines, hashtags on the last line", "hashtags": ["#..."], "tags": ["..."], "playlist": "a short series name this video belongs in (2 to 4 words, e.g. Medical Miracles); reuse the same name for videos of the same kind", "playlist_description": "2 or 3 sentences about the series this playlist holds, with its main search words (used when the playlist is first made)", "pinned_comment": "", "category": "Education or Science & Technology"' + (long ? ', "chapters": "0:00 ...\\n..."' : '') + '}';
   }
   function parsePack(text) {
     var a = text.indexOf('{'), b = text.lastIndexOf('}'), j = null;
@@ -2691,6 +2703,7 @@
     j.tags = (j.tags || []).map(function (x) { return String(x).trim() }).filter(Boolean);
     j.best = Math.max(1, Math.min(j.titles.length, +j.best || 1));
     j.playlist = String(j.playlist || '').trim().slice(0, 150);
+    j.playlist_description = String(j.playlist_description || '').trim().slice(0, 5000);
     return { pack: j };
   }
   function packChecks(j) {
@@ -2716,10 +2729,101 @@
     modal({ title: 'Connect YouTube · one-time setup (about 10 minutes)', wide: true, body: h('div', { class: 'yt-guide' }, steps.map(function (st, i) { return h('div', { class: 'yt-step' }, h('span', { class: 'cm-n' }, String(i + 1)), h('div', null, h('b', null, st[0]), h('div', { class: 'muted' }, st[1]))) }),
       h('div', { class: 'muted', style: { fontSize: '12px', marginTop: '8px' } }, 'The client ID is not a password: it only says which app is asking. Your Google password is typed only in Google’s own window. The app never keeps it.')), actions: [] });
   }
+  /* ---------- the upload, step by step: each step is saved with its result, so nothing is hidden and a failed step can be retried alone ---------- */
+  function ytFmt(d) { function p(n) { return (n < 10 ? '0' : '') + n } return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) }
+  function ytWhen(txt) {
+    var m = /^(\d{4})-(\d{1,2})-(\d{1,2})[ T](\d{1,2}):(\d{2})$/.exec(String(txt || '').trim());
+    if (!m) return { ok: false, err: 'Type the time as YYYY-MM-DD HH:MM, e.g. ' + ytFmt(new Date(Date.now() + 864e5)).slice(0, 11) + '18:00, or press a quick button.' };
+    var d = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+    if (isNaN(d) || d.getMonth() !== +m[2] - 1 || +m[4] > 23) return { ok: false, err: 'That date or time does not exist.' };
+    if (d < Date.now() + 15 * 60e3) return { ok: false, err: 'Pick a time at least 15 minutes from now.' };
+    return { ok: true, date: d, label: d.toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) };
+  }
+  var YTSTEPS = { video: 'Video uploaded', thumb: 'Thumbnail set', captions: 'Captions added', playlist: 'In the playlist', next: 'Watch next links', twin: 'Link from the other version', comment: 'First comment posted', process: 'YouTube finished processing' };
+  function ytPlan(p, opt) {
+    var tw = twinOf(p), L = [{ id: 'video' }];
+    if (opt.thumb) L.push({ id: 'thumb' });
+    if (opt.captions && p.timing && (p.timing.words || []).length) L.push({ id: 'captions' });
+    if (opt.playlist) L.push({ id: 'playlist' });
+    if (opt.next && (opt.playlist || (tw && tw.youtube))) L.push({ id: 'next' });
+    if (tw && tw.youtube) L.push({ id: 'twin' });
+    if (opt.comment && p.uploadPack && p.uploadPack.pinned_comment) L.push({ id: 'comment' });
+    L.push({ id: 'process' });
+    return L.map(function (x) { return { id: x.id, state: 'wait', msg: '' } });
+  }
+  function ytStep(p, id, state, msg) { var st = (p.youtube.steps || []).filter(function (x) { return x.id === id })[0]; if (!st) { st = { id: id }; p.youtube.steps.splice(p.youtube.steps.length - 1, 0, st) } st.state = state; st.msg = msg || ''; st.at = Date.now() }
+  /* the description as sent: the package's words + chapters (long) + Watch next + sound credits */
+  function ytDescription(p, links) {
+    var UP = p.uploadPack, d = UP.description || '', crd = SD.credits(p);
+    if (p.format === 'long' && UP.chapters && !/(^|\n)0:00\b/.test(d)) d += '\n\nChapters:\n' + String(UP.chapters).trim();
+    if (links && links.length) d += '\n\n' + links.join('\n');
+    if (crd.length) d += '\n\nSound effects:\n' + crd.join('\n');
+    return d;
+  }
+  function ytLinks(p) {
+    var y = p.youtube || {}, tw = twinOf(p), L = [];
+    if (tw && tw.youtube) L.push((tw.format === 'long' ? '▶ Watch the full story: ' : '▶ Watch the short version: ') + 'https://youtu.be/' + tw.youtube.id);
+    if (y.prev) L.push('◀ Previous video: ' + y.prev.title + ' https://youtu.be/' + y.prev.id);
+    if (y.playlistId) L.push('☰ The whole series: https://www.youtube.com/playlist?list=' + y.playlistId);
+    return L;
+  }
+  function ytFinish(p, opt, say) {
+    var Y = window.YOUTUBE, y = p.youtube, UP = p.uploadPack, tw = twinOf(p), pid = p.id;
+    function has(id) { return y.steps.some(function (x) { return x.id === id && x.state !== 'ok' && x.state !== 'skip' }) }
+    function step(id, label, fn) { if (!has(id)) return Promise.resolve(); say(label); return Promise.resolve().then(fn).then(function (m) { ytStep(p, id, 'ok', m); return S.put(p) }, function (e) { ytStep(p, id, 'bad', e && e.status === 403 && (id === 'captions' || id === 'comment') ? 'Your sign-in does not allow ' + (id === 'captions' ? 'captions' : 'comments') + ' yet. Press Disconnect, then Connect, and allow everything in Google\u2019s window. Then press Retry failed.' : e && e.message || String(e)); return S.put(p) }) }
+    return step('thumb', 'Setting the thumbnail…', function () { return S.getBlob(pid + ':thumb:' + opt.thumb).then(function (b) { if (!b) throw new Error('The thumbnail picture is missing in the app.'); return Y.thumbnail(y.id, b).then(function () { return 'T0' + opt.thumb + ' is the thumbnail.' }) }) })
+      .then(function () { return step('captions', 'Adding the captions…', function () { var srt = Y.srt(p.timing.words); return Y.captions(y.id, srt, 'en').then(function () { return plural(srt.split('\n\n').filter(Boolean).length, 'caption line') + ', English.' }) }) })
+      .then(function () { return step('playlist', 'Adding it to the playlist…', function () { Y.playlistName(opt.playlist); return Y.addToPlaylist(y.id, opt.playlist, opt.privacy === 'scheduled' ? 'public' : opt.privacy, UP.playlist === opt.playlist ? UP.playlist_description : '').then(function (pl) { y.playlist = pl.title; y.playlistId = pl.id; y.prev = pl.prev; return '"' + pl.title + '"' + (pl.made ? ' (new, with its description)' : '') + (pl.opened ? ', now public' : '') + (pl.described ? ', description added' : '') + '.' }) }) })
+      .then(function () { return step('next', 'Adding Watch next links…', function () { var L = ytLinks(p); if (!L.length) return 'Nothing to link yet (first video of the series).'; return Y.editDescription(y.id, function () { return ytDescription(p, L) }).then(function () { return plural(L.length, 'link') + ': ' + L.map(function (x) { return x.split(':')[0].replace(/^\W+/, '') }).join(', ') + '.' }) }) })
+      .then(function () { return step('twin', 'Linking from the other version…', function () { var back = (p.format === 'long' ? '▶ Watch the full story: ' : '▶ Watch the short version: ') + 'https://youtu.be/' + y.id; return Y.editDescription(tw.youtube.id, function (d) { if (d.indexOf(y.id) >= 0) return null; var i = d.indexOf('\n\nSound effects:'); return i >= 0 ? d.slice(0, i) + '\n\n' + back + d.slice(i) : d + '\n\n' + back }).then(function (ch) { return ch ? '"' + tw.name + '" now links here.' : 'It already linked here.' }) }) })
+      .then(function () { return step('comment', 'Posting the first comment…', function () { var c = UP.pinned_comment + (tw && tw.youtube ? '\n\n' + (tw.format === 'long' ? 'Full story: ' : 'Short version: ') + 'https://youtu.be/' + tw.youtube.id : ''); return Y.comment(y.id, c).then(function () { return 'Posted. Pin it: open the video on your phone, tap the comment ⋮ > Pin.' }) }) })
+      .then(function () { return ytCheck(p) });
+  }
+  /* asks YouTube where the video stands; keeps asking every 20 s for up to 20 minutes while the app is open */
+  function ytCheck(p) {
+    var Y = window.YOUTUBE, y = p.youtube; if (!y || !Y.ready()) return Promise.resolve();
+    return Y.status(y.id).then(function (st) {
+      var pub = st.publishAt ? new Date(st.publishAt).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+      y.live = { at: Date.now(), upload: st.upload, privacy: st.privacy, publishAt: st.publishAt || null };
+      if (st.gone) ytStep(p, 'process', 'bad', 'YouTube no longer has this video (deleted?).');
+      else if (st.upload === 'processed') ytStep(p, 'process', 'ok', 'Ready on YouTube · ' + (st.publishAt && st.privacy === 'private' ? 'goes public ' + pub : st.privacy) + '.');
+      else if (st.upload === 'failed') ytStep(p, 'process', 'bad', 'YouTube could not process it (' + (st.failure || 'unknown reason') + '). Make the MP4 again and upload again.');
+      else if (st.upload === 'rejected') ytStep(p, 'process', 'bad', 'YouTube rejected it: ' + (st.rejection || 'unknown reason') + (st.rejection === 'duplicate' ? ' (the same video is already on the channel).' : '.'));
+      else ytStep(p, 'process', 'wait', 'Processing' + (st.left ? ', about ' + Math.max(1, Math.round(st.left / 60000)) + ' min left' : '') + '…');
+      if (y.steps.some(function (x) { return x.id === 'thumb' && x.state === 'ok' }) && st.upload === 'processed' && !st.customThumb) ytStep(p, 'thumb', 'warn', 'Sent, but YouTube still shows a frame. Wait a minute and press Check again.');
+      return S.put(p);
+    }, function (e) { ytStep(p, 'process', 'wait', 'Could not ask YouTube: ' + e.message); return S.put(p) });
+  }
+  var YTWATCH = {};
+  function ytWatch(p, repaint) {
+    if (YTWATCH[p.id]) return; var t0 = Date.now();
+    (function tick() {
+      YTWATCH[p.id] = setTimeout(function () {
+        var st = (p.youtube.steps || []).filter(function (x) { return x.id === 'process' })[0];
+        if (!st || st.state !== 'wait' || Date.now() - t0 > 20 * 60e3 || !window.YOUTUBE.ready()) { delete YTWATCH[p.id]; return }
+        ytCheck(p).then(function () { if (P === p && STAGE === 'thumbs') repaint(); tick() });
+      }, 20000);
+    })();
+  }
+  function ytReport(y, repaint) {
+    var Y = window.YOUTUBE, p = P, nBad = y.steps.filter(function (x) { return x.state === 'bad' }).length, nWait = y.steps.filter(function (x) { return x.state === 'wait' }).length;
+    var head = h('div', { class: 'row', style: { gap: '8px', marginBottom: '6px' } }, h('b', null, 'What happened'), h('span', { class: nBad ? 't-bad' : nWait ? 't-warn' : 't-ok' }, nBad ? plural(nBad, 'step') + ' failed' : nWait ? 'still working' : 'all done'), h('div', { class: 'grow' }),
+      h('button', { class: 'btn small', disabled: Y.ready() ? null : true, title: Y.ready() ? 'Ask YouTube again' : 'Connect first', onclick: function () { ytCheck(p).then(repaint) } }, icon('redo'), 'Check again'),
+      nBad ? h('button', { class: 'btn small primary', disabled: Y.ready() ? null : true, onclick: function (e) { var b = e.currentTarget; b.setAttribute('disabled', ''); b.textContent = 'Retrying…'; y.steps.forEach(function (x) { if (x.state === 'bad' && x.id !== 'video' && x.id !== 'process') x.state = 'wait' }); ytFinish(p, p.ytOpt, function () { }).then(function () { repaint(); ytWatch(p, repaint) }) } }, 'Retry failed') : null);
+    var list = h('div', { class: 'yt-steps' }, y.steps.map(function (x) {
+      return h('div', { class: 'yt-step2 ' + x.state }, h('span', { class: 'yt-dot' }, x.state === 'ok' ? icon('check') : x.state === 'bad' ? '!' : x.state === 'warn' ? '!' : ''), h('div', null, h('b', null, YTSTEPS[x.id] || x.id), x.msg ? h('div', { class: x.state === 'bad' ? 't-bad' : 'muted' }, x.msg) : null));
+    }));
+    var links = h('div', { class: 'row', style: { gap: '8px', marginTop: '8px' } },
+      h('button', { class: 'btn small', onclick: function () { window.open(Y.link(y.id), '_blank', 'noopener') } }, 'Open the video'),
+      y.playlistId ? h('button', { class: 'btn small', onclick: function () { window.open('https://www.youtube.com/playlist?list=' + y.playlistId, '_blank', 'noopener') } }, 'Open the playlist') : null,
+      y.live && y.live.privacy === 'private' && !y.live.publishAt ? h('button', { class: 'btn small', disabled: Y.ready() ? null : true, onclick: function () { Y.goPublic(y.id).then(function () { y.privacy = 'public'; return ytCheck(p) }).then(function () { toast('It is public now.', 'ok'); repaint() }, function (e) { toast('Could not make it public: ' + e.message, 'bad', 9000) }) } }, 'Go public') : null);
+    return h('div', { class: 'yt-report' }, head, list, links, Y.ready() ? null : h('div', { class: 'muted', style: { fontSize: '11.5px', marginTop: '6px' } }, 'Connect again to check or retry (the sign-in lasts about an hour).'));
+  }
   function ytCard(repaint) {
     var Y = window.YOUTUBE, UP = P.uploadPack, ch = Y.channel(), done = P.youtube, card = h('div', { class: 'card ws-card yt-card' });
     card.appendChild(h('div', { class: 'row', style: { gap: '8px' } }, h('h2', { class: 'ws-h2', style: { margin: 0 } }, 'Send to YouTube'), h('div', { class: 'grow' }), h('button', { class: 'btn small', onclick: ytGuide }, icon('spark'), 'How to set it up')));
-    if (done) card.appendChild(h('div', { class: 'wr-from-audio' }, icon('check'), h('span', null, 'Uploaded ' + ago(done.at) + ' as ', h('b', null, done.privacy), (done.playlist ? ' · in playlist "' + done.playlist + '"' : '') + '. ', h('button', { class: 'linkbtn', onclick: function () { window.open(Y.studio(done.id), '_blank', 'noopener') } }, 'Open in YouTube Studio'))));
+    if (done) card.appendChild(h('div', { class: 'wr-from-audio' }, icon('check'), h('span', null, 'Uploaded ' + ago(done.at) + ' as ', h('b', null, done.privacy === 'scheduled' && done.publishAt ? 'scheduled for ' + new Date(done.publishAt).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : done.privacy), (done.playlist ? ' · in playlist "' + done.playlist + '"' : '') + '.')));
+    if (done && done.steps && !Y.ready()) card.appendChild(ytReport(done, repaint));
     if (!Y.ready()) {
       var idIn = h('input', { class: 'input mono', placeholder: '1234567890-abc....apps.googleusercontent.com', value: Y.clientId(), 'aria-label': 'YouTube client ID', style: { height: '34px', flex: 1, minWidth: '0' } });
       var cBtn = h('button', { class: 'btn primary', onclick: function () {
@@ -2734,56 +2838,78 @@
     card.appendChild(h('div', { class: 'row yt-ch', style: { gap: '10px', margin: '4px 0 10px' } }, ch.thumb ? h('img', { src: ch.thumb, alt: '' }) : null, h('div', null, h('b', null, ch.title), h('div', { class: 'muted', style: { fontSize: '11.5px' } }, 'Connected')), h('div', { class: 'grow' }), h('button', { class: 'btn small', onclick: function () { Y.disconnect(); repaint() } }, 'Disconnect')));
     if (!UP) { card.appendChild(h('div', { class: 'warnline' }, 'First make the upload package above (title, description, tags). Then send it here.')); return card }
     var opt = P.ytOpt = P.ytOpt || { privacy: 'private', thumb: 0, synthetic: false };
+    if (opt.captions == null) opt.captions = true; if (opt.comment == null) opt.comment = true; if (opt.next == null) opt.next = true;
     if (opt.playlist == null) opt.playlist = UP.playlist || Y.playlistName() || '';
-    var crd = SD.credits(P), title = UP.titles[UP.best - 1].title, desc = UP.description + (crd.length ? '\n\nSound effects:\n' + crd.join('\n') : '');
+    var title = UP.titles[UP.best - 1].title;
     var plIn = h('input', { class: 'input', value: opt.playlist, placeholder: 'Playlist (made if new), e.g. Medical Miracles', style: { height: '34px' }, 'aria-label': 'Playlist' });
     plIn.addEventListener('input', function () { opt.playlist = plIn.value.trim(); save() });
     var vidLine = h('span', { class: 'muted', style: { fontSize: '12px' } }), file = h('input', { type: 'file', accept: 'video/mp4,video/webm,.mp4,.webm', class: 'hidden-file', 'aria-label': 'Pick the video file' });
     var picked = YTFILE && YTFILE.pid === P.id ? YTFILE.file : null;
     function vid() { return picked || (LASTVIDEO && LASTVIDEO.pid === P.id ? LASTVIDEO.blob : null) }
-    function paintVid() { var v = vid(); vidLine.textContent = v ? (picked ? picked.name : LASTVIDEO.name) + ' · ' + (v.size / 1048576).toFixed(1) + ' MB' : 'No video yet: press Make the MP4 in Export, or pick the file.'; vidLine.className = v ? 't-ok' : 't-warn' }
+    function paintVid() { var v = vid(); vidLine.textContent = v ? (picked ? picked.name : LASTVIDEO.name) + ' · ' + (v.size / 1048576).toFixed(1) + ' MB' : 'No video yet: press Make the MP4 in Watch & improve, or pick the file.'; vidLine.className = v ? 't-ok' : 't-warn' }
     file.addEventListener('change', function () { picked = file.files[0] || null; YTFILE = picked ? { pid: P.id, file: picked } : null; paintVid() });
     paintVid();
     var thumbs = ((P.thumbs && P.thumbs.concepts) || []).filter(function (c) { return c.has });
     if (opt.thumb && !thumbs.some(function (c) { return c.n === opt.thumb })) opt.thumb = 0;
     if (!opt.thumb && thumbs.length) opt.thumb = thumbs[0].n;
-    var tRow = h('div', { class: 'row', style: { gap: '8px' } }, thumbs.length ? thumbs.map(function (c) {
+    var tRow = h('div', null, h('div', { class: 'row', style: { gap: '8px' } }, thumbs.length ? thumbs.map(function (c) {
       var b = h('button', { class: 'yt-thumb' + (opt.thumb === c.n ? ' on' : ''), title: c.name, onclick: function () { opt.thumb = c.n; save(); repaint() } }, h('span', { class: 'mono' }, 'T0' + c.n));
       S.getBlob(P.id + ':thumb:' + c.n).then(function (bl) { if (bl) b.insertBefore(h('img', { src: URL.createObjectURL(bl), alt: c.name }), b.firstChild) }); return b;
-    }) : h('span', { class: 'muted', style: { fontSize: '12px' } }, 'No thumbnail picture yet (stage 6). YouTube will pick a frame.'));
+    }) : h('span', { class: 'muted', style: { fontSize: '12px' } }, 'No thumbnail picture yet (add one on the left). YouTube will pick a frame.')),
+      thumbs.length > 1 ? h('div', { class: 'muted', style: { fontSize: '11.5px', marginTop: '4px' } }, 'YouTube lets apps send one thumbnail. Its own 3-thumbnail test (Test & compare) can only be started in Studio.') : null);
+    var tw = twinOf(P), twY = tw && tw.youtube, words = (P.timing && P.timing.words) || [];
     var prog = h('div', { style: { display: YTBUSY ? '' : 'none', marginTop: '10px' } }, h('div', { class: 'status-line' }, YTBUSY ? YTBUSY.msg : ''), h('div', { class: 'progress' }, h('i', { style: { width: ((YTBUSY && YTBUSY.f) || 0) * 100 + '%' } })));
     var go1 = h('button', { class: 'btn primary', disabled: YTBUSY ? true : null, onclick: send }, icon('upload'), done ? 'Upload again' : 'Upload to ' + ch.title);
     var stop = h('button', { class: 'btn', style: { display: YTBUSY ? '' : 'none' }, onclick: function () { Y.cancel() } }, 'Stop');
+    /* when it goes public: now, or at a time you type (YYYY-MM-DD HH:MM, your clock) */
+    var whenIn = h('input', { class: 'input mono', placeholder: 'YYYY-MM-DD HH:MM', value: opt.at || '', style: { height: '32px', width: '170px' }, 'aria-label': 'Publish time' });
+    var whenNote = h('div', { class: 'muted', style: { fontSize: '11.5px', marginTop: '4px' } });
+    function paintWhen() { var t = ytWhen(opt.at); whenIn.classList.toggle('field-bad', !!opt.at && !t.ok); whenNote.className = !opt.at || t.ok ? 'muted' : 't-bad'; whenNote.textContent = !opt.at ? '' : t.ok ? 'Goes public ' + t.label + '. Private until then.' : t.err }
+    whenIn.addEventListener('input', function () { opt.at = whenIn.value.trim(); save(); paintWhen() });
+    function quick(label, fn) { return h('button', { class: 'btn small', onclick: function () { var d = fn(); opt.at = ytFmt(d); whenIn.value = opt.at; opt.privacy = 'scheduled'; save(); repaint() } }, label) }
+    var sched = opt.privacy === 'scheduled' ? h('div', { style: { marginTop: '8px' } }, h('div', { class: 'row', style: { gap: '6px' } }, whenIn,
+      quick('Today 6 pm', function () { var d = new Date(); d.setHours(18, 0, 0, 0); if (d < Date.now() + 20 * 60e3) d.setDate(d.getDate() + 1); return d }),
+      quick('Tomorrow 6 pm', function () { var d = new Date(); d.setDate(d.getDate() + 1); d.setHours(18, 0, 0, 0); return d }),
+      quick('Tomorrow 8 am', function () { var d = new Date(); d.setDate(d.getDate() + 1); d.setHours(8, 0, 0, 0); return d })), whenNote) : null;
+    paintWhen();
+    var nCap = Y.srt(words).split('\n\n').filter(Boolean).length;
+    function chk(key, label) { return h('label', { class: 'yt-chk' }, h('input', { type: 'checkbox', checked: opt[key] ? true : null, onchange: function (e) { opt[key] = e.target.checked; save() } }), h('span', null, label)) }
     card.appendChild(h('div', { class: 'yt-grid' },
       h('span', { class: 'label' }, 'Title'), h('div', { class: 'yt-v' }, h('b', null, title), h('span', { class: 'muted' }, ' · ' + title.length + ' characters · change it in Open package')),
-      h('span', { class: 'label' }, 'Words'), h('div', { class: 'yt-v muted' }, UP.description.length + ' characters of description · ' + plural(UP.tags.length, 'tag') + ' · ' + UP.hashtags.join(' ')),
+      h('span', { class: 'label' }, 'Words'), h('div', { class: 'yt-v muted' }, UP.description.length + ' characters of description · ' + plural(UP.tags.length, 'tag') + ' · ' + UP.hashtags.join(' ') + (P.format === 'long' && UP.chapters ? ' · chapters' : '')),
       h('span', { class: 'label' }, 'Video'), h('div', { class: 'yt-v row', style: { gap: '8px' } }, vidLine, h('button', { class: 'btn small', onclick: function () { file.click() } }, 'Pick file'), file),
       h('span', { class: 'label' }, 'Thumbnail'), tRow,
-      h('span', { class: 'label' }, 'Playlist'), plIn,
-      h('span', { class: 'label' }, 'Who sees it'), h('div', null, seg([{ id: 'private', label: 'Private' }, { id: 'unlisted', label: 'Unlisted' }, { id: 'public', label: 'Public' }], opt.privacy, function (v) { opt.privacy = v; save(); repaint() }),
-        h('div', { class: 'muted', style: { fontSize: '11.5px', marginTop: '4px' } }, opt.privacy === 'private' ? 'Only you. Check it in YouTube Studio, then make it public there.' : opt.privacy === 'unlisted' ? 'Anyone with the link; not in search or on your channel page.' : 'Everyone, straight away.')),
-      h('span', { class: 'label' }, 'Labels'), h('div', { class: 'muted', style: { fontSize: '12px' } }, h('label', { class: 'yt-chk' }, h('input', { type: 'checkbox', checked: opt.synthetic ? true : null, onchange: function (e) { opt.synthetic = e.target.checked; save() } }), h('span', null, 'Altered or synthetic content (only for realistic people or events that did not happen)')), h('div', null, 'Made for kids: No.'))));
+      h('span', { class: 'label' }, 'Playlist'), h('div', null, plIn, UP.playlist_description && opt.playlist === UP.playlist ? h('div', { class: 'muted', style: { fontSize: '11.5px', marginTop: '4px' } }, 'If it is new, it is made with its own description from the package.') : null),
+      h('span', { class: 'label' }, 'Who sees it'), h('div', null, seg([{ id: 'private', label: 'Private' }, { id: 'unlisted', label: 'Unlisted' }, { id: 'public', label: 'Public' }, { id: 'scheduled', label: 'Scheduled' }], opt.privacy, function (v) { opt.privacy = v; save(); repaint() }),
+        opt.privacy === 'scheduled' ? sched : h('div', { class: 'muted', style: { fontSize: '11.5px', marginTop: '4px' } }, opt.privacy === 'private' ? 'Only you. Make it public later here (Go public) or pick Scheduled.' : opt.privacy === 'unlisted' ? 'Anyone with the link; not in search or on your channel page.' : 'Everyone, straight away.')),
+      h('span', { class: 'label' }, 'Also'), h('div', { class: 'muted', style: { fontSize: '12px' } },
+        chk('captions', words.length ? 'Captions file from your word timings (' + plural(nCap, 'line') + '): helps search and viewers who turn CC on' : 'Captions file (needs the timing from Script & audio)'),
+        chk('next', 'Watch next links in the description: ' + (tw ? 'the ' + (tw.format === 'long' ? 'long' : 'short') + ' version' + (twY ? '' : ' (added when it is uploaded)') + ' and ' : '') + 'the previous video in the playlist'),
+        chk('comment', UP.pinned_comment ? 'Post the first comment from the package (pin it with one tap; YouTube does not let apps pin)' : 'Post the first comment (the package has none)')),
+      h('span', { class: 'label' }, 'Labels'), h('div', { class: 'muted', style: { fontSize: '12px' } }, h('label', { class: 'yt-chk' }, h('input', { type: 'checkbox', checked: opt.synthetic ? true : null, onchange: function (e) { opt.synthetic = e.target.checked; save() } }), h('span', null, 'Altered or synthetic content (only for realistic people or events that did not happen)')), h('div', null, 'Made for kids: No · Language: English · Category: ' + (/science|tech/i.test(UP.category || '') ? 'Science & Technology' : 'Education')))));
     card.appendChild(h('div', { class: 'row', style: { gap: '8px', marginTop: '12px' } }, go1, stop));
     card.appendChild(prog);
+    if (done && done.steps) card.appendChild(ytReport(done, repaint));
     function stat(msg, f) { YTBUSY = { msg: msg, f: f }; prog.style.display = ''; prog.querySelector('.status-line').textContent = msg; prog.querySelector('.progress i').style.width = ((f || 0) * 100) + '%' }
     function send() {
-      var v = vid(); if (!v) { toast('There is no video file yet. Press Make the MP4 in Export, or Pick file.', 'warn', 7000); return }
+      var v = vid(); if (!v) { toast('There is no video file yet. Press Make the MP4 in Watch & improve, or Pick file.', 'warn', 7000); return }
       var bad = packChecks(UP).filter(function (c) { return c[0] === 'bad' }); if (bad.length) { toast('Fix the package first: ' + bad[0][1], 'bad', 9000); return }
+      var when = opt.privacy === 'scheduled' ? ytWhen(opt.at) : null; if (when && !when.ok) { toast(when.err, 'warn', 8000); whenIn.focus(); return }
       function run() {
-        var pid = P.id, pr = P, meta = Y.meta({ title: title, description: desc, tags: UP.tags, categoryId: Y.category(UP.category), privacy: opt.privacy, synthetic: opt.synthetic }), res = { warn: [] };
+        var pr = P, privacy = when ? 'private' : opt.privacy, plan0 = ytPlan(pr, opt), upped = false;
+        var meta = Y.meta({ title: title, description: ytDescription(pr, null), tags: UP.tags, categoryId: Y.category(UP.category), privacy: privacy, publishAt: when && when.date, synthetic: opt.synthetic });
         BUSY = true; go1.setAttribute('disabled', ''); stop.style.display = ''; stat('Uploading the video…', 0);
         Y.upload(v, meta, function (f) { stat('Uploading the video: ' + Math.round(f * 100) + '%', f) }).then(function (r) {
-          res.id = r.id; pr.youtube = { id: r.id, at: Date.now(), privacy: opt.privacy, title: title }; save(true);
-          if (!opt.thumb) return;
-          stat('Setting the thumbnail…', 1);
-          return S.getBlob(pid + ':thumb:' + opt.thumb).then(function (b) { if (b) return Y.thumbnail(r.id, b) }).catch(function (e) { res.warn.push('Thumbnail not set: ' + e.message) });
-        }).then(function () {
-          if (!opt.playlist) return; stat('Adding it to the playlist…', 1); Y.playlistName(opt.playlist);
-          return Y.addToPlaylist(res.id, opt.playlist, opt.privacy).then(function (pl) { pr.youtube.playlist = pl.title; pr.youtube.playlistMade = pl.made; save(true) }, function (e) { res.warn.push('Playlist not set: ' + e.message) });
+          upped = true; pr.youtube = { id: r.id, at: Date.now(), privacy: when ? 'scheduled' : privacy, publishAt: when ? when.date.toISOString() : null, title: title, channel: ch.title, steps: plan0 };
+          ytStep(pr, 'video', 'ok', 'Uploaded (' + (v.size / 1048576).toFixed(1) + ' MB).'); save(true);
+          YTBUSY = null; stop.style.display = 'none';
+          return ytFinish(pr, opt, function (m) { stat(m, 1) });
         }).then(function () {
           YTBUSY = null; BUSY = false; repaint();
-          toast('Uploaded to ' + ch.title + ' as ' + opt.privacy + '. YouTube is now processing it (a few minutes).' + (res.warn.length ? ' ' + res.warn.join(' ') : ''), res.warn.length ? 'warn' : 'ok', 12000, { label: 'Open in Studio', do: function () { window.open(Y.studio(res.id), '_blank', 'noopener') } });
-        }).catch(function (e) { YTBUSY = null; BUSY = false; repaint(); toast('Upload failed: ' + e.message + (res.id ? '' : ' Nothing was published.'), 'bad', 12000) });
+          var y = pr.youtube, nb = y.steps.filter(function (x) { return x.state === 'bad' }).length;
+          toast('Uploaded to ' + ch.title + (when ? ', goes public ' + when.label : ' as ' + privacy) + '.' + (nb ? ' ' + plural(nb, 'step') + ' did not work: see the list and press Retry.' : ' Every step worked. YouTube is processing it; the list shows when it is ready.'), nb ? 'warn' : 'ok', 12000);
+          ytWatch(pr, repaint);
+        }).catch(function (e) { YTBUSY = null; BUSY = false; repaint(); toast((upped ? 'Something went wrong after the upload: ' : 'Upload failed: ') + e.message + (upped ? ' The video is on YouTube; see the list below.' : ' Nothing was published.'), 'bad', 12000) });
       }
       if (done) modal({ title: 'Upload again?', body: h('p', null, 'This video was already uploaded ' + ago(done.at) + '. Uploading again makes a second copy on your channel.'), actions: [{ label: 'Upload a second copy', primary: true, do: function () { run() } }] });
       else run();
@@ -2827,8 +2953,9 @@
       piece('Tags', j.tags.join(', '), j.tags.length + ' tags · ' + j.tags.join(',').length + ' / 500 characters'),
       piece('Hashtags', j.hashtags.join(' '), j.hashtags.length + ' · the first 3 show above the title'),
       piece('Pinned comment', j.pinned_comment || ''),
+      j.playlist ? piece('Playlist', j.playlist + (j.playlist_description ? '\n\n' + j.playlist_description : '')) : null,
       j.chapters ? piece('Chapters', j.chapters) : null,
-      h('div', { class: 'muted', style: { fontSize: '12px' } }, 'Category: ' + (j.category || 'Education') + ' · Audience: not made for kids (comments stay on) · Captions are already in the video.')),
+      h('div', { class: 'muted', style: { fontSize: '12px' } }, 'Category: ' + (j.category || 'Education') + ' · Audience: not made for kids (comments stay on) · A captions file is sent from your word timings.')),
       actions: [{ label: 'Copy title + description', primary: true, do: function () { copyText(j.titles[j.best - 1].title + '\n\n' + j.description, 'Title and description are copied'); return false } }] });
   }
   /* ================= 7. Watch & improve ================= */

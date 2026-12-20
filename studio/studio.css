@@ -910,3 +910,15 @@ table.sheet td > div + div { margin-top: 3px; }
 .ws-cmr .ws-cma { grid-area: a; gap: 6px; flex-wrap: nowrap; }
 .ws-cmr:hover { border-color: var(--line-2); }
 .ws-cmr.on { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent); }
+/* upload checklist: every step with its result */
+.yt-report { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: var(--field); border: 1px solid var(--line); font-size: 12.5px; animation: tabin .25s ease-out both; }
+.yt-steps { display: flex; flex-direction: column; gap: 6px; }
+.yt-step2 { display: grid; grid-template-columns: 18px 1fr; gap: 8px; align-items: start; }
+.yt-step2 .muted, .yt-step2 .t-bad { font-size: 11.5px; overflow-wrap: anywhere; }
+.yt-dot { width: 16px; height: 16px; margin-top: 1px; border-radius: 50%; display: grid; place-content: center; font-size: 10px; font-weight: 700; border: 1px solid var(--line-2); color: #fff; transition: background var(--t), border-color var(--t); }
+.yt-dot .ic { width: 10px; height: 10px; }
+.yt-step2.ok .yt-dot { background: var(--ok); border-color: var(--ok); }
+.yt-step2.bad .yt-dot { background: var(--bad); border-color: var(--bad); }
+.yt-step2.warn .yt-dot { background: var(--warn); border-color: var(--warn); }
+.yt-step2.wait .yt-dot { border-color: var(--warn); border-top-color: transparent; animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg) } }
