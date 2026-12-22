@@ -922,3 +922,11 @@ table.sheet td > div + div { margin-top: 3px; }
 .yt-step2.warn .yt-dot { background: var(--warn); border-color: var(--warn); }
 .yt-step2.wait .yt-dot { border-color: var(--warn); border-top-color: transparent; animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg) } }
+/* download the finished video */
+.vid-line { gap: 10px; flex-wrap: nowrap; font-size: 12.5px; padding: 8px 12px; margin: 0 0 10px; border-radius: 10px; background: var(--field); border: 1px solid var(--line); border-left: 3px solid var(--warn); animation: tabin .25s ease-out both; }
+.vid-line > .ic { flex: none; }
+.vid-t { flex: 1; min-width: 0; font-size: 12.5px; overflow-wrap: anywhere; }
+.vid-t .progress { margin-top: 5px; }
+.vid-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 10px; }
+.vid-row .vid-t { flex: 1 1 220px; }
+.vid-row .vid-a { gap: 6px; }

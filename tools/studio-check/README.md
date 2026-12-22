@@ -35,4 +35,4 @@ node <repo>/tools/studio-check/audio-parts.js /tmp/sc  # narration in parts: joi
 node <repo>/tools/studio-check/script-write.js /tmp/sc # write the script by prompt: W01 prompt, reply cleaning, guide checks, Use this script, fits
 node <repo>/tools/studio-check/design.js /tmp/sc       # sound design by prompt: physics (distance, carry, air, Doppler, arrival, under water), voice, modes, hits, drive, tone, replies, library versions/undo/file, plan -> designs -> placed, design window, reuse in a new video
 node <repo>/tools/studio-check/forge.js /tmp/sc        # sounds made by code: every recipe at every control end and 4 takes passes the number checks, physics directions, search words, the Code sounds window, Shape and Use for this effect, the mix, phone
-node <repo>/tools/studio-check/export.js /tmp/sc       # makes a real video file from a one-part project (slow: run it alone)
+node <repo>/tools/studio-check/export.js /tmp/sc       # Download video (full + small copy) from Sound, Watch and Thumbnails: made, stopped, kept after a restart, old after a change (slow: run it alone)
