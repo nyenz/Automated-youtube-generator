@@ -180,7 +180,7 @@
     var load = have ? Promise.resolve(have) : S.get(id);
     load.then(function (p) {
       if (!p) { toast('That video was not found. It may have been deleted.', 'warn'); go(''); return }
-      if (!P || P.id !== p.id) { closeMaster(); SD.stop(); UNDO = []; CURKEY = ''; P = p; SELPART = 0; SELWORD = -1; AUDIOTAB = p.timing ? 'parts' : 'inputs'; PREVIEW = p.style; loadAudio(); refreshShared() }
+      if (!P || P.id !== p.id) { closeMaster(); SD.stop(); UNDO = []; CURKEY = ''; P = p; SELPART = 0; SELWORD = -1; AUDIOTAB = p.timing ? 'parts' : 'inputs'; PREVIEW = p.style; loadAudio(); refreshShared(); loadVideos(p.id) }
       STAGE = STAGES.some(function (s) { return s.id === stage && !s.locked }) ? stage : 'style';
       if (PICKVIEW && !(p.jobs && p.jobs[PICKVIEW])) PICKVIEW = null;
       render();
@@ -195,7 +195,7 @@
     if (!P) { saveEl.textContent = ''; mainEl.appendChild(home()); return }
     if (!saveEl.textContent) { saveEl.textContent = 'Saved'; saveEl.className = 'save-state ok' }
     var pages = { style: stylePage, audio: audioPage, prompts: promptsPage, pick: pickPage, sound: soundPage, thumbs: thumbsPage, export: exportPage };
-    mainEl.appendChild((pages[STAGE] || stylePage)());
+    mainEl.appendChild((pages[STAGE] || stylePage)()); paintVideo();
     mainEl.querySelectorAll('[data-keep]').forEach(function (el) { var k = el.getAttribute('data-keep'); if (keep[k] != null) el.scrollTop = keep[k]; else if (SCROLLS[k] != null) el.scrollTop = SCROLLS[k] });
     var cur = mainEl.querySelector('[data-keep] .cm-cur'); if (cur) { var box = cur.closest('[data-keep]'), top = cur.offsetTop - box.offsetTop; if (top < box.scrollTop || top + cur.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTop = Math.max(0, top - box.clientHeight / 3) }
   }
@@ -967,7 +967,7 @@
   function closeMaster() { if (MASTER.host) MASTER.host.close(); MASTER = { key: '', host: null, info: null, job: null } }
   function ensureJobs() { refreshShared(); if (!P.jobs || !P.jobs.plan) J.build(P, libHave()) }
   function rebuildJobs() { refreshShared(); J.build(P, libHave()) }
-  function download(name, blob) { var a = h('a', { href: URL.createObjectURL(blob), download: name }); document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove() }, 4000) }
+  function download(name, blob) { var a = h('a', { href: URL.createObjectURL(blob), download: name }); document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove() }, 60000) }
   function safeName(n) { return String(n || 'video').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'video' }
   function fileForModel() {
     return GK.compose(P, J.blocks(P)).then(function (t) { download(J.fileName(P), new Blob([t], { type: 'text/html' })); toast('Project file ' + J.stamp(P) + ' is downloaded. Attach it in the Sonnet chat together with the prompt (the number must match).', 'ok', 7000) })
@@ -1591,7 +1591,7 @@
     var mine = P.sound && ((P.sound.cues || []).length || P.sound.music || (P.sound.design && (P.sound.design.moments || []).length));
     if (twHas && !mine && !P.soundTwinAsked) { P.soundTwinAsked = true; twinSounds(tw, true) }
     var Sx = SD.cfg(P);
-    var pg = h('div', { class: 'page fit' }, pageHead(5, 'Sound', 'Optional. Background music that drops while the narrator speaks, and sound effects on the right moments.'));
+    var pg = h('div', { class: 'page fit' }, pageHead(5, 'Sound', 'Optional. Background music that drops while the narrator speaks, and sound effects on the right moments.', videoBtn()), videoLine());
     if (twHas) { var tf = Sx.twinFrom;
       pg.appendChild(h('div', { class: 'twin-line row' }, icon('copy'), h('span', null, tf ? ['2-for-1: the sounds come from ', h('b', null, tw.name), ' · ' + plural(tf.kept, 'sound') + ' moved onto this version\u2019s words' + (tf.dropped ? ', ' + tf.dropped + ' left out (not said here)' : '') + '. Music and settings are the same.'] : ['The ', h('b', null, tw.name), ' version has sounds you can reuse here.']), h('div', { class: 'grow' }),
         h('button', { class: 'btn small', title: 'Copy the music, sound effects and sound designs again from the other version (yours are kept in History)', onclick: function () { twinSounds(tw, false) } }, icon('copy'), tf ? 'Copy again' : 'Use its sounds'))) }
@@ -2642,7 +2642,7 @@
     var pg = h('div', { class: 'page fit' }, pageHead(7, 'Thumbnails & upload', 'Three thumbnail designs, then the upload package and your YouTube channel. ' + F.ar + ', full frame.',
       cs.length ? howBtn : null,
       h('button', { class: 'btn', onclick: function () { copyText(thumbPrompt(), 'Thumbnail prompt T is copied', 'Paste it in a new Sonnet chat (no file needed).') } }, icon('copy'), 'Copy prompt for Sonnet'),
-      h('button', { class: 'btn' + (cs.length ? '' : ' primary'), onclick: pasteDesigns }, icon('paste'), cs.length ? 'Replace designs' : 'Paste designs')));
+      h('button', { class: 'btn' + (cs.length ? '' : ' primary'), onclick: pasteDesigns }, icon('paste'), cs.length ? 'Replace designs' : 'Paste designs'), videoBtn()), videoLine());
     pg.appendChild(howBox);
     var upCol = h('div', { class: 'scrollbox up-col', 'data-keep': 'thumbs-up' }, uploadCards(render));
     if (!cs.length) { pg.appendChild(h('div', { class: 'cols fill fitcols' }, h('div', { class: 'card empty' }, 'No thumbnail designs yet. Copy the prompt for Sonnet, then paste its reply.'), upCol)); pg.appendChild(nextBar({ label: 'Watch & improve', go: 'export' }, null)); return pg }
@@ -2845,8 +2845,8 @@
     plIn.addEventListener('input', function () { opt.playlist = plIn.value.trim(); save() });
     var vidLine = h('span', { class: 'muted', style: { fontSize: '12px' } }), file = h('input', { type: 'file', accept: 'video/mp4,video/webm,.mp4,.webm', class: 'hidden-file', 'aria-label': 'Pick the video file' });
     var picked = YTFILE && YTFILE.pid === P.id ? YTFILE.file : null;
-    function vid() { return picked || (LASTVIDEO && LASTVIDEO.pid === P.id ? LASTVIDEO.blob : null) }
-    function paintVid() { var v = vid(); vidLine.textContent = v ? (picked ? picked.name : LASTVIDEO.name) + ' · ' + (v.size / 1048576).toFixed(1) + ' MB' : 'No video yet: press Make the MP4 in Watch & improve, or pick the file.'; vidLine.className = v ? 't-ok' : 't-warn' }
+    function vid() { return picked || (VIDS.pid === P.id && VIDS.full ? VIDS.full.blob : null) }
+    function paintVid() { var v = vid(), old = v && !picked && !videoFresh('full'); vidLine.textContent = v ? (picked ? picked.name : VIDS.full.name) + ' · ' + (v.size / 1048576).toFixed(1) + ' MB' + (old ? ' · you changed the video after this was made; press Download video to make the new one' : '') : 'No video yet: press Download video at the top, or pick the file.'; vidLine.className = v && !old ? 't-ok' : 't-warn' }
     file.addEventListener('change', function () { picked = file.files[0] || null; YTFILE = picked ? { pid: P.id, file: picked } : null; paintVid() });
     paintVid();
     var thumbs = ((P.thumbs && P.thumbs.concepts) || []).filter(function (c) { return c.has });
@@ -2892,7 +2892,7 @@
     if (done && done.steps) card.appendChild(ytReport(done, repaint));
     function stat(msg, f) { YTBUSY = { msg: msg, f: f }; prog.style.display = ''; prog.querySelector('.status-line').textContent = msg; prog.querySelector('.progress i').style.width = ((f || 0) * 100) + '%' }
     function send() {
-      var v = vid(); if (!v) { toast('There is no video file yet. Press Make the MP4 in Watch & improve, or Pick file.', 'warn', 7000); return }
+      var v = vid(); if (!v) { toast('There is no video file yet. Press Download video at the top to make it, or Pick file.', 'warn', 7000); return }
       var bad = packChecks(UP).filter(function (c) { return c[0] === 'bad' }); if (bad.length) { toast('Fix the package first: ' + bad[0][1], 'bad', 9000); return }
       var when = opt.privacy === 'scheduled' ? ytWhen(opt.at) : null; if (when && !when.ok) { toast(when.err, 'warn', 8000); whenIn.focus(); return }
       function run() {
@@ -3002,7 +3002,7 @@
     if (WSS.pid !== P.id) { WSS.pid = P.id; WSS.focus = 0; WSS.notes = {}; WSS.ticks = {}; WATCH.t = 0 }
     WATCH.rate = WATCH.rate || 1;
     var pg = h('div', { class: 'page fit ws-page' }, pageHead(6, 'Watch & improve', 'Watch the video, pick what to make better, send it to Sonnet, then compare before and after.',
-      h('button', { class: 'btn', onclick: fileForModel }, icon('download'), 'Project file')));
+      h('button', { class: 'btn', onclick: fileForModel }, icon('download'), 'Project file'), videoBtn()), videoLine());
 
     /* ---------- the player ---------- */
     var stage = h('canvas', { class: 'ws-stage', width: wide ? 960 : 540, height: wide ? 540 : 960 });
@@ -3268,30 +3268,11 @@
     function exportTab() {
       body.appendChild(h('h2', { class: 'ws-h2' }, 'Make the MP4'));
       body.appendChild(h('p', { class: 'sub muted', style: { fontSize: '12.5px' } }, (wide ? '1920 x 1080' : '1080 x 1920') + ', 30 frames a second, with the narration, music and effects. Keep this window open while it works.'));
-      var prog = h('div', { style: { display: 'none', marginTop: '10px' } }, h('div', { class: 'status-line' }), h('div', { class: 'progress' }, h('i', { style: { width: '0%' } })));
-      var ebtn = h('button', { class: 'btn primary', onclick: doExport }, icon('film'), 'Make the MP4'), cbtn = h('button', { class: 'btn', style: { display: 'none' }, onclick: function () { window.EXPORTER.cancel() } }, 'Stop');
-      body.appendChild(h('div', { class: 'row' }, ebtn, cbtn)); body.appendChild(prog);
-      if (LASTVIDEO && LASTVIDEO.pid === P.id) body.appendChild(h('div', { class: 'row', style: { marginTop: '10px' } }, h('span', { class: 't-ok' }, 'Ready: ' + LASTVIDEO.name), h('button', { class: 'btn small', onclick: function () { download(LASTVIDEO.name, LASTVIDEO.blob) } }, icon('download'), 'Download again')));
+      body.appendChild(h('div', { class: 'row' }, h('button', { class: 'btn primary', disabled: VJOB ? true : null, onclick: function () { makeVideo('full') } }, icon('film'), 'Make the MP4'),
+        h('button', { class: 'btn', onclick: videoModal }, icon('download'), 'All downloads')));
+      var rdy = VIDS.full; if (rdy) body.appendChild(h('div', { class: 'row', style: { marginTop: '10px' } }, h('span', { class: videoFresh('full') ? 't-ok' : 't-warn' }, (videoFresh('full') ? 'Ready: ' : 'Made before your last changes: ') + rdy.name), h('button', { class: 'btn small', onclick: function () { download(rdy.name, rdy.blob) } }, icon('download'), 'Download again')));
       var open = WSD.items.filter(function (i) { return i.status === 'checked' });
       if (open.length) body.appendChild(h('div', { class: 'warnline', style: { marginTop: '12px' } }, plural(open.length, 'improvement') + ' checked but not decided (' + open.map(function (i) { return i.id }).join(', ') + '). The MP4 uses the versions in use now.'));
-      function doExport() {
-        if (!window.EXPORTER.supported()) { toast('This browser cannot make video files. Use Chrome or Edge on a computer.', 'bad', 8000); return }
-        var missing = plan.parts.filter(function (p) { return !(MASTER.info && MASTER.info.built.some(function (b) { return b.id === p.id })) });
-        if (missing.length) { toast('Not every part is built yet (missing: ' + missing.map(function (p) { return p.id }).join(', ') + '). Build and pick them first.', 'warn', 8000); return }
-        if (WATCH.on) stopWatch(true);
-        BUSY = true; ebtn.setAttribute('disabled', ''); cbtn.style.display = ''; prog.style.display = '';
-        var line = prog.querySelector('.status-line'), bfill = prog.querySelector('.progress i');
-        line.textContent = 'Mixing the sound…';
-        soundBlobs().then(function (b) { return SD.mix(P, dur, b) }).then(function (mix) {
-          return window.EXPORTER.run(MASTER.host, mix, dur, wide, function (stage2, f, left2) { bfill.style.width = (f * 100).toFixed(1) + '%'; line.textContent = stage2 === 'audio' ? 'Encoding the sound…' : stage2 === 'done' ? 'Finishing…' : 'Drawing frames: ' + Math.round(f * 100) + '% · about ' + fmtLen(left2) + ' left' });
-        }).then(function (r) {
-          var name = safeName(P.name) + '.' + r.ext; LASTVIDEO = { pid: P.id, name: name, blob: r.blob };
-          download(name, r.blob); P.exported = Date.now(); save(true);
-          S.folder().state === 'ok' && S.saveFile && S.saveFile(P, name, r.blob);
-          toast('Your video is ready: ' + name + ' (' + (r.blob.size / 1048576).toFixed(1) + ' MB, made in ' + fmtLen(r.seconds) + ').', 'ok', 9000);
-        }).catch(function (e) { toast('The MP4 could not be made: ' + e.message, 'bad', 9000) })
-          .then(function () { BUSY = false; render() });
-      }
     }
     function uploadTab() { uploadCards(paintRight).forEach(function (el) { body.appendChild(el) }) }
 
@@ -3426,10 +3407,84 @@
       if (b.length) { poster(); analyseAll(); paintStrip(); paintRight() }
       else { var g = stage.getContext('2d'); g.fillStyle = '#141416'; g.fillRect(0, 0, stage.width, stage.height); g.fillStyle = 'rgba(236,230,216,.7)'; g.font = '600 22px Inter, Arial, sans-serif'; g.textAlign = 'center'; g.fillText('No parts are built yet', stage.width / 2, stage.height / 2 - 10); g.font = '15px Inter, Arial, sans-serif'; g.fillText('Build and pick them in stages 3 and 4', stage.width / 2, stage.height / 2 + 20) }
     });
+    VIDHOOK = function () { if (stage.isConnected && WSS.tab === 'export') paintRight() };
     paint(); paintBand(); paintRight();
     return pg;
   }
-  var LASTVIDEO = null;
+  /* ================= the finished video: made once, kept in the app, downloadable from the last three stages =================
+     full = for YouTube; small = a light copy to send in a chat. The job has its own copy of the project and its own frame,
+     so you can move between stages (or keep working) while it runs. */
+  var VIDS = { pid: null, full: null, small: null }, VJOB = null, VIDHOOK = null;
+  var VKEY = { full: ':video', small: ':video-small' };
+  /* what the video is made from: when this changes, the kept file is no longer the newest */
+  function videoKey(p) {
+    var Sx = JSON.parse(JSON.stringify(SD.cfg(p))); ['design', 'twinFrom'].forEach(function (k) { delete Sx[k] });
+    var t = JSON.stringify([GK.plan(p), J.blocks(p), Sx, p.format, p.audio && [p.audio.name, p.audio.size], p.timing && p.timing.duration]), a = 5381, b = 52711;
+    for (var i = 0; i < t.length; i++) { var c = t.charCodeAt(i); a = (a * 33 ^ c) >>> 0; b = (b * 31 + c) >>> 0 }
+    return t.length + '-' + a.toString(36) + b.toString(36);
+  }
+  function videoFresh(kind) { var v = VIDS.pid === P.id && VIDS[kind]; return !!v && v.key === videoKey(P) }
+  function loadVideos(pid) {
+    VIDS = { pid: pid, full: null, small: null }; var mine = VIDS;
+    return Promise.all(['full', 'small'].map(function (k) { return S.getBlob(pid + VKEY[k]).then(function (v) { if (v && v.blob) mine[k] = v }) })).then(function () {
+      if (P && P.id === pid && VIDS === mine && (mine.full || mine.small)) videoChanged();
+    }).catch(function () { });
+  }
+  function videoChanged() { paintVideo(); if (STAGE === 'thumbs' && !YTBUSY) render(); else if (STAGE === 'export' && VIDHOOK) VIDHOOK() }
+  function videoBtn() { return h('button', { class: 'btn vid-btn', title: 'Download this video: full quality, or a small copy for a chat', onclick: videoModal }, icon('download'), h('span', null, 'Download video')) }
+  function videoLine() {
+    return h('div', { class: 'vid-line row', style: { display: 'none' } }, icon('film'), h('div', { class: 'vid-t' }, h('div', { class: 'status-line' }), h('div', { class: 'progress' }, h('i', { style: { width: '0%' } }))), h('button', { class: 'btn small', onclick: function () { window.EXPORTER.cancel(); if (VJOB) { VJOB.msg = 'Stopping…'; paintVideo() } } }, 'Stop'));
+  }
+  function paintVideo() {
+    document.querySelectorAll('.vid-line').forEach(function (el) {
+      el.style.display = VJOB ? '' : 'none'; if (!VJOB) return;
+      el.querySelector('.status-line').textContent = (P && VJOB.pid === P.id ? '' : '"' + VJOB.name + '": ') + VJOB.msg;
+      el.querySelector('.progress i').style.width = (VJOB.f * 100).toFixed(1) + '%';
+    });
+  }
+  function sizeText(kind) { var wide = P.format === 'long'; if (kind === 'full') return (wide ? '1920 x 1080' : '1080 x 1920') + ', best quality. For YouTube.'; var q = window.EXPORTER.small(totalDur(), wide); return q.w + ' x ' + q.h + ', about ' + Math.max(1, Math.ceil((q.br + q.abr) * totalDur() / 8e6)) + ' MB. For sending in a chat.' }
+  function videoModal() {
+    if (VIDS.pid !== P.id) VIDS = { pid: P.id, full: null, small: null };
+    var close;
+    function row(kind, title) {
+      var v = VIDS[kind], fresh = videoFresh(kind), mine = VJOB && VJOB.pid === P.id && VJOB.kind === kind;
+      function make() { if (makeVideo(kind)) close() }
+      return h('div', { class: 'fieldgroup vid-row' }, h('div', { class: 'vid-t' }, h('b', null, title), h('div', { class: 'muted' }, sizeText(kind)),
+        v ? h('div', { class: fresh ? 't-ok' : 't-warn' }, (fresh ? 'Ready' : 'You changed the video after this was made') + ' · ' + (v.blob.size / 1048576).toFixed(1) + ' MB · ' + ago(v.at)) : h('div', { class: 'muted' }, mine ? 'Being made now…' : 'Not made yet. It downloads by itself when it is done.')),
+        h('div', { class: 'row vid-a' },
+          v ? h('button', { class: 'btn' + (fresh ? ' primary' : ''), onclick: function () { download(v.name, v.blob); toast('Downloading ' + v.name + '.', 'ok'); close() } }, icon('download'), fresh ? 'Download' : 'Download the old one') : null,
+          fresh ? null : h('button', { class: 'btn primary', disabled: VJOB ? true : null, onclick: make }, icon('film'), v ? 'Make the new one' : 'Make and download')));
+    }
+    close = modal({ title: 'Download video · ' + (P.name || ''), body: h('div', null, row('full', 'Full quality'), row('small', 'Small, for a chat'), VJOB ? h('div', { class: 't-warn', style: { fontSize: '12.5px' } }, 'One video is being made now. Wait for it, or press Stop on the page.') : h('div', { class: 'muted', style: { fontSize: '12.5px' } }, 'You can move between stages while it is made. Keep the app open and on screen: a hidden window works much slower.')), actions: [] });
+  }
+  function makeVideo(kind) {
+    if (VJOB) { toast('A video is already being made. Wait for it, or press Stop.', 'warn'); return false }
+    if (!window.EXPORTER.supported()) { toast('This browser cannot make video files. Use Chrome or Edge on a computer.', 'bad', 8000); return false }
+    ensureJobs();
+    var pr = P, pid = P.id, copy = JSON.parse(JSON.stringify(P)), key = videoKey(P), dur = totalDur(), wide = P.format === 'long', blocks = J.blocks(copy), H = null;
+    var need = GK.plan(P).parts, have = blocks.parts.map(function (b) { return b.id });
+    function gone(ids) { return new Error('these parts are not built yet: ' + ids.map(tagS).join(', ') + '. Paste and pick them in Prompts and ' + stageNames().t + ' first.') }
+    var miss = need.filter(function (p) { return have.indexOf(p.id) < 0 }).map(function (p) { return p.id });
+    if (!need.length || miss.length) { toast('The video cannot be made yet: ' + (need.length ? gone(miss).message : 'the plan has no parts.'), 'warn', 10000, { label: 'Open Prompts', do: function () { go(pid + '/prompts') } }); return false }
+    VJOB = { pid: pid, name: pr.name, kind: kind, f: 0, msg: 'Mixing the sound…' }; var job = VJOB; videoChanged();
+    var label = kind === 'small' ? 'Small copy' : 'Video';
+    soundBlobs().then(function (b) { return SD.mix(copy, dur, b) }).then(function (mix) {
+      return GK.open(copy, blocks).then(function (host) { H = host; return host.ask({ cmd: 'info' }) }).then(function (info) {
+        var built = ((info && info.built) || []).map(function (b) { return b.id }), bad = need.filter(function (p) { return built.indexOf(p.id) < 0 }).map(function (p) { return p.id });
+        if (bad.length) throw gone(bad);
+        return window.EXPORTER.run(H, mix, dur, wide, function (st, f, left) { job.f = f; if (job.msg !== 'Stopping…') job.msg = st === 'audio' ? 'Encoding the sound…' : st === 'done' ? 'Finishing…' : label + ': ' + Math.round(f * 100) + '% · about ' + fmtLen(left) + ' left'; paintVideo() }, kind === 'small' ? window.EXPORTER.small(dur, wide) : null);
+      });
+    }).then(function (r) {
+      var v = { name: safeName(pr.name) + (kind === 'small' ? ' - small' : '') + '.' + r.ext, blob: r.blob, key: key, at: Date.now() };
+      download(v.name, v.blob);
+      if (VIDS.pid === pid) VIDS[kind] = v;
+      if (kind === 'full') { pr.exported = Date.now(); S.put(pr).catch(function () { }); S.saveFile(pr, v.name, v.blob) }
+      toast((kind === 'small' ? 'Your small copy' : 'Your video') + ' is ready: ' + v.name + ' (' + (r.blob.size / 1048576).toFixed(1) + ' MB, made in ' + fmtLen(r.seconds) + ').', 'ok', 9000);
+      return S.putBlob(pid + VKEY[kind], v).catch(function () { toast('The video was downloaded, but there was no room to keep a copy in the app. Keep the downloaded file.', 'warn', 10000) });
+    }).catch(function (e) { var m = e && e.message || String(e); if (m === 'Export stopped.') toast('Stopped. No video was made.', 'info'); else toast('The MP4 could not be made: ' + m, 'bad', 10000) })
+      .then(function () { if (H) H.close(); VJOB = null; paintVideo(); if (P) { sidebar(); videoChanged() } });
+    return true;
+  }
 
   /* ================= settings ================= */
   function settings() {
@@ -3483,7 +3538,7 @@
       if (e.code === 'Space') { e.preventDefault(); var q = onParts ? parts[SELPART] : null; playToggle(q ? 'part' + SELPART : 'all', q ? q.start : 0, q ? q.end : (T ? T.duration : AUDIOEL.duration || 1e9)) }
       else if (onParts && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { e.preventDefault(); SELPART = Math.max(0, Math.min(parts.length - 1, SELPART + (e.key === 'ArrowRight' ? 1 : -1))); SELWORD = -1; render(); CURKEY = 'part' + SELPART; playRange(parts[SELPART].start, parts[SELPART].end) }
     });
-    window.addEventListener('beforeunload', function (e) { if (BUSY) { e.preventDefault(); e.returnValue = '' } });
+    window.addEventListener('beforeunload', function (e) { if (BUSY || VJOB) { e.preventDefault(); e.returnValue = '' } });
     if ('serviceWorker' in navigator && location.protocol !== 'file:') {
       var hadController = !!navigator.serviceWorker.controller, reloaded = false;
       navigator.serviceWorker.register('sw.js').then(function (reg) {
@@ -3494,7 +3549,7 @@
       // a new version took over: reload once to use it, but never in the middle of listening to audio
       navigator.serviceWorker.addEventListener('controllerchange', function () {
         if (!hadController || reloaded) return;
-        function tryReload() { if (BUSY) return setTimeout(tryReload, 3000); reloaded = true; save(true).then(function () { location.reload() }) }
+        function tryReload() { if (BUSY || VJOB) return setTimeout(tryReload, 3000); reloaded = true; save(true).then(function () { location.reload() }) }
         tryReload();
       });
     }

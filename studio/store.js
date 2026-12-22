@@ -43,7 +43,7 @@
   };
   S.remove = function (id) {
     return tx('projects', 'readwrite', function (s) { s.delete(id) }).then(function () {
-      return tx('blobs', 'readwrite', function (s) { s.delete(id + ':audio') });
+      return tx('blobs', 'readwrite', function (s) { s.delete(id + ':audio'); s.delete(id + ':video'); s.delete(id + ':video-small') });
     });
   };
   S.newId = function () { return 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) };

@@ -6,7 +6,7 @@
   var CANCEL = false;
   X.cancel = function () { CANCEL = true };
   X.supported = function () { return !!(window.VideoEncoder && window.AudioEncoder && window.VideoFrame) };
-  function pick(W, H, FPS, br) {
+  function pick(W, H, FPS, br, abr) {
     var vids = [{ c: 'avc1.640028', fmt: 'mp4' }, { c: 'avc1.4d0028', fmt: 'mp4' }, { c: 'avc1.42003e', fmt: 'mp4' }, { c: 'vp09.00.40.08', fmt: 'webm' }, { c: 'vp8', fmt: 'webm' }];
     return vids.reduce(function (pr, v) {
       return pr.then(function (got) {
@@ -15,16 +15,22 @@
         return VideoEncoder.isConfigSupported(cfg).then(function (r) {
           if (!r.supported) return null;
           var auds = v.fmt === 'mp4' ? [['mp4a.40.2', 'aac'], ['opus', 'opus']] : [['opus', 'A_OPUS']];
-          return auds.reduce(function (p2, a) { return p2.then(function (g) { if (g) return g; var ac = { codec: a[0], sampleRate: 48000, numberOfChannels: 2, bitrate: 192000 }; return AudioEncoder.isConfigSupported(ac).then(function (ra) { return ra.supported ? { fmt: v.fmt, vcfg: cfg, acfg: ac, amux: a[1] } : null }).catch(function () { return null }) }) }, Promise.resolve(null));
+          return auds.reduce(function (p2, a) { return p2.then(function (g) { if (g) return g; var ac = { codec: a[0], sampleRate: 48000, numberOfChannels: 2, bitrate: abr || 192000 }; return AudioEncoder.isConfigSupported(ac).then(function (ra) { return ra.supported ? { fmt: v.fmt, vcfg: cfg, acfg: ac, amux: a[1] } : null }).catch(function () { return null }) }) }, Promise.resolve(null));
         }).catch(function () { return null });
       });
     }, Promise.resolve(null));
   }
-  /* host: the project file frame; mix: AudioBuffer; onProgress(stage, done 0..1, secondsLeft) */
-  X.run = async function (host, mix, dur, wide, onProgress) {
+  /* the small copy (to send in a chat): picture size, frame rate and bitrate chosen so the file lands near MB megabytes */
+  X.SMALL_MB = 22;
+  X.small = function (dur, wide) {
+    var abr = 96000, v = X.SMALL_MB * 8e6 / Math.max(1, dur) - abr, q = v >= 900e3 ? [1280, 720, 30, 1500e3] : v >= 350e3 ? [854, 480, 24, 900e3] : [640, 360, 15, 350e3];
+    return { w: wide ? q[0] : q[1], h: wide ? q[1] : q[0], fps: q[2], br: Math.round(Math.max(110e3, Math.min(q[3], v))), abr: abr };
+  };
+  /* host: the project file frame; mix: AudioBuffer; onProgress(stage, done 0..1, secondsLeft); size: null (full quality) or X.small() */
+  X.run = async function (host, mix, dur, wide, onProgress, size) {
     CANCEL = false;
-    var W = wide ? 1920 : 1080, H = wide ? 1080 : 1920, FPS = 30, N = Math.ceil(dur * FPS);
-    var P = await pick(W, H, FPS, 12e6);
+    var W = size ? size.w : wide ? 1920 : 1080, H = size ? size.h : wide ? 1080 : 1920, FPS = size ? size.fps : 30, N = Math.ceil(dur * FPS);
+    var P = await pick(W, H, FPS, size ? size.br : 12e6, size && size.abr);
     if (!P) throw new Error('This browser cannot make video files. Use Chrome or Edge on a computer.');
     var mp4 = P.fmt === 'mp4', Mx = mp4 ? window.Mp4Muxer : window.WebMMuxer, target = new Mx.ArrayBufferTarget();
     var muxer = mp4 ? new Mx.Muxer({ target: target, video: { codec: 'avc', width: W, height: H, frameRate: FPS }, audio: { codec: P.amux, sampleRate: 48000, numberOfChannels: 2 }, fastStart: 'in-memory', firstTimestampBehavior: 'offset' })
