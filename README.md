@@ -10,7 +10,7 @@ A free app that makes narrated videos in the **Gilded Kasumi** style (Japanese w
 
 ## Two finished styles
 - **Gilded** (main): the rulebook file, drawn in paper and gold. The model writes the scenes.
-- **Living Ink** (new): ink drawings that turn into warm colour, with people who have real bones, faces, clothes and feelings. The model writes **no code**: it fills in one form for about six parts (about 12,000 characters instead of 330,000). The app plays the form, checks every shot, writes the repair prompt, and keeps new people, things and places in a library that the next video uses first. See `docs/LIVING-INK-KIT.md`.
+- **Living Ink** (new): ink drawings that turn into warm colour, with people who have real bones, faces, clothes and feelings. The model writes **no code**: it fills in one form for about six parts (about 12,000 characters instead of 330,000). The app plays the form, checks every shot, writes the repair prompt, and keeps new people, things and places in a library that the next video uses first. See `docs/LIVING-INK-KIT.md` and `docs/CINEMATOGRAPHY.md`.
 
 ## The stages
 Little scrolling: every stage fits one screen (1366 x 720 and up). Long lists (prompts, results, parts, sound effects) are tables with tabs and scroll inside their own box; detail sits behind tabs or a How it works fold. Pop-up messages show top right so they never cover the Next button.
