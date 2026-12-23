@@ -58,9 +58,36 @@ Walter Murch's order, by weight: emotion 51, story 23, rhythm 10, where the eye 
 - **One main thing at a time.** The second movement (a finger, a look) helps the first one, it never competes [10]. **D**
 - **Eyes first**, then the head, then the body. An answer comes 0.2 to 0.6 s after the question. **M**
 
+- **Nothing in a rhythm.** What repeats every second looks like a robot. The sitting recording was 0.9 s long and played again and again: it looked like shivering. Now it runs sixteen times slower, a speaker nods on some words only, and the head drifts once in several seconds. **M**
+- **Nobody walks in straight pieces.** A way round a table is one flowing curve. Each foot is planted on the curve, the head turns first. **M**
+
+## 4b. The look of a big film
+| Rule | What the machine does | Who |
+|---|---|---|
+| **One strong light, not light everywhere** | a room is lit through windows: pools and beams of light on the floor and the walls, quiet shadow between them | M |
+| **You can see the air** | light beams hang in the room, dust shows only where the beam is, never on a face | M |
+| **The face keeps its light** | in a near shot the light moves round until one cheek has it and the other keeps its shadow | M |
+| **Start with a detail** | the step, a shoe, a hand, then the person, then the place. Not the whole room at once | M at a door, D |
+| **The focus travels** | from the step to the shoe to the hand on the door; behind the person the world is soft | M |
+| **Depth** | something soft in front (a shoulder, a table), the person, the room behind | M: `over`, D |
+| **Few moves, slow moves** | the camera waits and lets the person walk into the picture | M |
+| **Big and small** | one wide picture with a small person, then a face | D |
+
+## 4c. Ink and colour: the sign of our style
+| Moment | What we see | Who |
+|---|---|---|
+| The video opens | a pencil drawing; colour flows in from the thing that matters, with a glowing edge. At a door it starts when the hand touches it | M |
+| Place or time changes | the colour runs back into the drawing, the next scene is a drawing first, then colour | M |
+| The same place goes on | a plain cut | M |
+| The end | `"out": "ink"`: it ends as a drawing | D |
+
 ## 5. The logic filter: does it make sense?
+Two passes before any picture is drawn. First pass: **why** does each person do this? Second pass: what does the viewer **know** at this second?
 | Question | What happens |
 |---|---|
+| **Why does she look round?** | because she sees others first. With guests in the room, `find` shows her view: one guest, the next one, and then the right person, who waves because she has not seen him. In an empty room nobody looks round: reported |
+| **Who opens the door?** | we see it: shoes, hand on the door, then from inside with the light. Never a door that is simply open |
+| **How did she get there?** | we see her start, walk and arrive. Nobody is suddenly at the table |
 | Is somebody looking for somebody? | `find`: he stops, looks one way, the other way, sees the person, goes there. Two people who search for each other never stand face to face already (the machine reports under 2 m) |
 | Does somebody speak? | the others look at the speaker; the speaker looks at the nearest listener |
 | Does somebody come in? | the others notice, 0.1 to 0.4 s apart |
