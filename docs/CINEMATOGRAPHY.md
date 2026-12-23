@@ -11,6 +11,10 @@ Walter Murch's order, by weight: emotion 51, story 23, rhythm 10, where the eye 
 | Far = where are we. Near = what do they feel | `size`: far, wide, full, waist, bust, face, eyes | D |
 | Strong feeling = nearer. Never start at the nearest: leave room to go closer | "hides" and strong feelings need face or eyes | M checks |
 | Cut on a word, a look or a movement | `"at": "@word"` | D |
+| **Hands tell it.** An important handling (chair, letter, key) gets one shot of 1.5 to 2 s with size `hands` | `size`: hands | D, M in `auto` |
+| **Through the eyes.** When somebody finds somebody, show it once as that person sees it | `"eyes": id` | D |
+| Never three far shots in a row: floor instead of feelings | reported | M checks |
+| People in the background do not pull the camera away | `"shots": "auto"` | M does it |
 | A shot stays 3 to 5 s. Shorter for danger and joy, longer for grief | under 1.2 s and over 9 s is reported | M checks |
 
 ## 2. The camera
@@ -72,6 +76,11 @@ Walter Murch's order, by weight: emotion 51, story 23, rhythm 10, where the eye 
 | Does the chair fit? | hips go to the height of this seat, knees bend to fit, on a high seat the feet hang; hands lie on the thighs, with or without armrests |
 | Is the chair under the table? | it stands pulled out, or with enough time (or `"pull": true`) he pulls it out with a hand on its back |
 | Is there a door? | `enter` and `leave`: the leaf opens, he goes through a real opening, the leaf closes |
+| **What moves this object?** | nothing moves by itself. The door leaf follows a palm, opens far enough for elbow, hip and foot, and a soft closer shuts it when the person is out of its way |
+| **Where are both hands?** | always on something or hanging: seat edge while the chair slides, thighs while sitting down, one hand on the table, both hands on the rail of a chair that is pulled or pushed |
+| **What do the feet do?** | a chair slides because legs push; the feet follow with two small steps. The one who pulls walks backwards, the one who is pushed in lifts the feet and sets them again |
+| Two people do one thing? | they are planned in turns (he, she, he, she): she goes to the chair only when it stands ready, he pushes while she still settles |
+| How deep does he bow? | less than the recording: nobody dips the head over a laid table |
 | Is there no time for all this? | **do it or cut:** when the camera cuts anyway, he sits after the cut. Fast videos skip what the viewer can imagine: walking to a chair, opening a door |
 | Hair and clothes? | long hair hangs on its own bone and is pushed out of neck, shoulders and back; cloth never goes through skin |
 
