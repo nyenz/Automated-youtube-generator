@@ -32,6 +32,10 @@ Story → cast → search the library → places and things → shots → moveme
 | `seats` | do | a kind host: `"seats": "ada"`. He gets up, goes behind her chair, pulls it out with both hands, she sits down, he pushes her in. She needs no `sit` of her own. Takes about 16 s |
 | `"sit": "own"` | do | goes back to the chair he had before and draws it in |
 | `chair` | do | the id of a chair (`left chair`, `right chair` in the restaurant) |
+| `over` | shot | over the shoulder of this person we see `on`. When `on` walks, the camera waits where he will arrive |
+| `door` | shot | `out`: outside behind the person, shoes and hand on the door. `in`: inside, light falls in (restaurant) |
+| `past` | do, with `find` | whom the eyes meet first. Left out: the machine takes the guests |
+| `out: "ink"` | scene | the colour runs back into the drawing at the end |
 | `eyes` | shot | we see `on` through the eyes of this person; `sweep` = degrees the look comes from the side |
 | `cut` | do | a long walk or sitting down is finished in the next cut. Without the word the machine does this by itself when time is short |
 | `energy` | cast | small, normal, big |
