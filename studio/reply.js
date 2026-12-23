@@ -384,6 +384,29 @@
     return false;
   };
   /* ---------- a fix prompt for a NEW chat: everything it needs in one paste (the project file is added on copy, the first prompt, the answer with problems, the problems) ---------- */
+  /* make an asset or a person that already works look better EVERYWHERE in the video (Improve on the result page). The same strict answer as the first prompt, so the same checks read it */
+  R.MORE = {
+    assets: [
+      { id: 'shape', label: 'Real shape', hint: 'built like the real thing', checks: ['Think how the real thing is built and draw its pieces: frame, joints, handle, rim, feet, lid. The outline alone, filled black, is clearly this thing.', 'Proportions and perspective are those of the real thing next to a person.'] },
+      { id: 'detail', label: 'Fine detail', hint: 'what you see from near', checks: ['5 to 12 small details this thing really has: seams, bolts, hinges, buttons, slots, stitches, edges with thickness. Put them where the camera and the hand go.', 'Far away (small size) the detail stays quiet, so the shape still reads on a phone.'] },
+      { id: 'light', label: 'Light and depth', hint: 'three tones, thickness, shadow', checks: ['Three flat tones per shape (lit, base, shadow), an inner shadow where pieces overlap, a thin gold edge on the lit side only.', 'Layers of paper: each piece lies a little above the one behind it, with a small soft contact shadow.'] },
+      { id: 'wear', label: 'Used and lived with', hint: 'not fresh from the shop', checks: ['Wear in 2 or 3 places that fit the story: a worn edge, a scratch, a patch, dirt at the foot.'] },
+      { id: 'motion', label: 'Small motion', hint: 'it is alive', checks: ['1 or 2 small motions at different speeds that fit the thing (flicker, sway, drip, tremble), never a visible loop.'] }],
+    cast: [
+      { id: 'face', label: 'Face', hint: 'a face you remember', checks: ['A face with its own shape, brows, nose and age lines, the same in side, front and back views. Not the average face.'] },
+      { id: 'clothes', label: 'Clothes', hint: 'cut, layers, folds', checks: ['Clothes with collar, hem, seams, pocket, buttons and 2 or 3 folds where the body bends. The cut fits the job and the time.'] },
+      { id: 'hair', label: 'Hair', hint: 'locks, not a helmet', checks: ['Hair in 4 to 8 locks with a lighter lit side and a parting, moving a little with the head.'] },
+      { id: 'light', label: 'Light and depth', hint: 'three tones, thickness', checks: ['Three flat tones per piece, a small shadow under chin, sleeves and hem, a thin gold edge on the lit side.'] }]
+  };
+  R.improvePrompt = function (P, job, ver, raw, names, kinds, note, last) {
+    var JJ = J(), me = JJ.tag(P, job), mode = JJ.mode(P) === 'single' ? 'single' : 'two', K = R.MORE[job.kind].filter(function (k) { return kinds.indexOf(k.id) >= 0 }), n = 0, rest = job.items.map(function (x) { return x.name }).filter(function (x) { return names.indexOf(x) < 0 }), ans = String(raw || '').trim();
+    return 'PROMPT ' + me + ' · IMPROVE IN A NEW CHAT · ' + JJ.kindName(job).toUpperCase() + ' · ' + names.join(', ') + '\n' +
+      'This is a new chat. The answer below works and is used in the video. Make ' + names.join(' and ') + ' look clearly better and more real. Below are: (1) the original prompt, (2) the answer in use, (3) what to improve.\n\n' +
+      '=============== 1. THE ORIGINAL PROMPT ===============\n' + JJ.prompt(P, job, mode) + '\n\n=============== 2. THE ANSWER IN USE ===============\n' + ans + '\n=============== END OF THE ANSWER ===============\n\n' +
+      '=============== 3. WHAT TO IMPROVE (every point must be visible) ===============\n' + (note ? 'MY WISH (most important): ' + note + '\n' : '') + K.map(function (k) { return (++n) + '. ' + k.label.toUpperCase() + '\n' + k.checks.map(function (c) { return '   - ' + c }).join('\n') }).join('\n') + '\n\n' +
+      (last && last.length ? 'YOUR LAST ANSWER DID NOT PASS. REPAIR THIS FIRST\n' + last.map(function (p, i) { return (i + 1) + '. ' + p.title + '. ' + p.detail + '\n   FIX: ' + p.fix }).join('\n') + '\n\n' : '') +
+      'RULES\n- Keep the names, the outer box and size, the anchor point, and every value the scenes can pass in (states, on and off, colours): the scenes already use them.\n' + (rest.length ? '- Return ' + rest.join(', ') + ' exactly as they are above.\n' : '') + '- Still the Gilded Kasumi look: flat cut paper, thin gold edges, palette colours, no photo look, no gradients except the approved ones.\n- Answer exactly as the original prompt says: ONE ```js code block and NOTHING else; the first line inside it exactly ' + JJ.replyLine(P, job, ver || null) + '.\n- Write it complete from the first line to the last. Never "...", "same as before" or "unchanged". No apology, no explanation.\n';
+  };
   R.fixPrompt = function (P, job, problems, ver, raw) {
     var JJ = J(), me = JJ.tag(P, job), errs = problems.filter(function (p) { return p.level === 'error' }), warns = problems.filter(function (p) { return p.level !== 'error' }), n = 0;
     function line(p) { return (++n) + '. ' + p.title + '. ' + p.detail + '\n   FIX: ' + p.fix }

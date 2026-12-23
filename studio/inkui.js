@@ -42,7 +42,7 @@
       });
     }).catch(function (e) { delete BUSY[g.id]; if (U.current() === pid) U.render(); U.toast('The form could not be checked: ' + (e && e.message || e), 'bad', 10000); I.closeDesk(); return false });
   };
-  V.undo = function (U, P) { var d = I.data(P), o = d.old.pop(); if (!o) return; var now = JSON.parse(JSON.stringify({ people: d.people, props: d.props, places: d.places, scenes: d.scenes, fromLib: d.fromLib || {} })); Object.assign(d, o.was); d.at = Date.now(); U.save(true).then(function () { U.render(); U.toast('Back to the form before the last reply (' + o.g + ').', 'ok', 8000, { label: 'Redo', do: function () { d.old.push(o); Object.assign(d, now); d.at = Date.now(); U.save(true).then(U.render) } }) }) };
+  V.undo = function (U, P) { var d = I.data(P), o = d.old.pop(); if (!o) return; var now = JSON.parse(JSON.stringify({ people: d.people, props: d.props, places: d.places, scenes: d.scenes, fromLib: d.fromLib || {} })); Object.assign(d, o.was); d.at = Date.now(); U.save(true).then(function () { U.render(); U.toast(/^better/.test(o.g) ? 'The old ' + o.g.slice(8) + ' is back.' : 'Back to the form before the last reply (' + o.g + ').', 'ok', 8000, { label: 'Redo', do: function () { d.old.push(o); Object.assign(d, now); d.at = Date.now(); U.save(true).then(U.render) } }) }) };
 
   /* ---------- page 3: the film form ---------- */
   function problems(U, list) {
@@ -87,7 +87,7 @@
       var k = picKey(P, p.id); if (PICS[k]) paint(PICS[k]); else { strip.appendChild(h('div', { class: 'ink-wait' }, 'Drawing the shots…')); queue.push(function () { if (U.current() !== pid || !strip.isConnected) return; return I.test(P, [p.id], true).then(function (r) { PICS[k] = r.pics; if (strip.isConnected) paint(r.pics) }).catch(function (e) { if (strip.isConnected) strip.innerHTML = 'Could not draw: ' + (e.message || e) }) }) }
     });
     setTimeout(function () { queue.reduce(function (pr, q) { return pr.then(q) }, Promise.resolve()) }, 60);
-    return h('div', { class: 'page fit' }, U.pageHead(4, 'Check the pictures', 'One picture of every shot, with what the checks found.', h('button', { class: 'btn', onclick: function () { V.library(U, P) } }, 'Library')), h('div', { class: 'fill', style: { minHeight: 0, display: 'flex', flexDirection: 'column' } }, holder), U.nextBar({ label: 'The film form', go: 'prompts' }, { label: 'Next: Sound', go: 'sound' }));
+    return h('div', { class: 'page fit' }, U.pageHead(4, 'Check the pictures', 'One picture of every shot, with what the checks found.', any ? h('button', { class: 'btn', onclick: function () { V.things(U, P) } }, U.icon('spark'), 'Improve things') : null, h('button', { class: 'btn', onclick: function () { V.library(U, P) } }, 'Library')), h('div', { class: 'fill', style: { minHeight: 0, display: 'flex', flexDirection: 'column' } }, holder), U.nextBar({ label: 'The film form', go: 'prompts' }, { label: 'Next: Sound', go: 'sound' }));
   };
   V.jpg = function (svg) { var m = /href="(data:image[^"]+)"/.exec(svg || ''); return m ? m[1] : '' };
   /* change one part: a note, a prompt, a reply */
@@ -97,6 +97,52 @@
     close = U.modal({ title: 'Change part ' + p.id, body: h('div', null, h('div', { class: 'fieldgroup' }, h('span', { class: 'label' }, '1. What to change'), ta, h('button', { class: 'btn small', style: { marginTop: '8px' }, onclick: function () { var pr = (f && f.problems || []).filter(function (q) { return q.part === p.id }); if (!ta.value.trim() && !pr.length) { U.toast('Write what should be different first.', 'warn'); return } U.copyText(I.fixPrompt(P, one, null, pr, ta.value.trim(), [p.id]), 'The prompt for part ' + p.id + ' is copied', 'Paste it into any chat, then paste the reply below.') } }, U.icon('copy'), 'Copy prompt')), h('div', { class: 'fieldgroup' }, h('span', { class: 'label' }, '2. The reply'), rep)),
       actions: [{ label: 'Check and use it', primary: true, do: function () { if (!rep.value.trim()) { U.toast('Paste the reply first.', 'warn'); return false } NOTE['p' + p.id] = ''; V.read(U, P, one, rep.value) } }] });
   };
+
+  /* ---------- make one thing or one person look more real: pick, copy, paste, compare, keep ---------- */
+  var CARD = {}, ASKED = {};
+  function cardOf(P, u) { var d = I.data(P), k = u.kind + u.name + JSON.stringify(d[u.kind][u.name] || 0); if (!CARD[k]) CARD[k] = I.shot(u.kind, u.name, d[u.kind][u.name] ? JSON.parse(JSON.stringify(d[u.kind][u.name])) : undefined, 24, 240).catch(function () { delete CARD[k]; return '' }); return CARD[k] }
+  /* the rows: a picture, the name, where it is used, Improve */
+  V.thingRows = function (U, P, part) {
+    var h = U.h, box = h('div', { class: 'ink-things' }, h('div', { class: 'muted', style: { fontSize: '12.5px' } }, 'Looking for the things and people…')), pid = P.id;
+    I.lists().then(function (L) {
+      var list = I.uses(P, L, part), all = I.uses(P, L), d = I.data(P); box.innerHTML = ''; if (!list.length) { box.appendChild(h('div', { class: 'muted', style: { fontSize: '12.5px' } }, 'Nothing here yet.')); return }
+      list.forEach(function (u) { u = all.filter(function (x) { return x.kind === u.kind && x.name === u.name })[0] || u; var img = h('div', { class: 'ink-nopic' }), n = (d.better || {})[u.kind + ':' + u.name];
+        box.appendChild(h('div', { class: 'ink-thing' }, img, h('div', { class: 'ink-ct' }, h('b', null, u.name), h('div', { class: n ? 't-ok' : 'muted' }, (u.kind === 'people' ? 'Person' : 'Thing') + ' · in ' + plural(u.parts.length, 'part') + (n ? ' · improved' : ''))), h('button', { class: 'btn small', onclick: function () { V.better(U, P, u) } }, U.icon('spark'), 'Improve')));
+        u.img = img });
+      list.reduce(function (pr, u0) { return pr.then(function () { var u = all.filter(function (x) { return x.kind === u0.kind && x.name === u0.name })[0] || u0; if (!box.isConnected || U.current() !== pid || !u.img) return; return cardOf(P, u).then(function (j) { if (j && u.img.parentNode) u.img.parentNode.replaceChild(h('img', { src: j, alt: u.name }), u.img) }) }) }, new Promise(function (r) { setTimeout(r, 60) }));
+    }).catch(function (e) { box.innerHTML = ''; box.appendChild(h('div', { class: 't-bad', style: { fontSize: '12.5px' } }, e.message || String(e))) });
+    return box;
+  };
+  var LISTW = null;
+  V.things = function (U, P) { LISTW = U.modal({ title: 'Make things and people look more real', wide: true, body: h2(U, P), actions: [], onClose: function () { LISTW = null } }) };
+  function h2(U, P) { return U.h('div', null, U.h('p', { class: 'muted', style: { margin: '0 0 10px', fontSize: '12.5px' } }, 'Pick one. The better version is used in every part of this video at once. The old one stays: Undo brings it back.'), U.h('div', { class: 'scroller ink-thingbox' }, V.thingRows(U, P))) }
+  V.better = function (U, P, u) {
+    var h = U.h, key = P.id + u.kind + u.name, A = ASKED[key] = ASKED[key] || { kinds: u.kind === 'people' ? ['face', 'clothes'] : ['shape', 'detail', 'material'], note: '', last: null }, body = h('div', { class: 'ink-better' }, h('div', { class: 'muted' }, 'Drawing it…')), pid = P.id, close, T, L, PIC;
+    if (LISTW) LISTW();
+    close = U.modal({ title: 'Improve: ' + u.name, wide: true, body: body, actions: [] });
+    function two(pics, cap) { return h('figure', null, h('div', { class: 'ink-two' }, pics.map(function (j) { return j ? h('img', { src: j, alt: cap }) : h('div', { class: 'ink-nopic' }) })), h('figcaption', null, cap)) }
+    Promise.all([I.lists(), I.lib()]).then(function (r) { L = r[0]; return I.thing(P, u) }).then(function (t) { T = t; return I.bothSides(u.kind, u.name, JSON.parse(JSON.stringify(t.def)), 420) }).then(function (p) { PIC = p; ask() }).catch(function (e) { body.innerHTML = ''; body.appendChild(h('div', { class: 't-bad' }, 'It could not be drawn: ' + (e.message || e))) });
+    function ask(problems) {
+      if (!body.isConnected) return; body.innerHTML = ''; var weak = (T.look && T.look.weak) || [];
+      var note = h('textarea', { class: 'area', rows: '2', placeholder: u.kind === 'people' ? 'Your own wish (optional). For example: older, with tired eyes, a fisherman.' : 'Your own wish (optional). For example: an old farmhouse chair with a woven seat.' }, A.note), rep = h('textarea', { class: 'area', rows: '4', placeholder: 'Paste the whole reply here.' }); note.addEventListener('input', function () { A.note = note.value });
+      var chips = h('div', { class: 'ws-types' }, I.MORE[u.kind].map(function (k) { var on = A.kinds.indexOf(k.id) >= 0; var b = h('button', { class: 'chip toggle' + (on ? ' on' : ''), title: k.hint, 'aria-pressed': String(on), onclick: function () { var i = A.kinds.indexOf(k.id); if (i >= 0) A.kinds.splice(i, 1); else A.kinds.push(k.id); b.classList.toggle('on', i < 0); b.setAttribute('aria-pressed', String(i < 0)) } }, h('span', { class: 'tick' }, U.icon('check')), h('span', null, k.label)); return b }));
+      body.appendChild(h('div', { class: 'ink-bcols' }, h('div', null, two(PIC, 'Now · used in ' + plural(u.parts.length, 'part')), weak.length ? h('div', { style: { marginTop: '10px' } }, h('span', { class: 'label' }, 'Weak points the app found'), h('ul', { class: 'rep-list' }, weak.map(function (w) { return h('li', null, w) }))) : h('div', { class: 't-ok', style: { fontSize: '12.5px', marginTop: '10px' } }, 'The app found no weak point. You can still ask for a change.')),
+        h('div', null, problems ? h('div', { style: { marginBottom: '12px' } }, h('div', { class: 't-bad', style: { fontWeight: 600, fontSize: '13px', marginBottom: '6px' } }, 'The reply cannot be used yet. Your video is unchanged.'), problemList(U, problems)) : null,
+          h('div', { class: 'fieldgroup' }, h('span', { class: 'label' }, '1. What to improve'), chips, h('div', { style: { marginTop: '10px' } }, note), h('button', { class: 'btn small' + (A.copied && !problems ? '' : ' primary'), style: { marginTop: '8px' }, onclick: function () { if (!A.kinds.length && !A.note.trim()) { U.toast('Pick what to improve, or write your wish.', 'warn'); return } if (!A.tag) { var d = I.data(P); d.tn = (d.tn || 0) + 1; A.tag = I.tagT(d.tn); U.save(true) } var tx = I.morePrompt(P, u, T, A.kinds, A.note.trim(), L, A.tag, A.last); A.copied = true; U.copyText(tx, 'Prompt ' + A.tag + ' is copied (' + U.fmtN(tx.length) + ' characters)', 'Paste it into any chat (Sonnet, DeepSeek or Qwen), then paste the reply below.') } }, U.icon('copy'), problems ? 'Copy repair prompt' : 'Copy prompt')),
+          h('div', { class: 'fieldgroup' }, h('span', { class: 'label' }, '2. The reply'), rep, h('button', { class: 'btn small' + (A.copied ? ' primary' : ''), style: { marginTop: '8px' }, onclick: function () { check(rep.value) } }, U.icon('check'), 'Check and compare')))));
+    }
+    function check(text) {
+      var r = I.moreParse(text, u); if (r.error) { U.toast(r.error, 'bad', 9000); return } body.innerHTML = ''; body.appendChild(h('div', null, h('div', { class: 'muted', style: { margin: '10px 0' } }, 'Building it, checking it, and looking at the parts that use it…'), h('div', { class: 'progress indeterminate' }, h('i'))));
+      I.moreTry(P, u, T, r.now, A.kinds).then(function (res) { if (!res.ok) { A.last = res.problems.filter(function (q) { return q.level === 'FIX' }).slice(0, 20); ask(A.last); return } A.last = null; return I.bothSides(u.kind, u.name, JSON.parse(JSON.stringify(res.def)), 420).then(function (pics) { compare(res, pics) }) }).catch(function (e) { ask(); U.toast('It could not be checked: ' + (e.message || e), 'bad', 9000) });
+    }
+    function compare(res, pics) {
+      if (!body.isConnected) return; body.innerHTML = ''; var info = res.was && res.now ? h('div', { class: 'muted', style: { fontSize: '12.5px', margin: '10px 0' } }, 'Before: ' + plural(res.was.n, 'piece') + ', ' + plural(res.was.cols, 'material') + '. After: ' + plural(res.now.n, 'piece') + ', ' + plural(res.now.cols, 'material') + '. Every part that uses it was checked.') : h('div', { class: 'muted', style: { fontSize: '12.5px', margin: '10px 0' } }, 'Every part with this person was checked.');
+      body.appendChild(h('div', null, h('div', { class: 'ink-ba' }, two(PIC, 'Before'), two(pics, 'After')), info, res.problems.length ? problemList(U, res.problems) : h('div', { class: 't-ok', style: { fontSize: '13px' } }, 'Every check passed.'),
+        h('div', { class: 'row', style: { marginTop: '14px', gap: '8px', justifyContent: 'flex-end' } }, h('button', { class: 'btn quiet', onclick: function () { ask() } }, 'Try again'), h('button', { class: 'btn', onclick: function () { close(); U.toast('The old ' + u.name + ' stays. Nothing was changed.', 'info') } }, 'Keep the old one'), h('button', { class: 'btn primary', onclick: function () { keep(res) } }, U.icon('check'), 'Use the new one'))));
+    }
+    function keep(res) { I.moreKeep(P, u, res.def).then(function (lib) { delete ASKED[key]; PICS = {}; return U.save(true).then(function () { close(); if (U.current() === pid) U.render(); U.toast('The new ' + u.name + ' is in ' + plural(u.parts.length, 'part') + ' of the video.' + (lib ? ' It is saved to the library too.' : ''), 'ok', 9000, { label: 'Undo', do: function () { V.undo(U, P) } }) }) }).catch(gone(U)) }
+  };
+  function problemList(U, l) { return problems(U, l) }
 
   /* ---------- the library window ---------- */
   V.library = function (U, P) {

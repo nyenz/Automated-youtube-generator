@@ -1446,10 +1446,54 @@
       h('button', { class: 'btn', onclick: function () { var t = J.prompt(P, job, 'single'); copyPrompt(t, J.tag(P, job)) } }, icon('copy'), 'Copy prompt'),
       probs.length && REPLY.counts(probs).errors ? h('button', { class: 'btn', title: 'For a NEW chat: the project file, the first prompt, this answer and every problem', onclick: function () { var fs = fixSource(job); copyFixPrompt(job, fs || { v: null, raw: '', problems: probs }) } }, icon('copy'), 'Copy fix prompt') : null,
       probs.length ? h('button', { class: 'btn', onclick: function () { copyText(REPLY.fixMessage(P, job, probs, null), 'The fix message for ' + J.tag(P, job) + ' is copied', 'Send it in the same Sonnet chat.') } }, icon('copy'), 'Fix in the same chat') : null,
+      canImprove(job) ? h('button', { class: 'btn', title: 'Make it look more real, in the whole video', onclick: function () { improveAsset(job) } }, icon('spark'), 'Improve') : null,
+      job.was && job.was.length ? h('button', { class: 'btn', onclick: function () { oldAsset(job) } }, icon('undo'), 'Bring back the old one') : null,
       h('div', { class: 'grow', style: { flex: 1 } }),
       J.picked(job) ? h('span', { class: 't-ok', style: { fontWeight: 600 } }, 'In use') : h('button', { class: 'btn primary', onclick: function () { usePick(job, v) } }, icon('check'), 'Use this reply')));
     return panel;
   }
+  /* Improve an asset or a person everywhere in the video: pick, copy, paste, compare before and after, then decide. The version in use is untouched until "Use the new one" */
+  var BETTER = {};
+  function canImprove(job) { return !!job && (job.kind === 'assets' || job.kind === 'cast') && !!J.picked(job) }
+  function improveAsset(job, name) {
+    var v = job.pick, old = job[v], key = P.id + job.id, all = job.items.map(function (x) { return x.name }), pid = P.id, single = J.mode(P) === 'single', close, body = h('div', { class: 'ink-better' });
+    var A = BETTER[key] = BETTER[key] || { kinds: REPLY.MORE[job.kind].slice(0, 3).map(function (k) { return k.id }), names: name ? [name] : [all[0]], note: '', last: null }; if (name) A.names = [name];
+    function toggles(list, sel) { return h('div', { class: 'ws-types' }, list.map(function (k) { var on = sel.indexOf(k.id) >= 0, b = h('button', { class: 'chip toggle' + (on ? ' on' : ''), title: k.hint || '', 'aria-pressed': String(on), onclick: function () { var i = sel.indexOf(k.id); if (i >= 0) sel.splice(i, 1); else sel.push(k.id); b.classList.toggle('on', i < 0); b.setAttribute('aria-pressed', String(i < 0)) } }, h('span', { class: 'tick' }, icon('check')), h('span', null, k.label)); return b })) }
+    function view(r, cap) { return h('div', null, h('span', { class: 'label' }, cap), r ? piecesGrid(job, { broken: r.broken, items: r.items.map(function (it) { if (!it.canvas) return it; var c = document.createElement('canvas'); c.width = it.canvas.width; c.height = it.canvas.height; c.getContext('2d').drawImage(it.canvas, 0, 0); return Object.assign({}, it, { canvas: c }) }) }) : h('div', { class: 'muted' }, 'Drawing…')) }
+    function ask(problems, found) {
+      body.innerHTML = ''; var note = h('textarea', { class: 'area', rows: '2', placeholder: 'Your own wish (optional). For example: an old wooden boat with peeling paint.' }, A.note), rep = h('textarea', { class: 'area', rows: '4', placeholder: 'Paste the whole reply here.' }), now = h('div', null, view(null, 'Now')); note.addEventListener('input', function () { A.note = note.value });
+      drawPieces(job, v).then(function (r) { if (now.isConnected) { now.innerHTML = ''; now.appendChild(view(r, 'Now, in the whole video')) } }).catch(function () { });
+      body.appendChild(h('div', { class: 'ink-bcols' }, now, h('div', null,
+        problems ? h('div', { style: { marginBottom: '12px' } }, h('div', { class: 't-bad', style: { fontWeight: 600, fontSize: '13px', marginBottom: '6px' } }, 'The reply cannot be used yet. Your video is unchanged.'), problemPanel(job, { found: found || [], problems: problems }, { saved: false, v: v })) : null,
+        h('div', { class: 'fieldgroup' }, h('span', { class: 'label' }, '1. What to improve'), all.length > 1 ? h('div', { style: { marginBottom: '8px' } }, toggles(all.map(function (n) { return { id: n, label: n } }), A.names)) : null, toggles(REPLY.MORE[job.kind], A.kinds), h('div', { style: { marginTop: '10px' } }, note),
+          h('button', { class: 'btn small' + (A.copied && !problems ? '' : ' primary'), style: { marginTop: '8px' }, onclick: function () { if (!A.names.length) { toast('Pick at least one name.', 'warn'); return } if (!A.kinds.length && !A.note.trim()) { toast('Pick what to improve, or write your wish.', 'warn'); return } A.copied = true; copyPrompt(REPLY.improvePrompt(P, job, single ? null : v, old.raw || old.code, A.names, A.kinds, A.note.trim(), A.last), J.tag(P, job) + ' improve') } }, icon('copy'), problems ? 'Copy repair prompt' : 'Copy prompt')),
+        h('div', { class: 'fieldgroup' }, h('span', { class: 'label' }, '2. The reply'), rep, h('button', { class: 'btn small' + (A.copied ? ' primary' : ''), style: { marginTop: '8px' }, onclick: function () { if (!rep.value.trim()) { toast('Paste the reply first.', 'warn'); return } test(rep.value) } }, icon('check'), 'Check and compare')))));
+    }
+    function test(text) {
+      body.innerHTML = ''; body.appendChild(h('div', null, h('div', { class: 'muted', style: { margin: '10px 0' } }, 'Drawing it and running the checks…'), h('div', { class: 'progress indeterminate' }, h('i'))));
+      /* a stand-in for the job: the real one is not touched while the new version is tried */
+      var res = REPLY.read(P, job, text, { version: single ? null : v }); if (!res.usable) { A.last = res.problems.filter(function (q) { return q.level === 'error' }); ask(res.problems, res.found); return }
+      var ver = { at: Date.now(), raw: String(text).slice(0, 200000), found: res.found, code: res.code, full: !!res.full, note: res.note || '' }, trial = Object.assign({}, job, { critic: null, fail: null }); trial[v] = ver; trial.pick = v;
+      checkVersion(trial, ver, res.problems).then(function () {
+        if (!ver.check.ok) { A.last = ver.check.problems.filter(function (q) { return q.level === 'error' }); ask(ver.check.problems, res.found); return }
+        A.last = null; return Promise.all([drawPieces(job, v), drawPieces(trial, v)]).then(function (r) { compare(ver, r[0], r[1]) });
+      }).catch(function (e) { ask(); toast('It could not be checked: ' + (e && e.message || e), 'bad', 9000) });
+    }
+    function compare(ver, a, b) {
+      if (!body.isConnected) return; body.innerHTML = '';
+      body.appendChild(h('div', null, h('div', { class: 'ink-ba' }, view(a, 'Before'), view(b, 'After')), h('div', { class: 't-ok', style: { fontSize: '13px', marginTop: '10px' } }, 'It draws and passes the checks. It changes in every part that uses it.'),
+        h('div', { class: 'row', style: { marginTop: '14px', gap: '8px', justifyContent: 'flex-end' } }, h('button', { class: 'btn quiet', onclick: function () { ask() } }, 'Try again'), h('button', { class: 'btn', onclick: function () { close(); toast('The old version stays. Nothing was changed.', 'info') } }, 'Keep the old one'),
+          h('button', { class: 'btn primary', onclick: function () { if (!P || P.id !== pid) { close(); return } S.snapshot(P, 'Before improving ' + J.tag(P, job)); job.was = (job.was || []).concat([{ v: v, ver: old }]).slice(-3); job[v] = ver; job.pick = v; job.critic = null; delete BETTER[key]; save(true).then(function () { close(); render(); toast(J.tag(P, job) + ' is better in the whole video now.', 'ok', 9000, { label: 'Undo', do: function () { oldAsset(job) } }) }) } }, icon('check'), 'Use the new one'))));
+    }
+    close = modal({ title: 'Improve · ' + J.label(P, job), wide: true, body: body, actions: [] }); ask();
+  }
+  function oldAsset(job) { var o = (job.was || []).pop(); if (!o) return; var now = { v: o.v, ver: job[o.v] }; job[o.v] = o.ver; job.pick = o.v; save(true).then(function () { render(); toast('The old version of ' + J.tag(P, job) + ' is back.', 'ok', 8000, { label: 'Redo', do: function () { (job.was = job.was || []).push(o); job[now.v] = now.ver; save(true).then(render) } }) }) }
+  /* the assets and people of one part (Watch & improve) */
+  function partAssets(p) {
+    var names = (p.assets || []).concat(p.cast || []), seen = {}, rows = []; J.list(P).forEach(function (j) { if (!canImprove(j)) return; j.items.forEach(function (x) { if (names.indexOf(x.name) < 0 || seen[x.name]) return; seen[x.name] = 1; rows.push(h('div', { class: 'ink-thing' }, h('span', { class: 'num mono' }, J.tag(P, j)), h('div', { class: 'ink-ct' }, h('b', null, x.name), h('div', { class: 'muted' }, j.kind === 'cast' ? 'Person' : 'Asset')), h('button', { class: 'btn small', onclick: function () { stopAllPlay(); improveAsset(j, x.name) } }, icon('spark'), 'Improve'))) }) });
+    return rows.length ? h('div', { class: 'ink-things' }, rows) : null;
+  }
+  function stopAllPlay() { document.querySelectorAll('audio,video').forEach(function (a) { try { a.pause() } catch (e) { } }) }
   function planTable(pl) {
     var ps = pl.parts || [], ppl = {}, as = {}; ps.forEach(function (p) { (p.cast || []).forEach(function (n) { ppl[n] = 1 }); (p.assets || []).forEach(function (n) { as[n] = 1 }) });
     var box = h('div', { class: 'plan-view' }, h('div', { class: 'muted', style: { fontSize: '12.5px', marginBottom: '8px' } }, ps.length + ' parts · ' + Object.keys(ppl).length + ' people · ' + Object.keys(as).length + ' assets'));
@@ -3194,6 +3238,7 @@
       var p = m.part, g = window.INK.groups(P).filter(function (x) { return x.parts.some(function (q) { return q.id === p.id }) })[0], pr = (((window.INK.data(P).forms[g.id] || {}).problems) || []).filter(function (q) { return q.part === p.id });
       body.appendChild(h('div', { class: 'ws-moment' }, h('div', { class: 'ws-mh' }, h('span', { class: 'num mono' }, tagS(p.id)), h('div', { style: { minWidth: 0, flex: 1 } }, h('b', null, p.title || 'Part ' + p.id), h('div', { class: 'muted mono', style: { fontSize: '11.5px' } }, fmtT(p.start) + ' – ' + fmtT(p.end)))), h('div', { class: 'ws-quote' }, '“' + p.text + '”')));
       body.appendChild(wsSec('Found in ' + tagS(p.id), h('div', { class: 'ws-issues' }, pr.length ? pr.map(function (q) { return h('div', { class: 'ws-issue ' + (q.level === 'FIX' ? 'bad' : 'warn') }, h('div', { class: 'ws-it' }, h('div', { class: 'ws-ih' }, h('b', null, q.where)), h('div', { class: 'ws-id muted' }, q.msg))) }) : h('div', { class: 't-ok', style: { fontSize: '12.5px' } }, 'Nothing found in this part.'))));
+      if (window.INK.data(P).scenes[p.id]) body.appendChild(wsSec('Things and people in ' + tagS(p.id), window.INKUI.thingRows(UI, P, p.id), 'make one look more real'));
       foot.appendChild(h('button', { class: 'btn primary', onclick: function () { stopWatch(true); window.INKUI.change(UI, P, g, p) } }, icon('spark'), 'Change ' + tagS(p.id)));
       if (window.INK.data(P).old.length) foot.appendChild(h('button', { class: 'btn', onclick: function () { stopWatch(true); window.INKUI.undo(UI, P) } }, icon('undo'), 'Undo last change'));
     }
@@ -3227,6 +3272,7 @@
       var note = h('textarea', { class: 'area', rows: '3', placeholder: 'Your own words (optional). For example: the mother should look at the boy; the room is too dark.' }, WSS.notes[p.id] || '');
       note.addEventListener('input', function () { WSS.notes[p.id] = note.value });
       body.appendChild(wsSec('Your note', note));
+      var pa = partAssets(plan.parts.filter(function (x) { return x.id === p.id })[0] || p); if (pa) body.appendChild(wsSec('Assets and people in ' + tagS(p.id), pa, 'changes in the whole video'));
       var w = lastWaiting(p.id), nextId = w && !w.reply ? w.id : tagI(WSD.n + 1);
       foot.appendChild(h('button', { class: 'btn primary', disabled: !built, onclick: function () { copyImprove(m, note.value.trim()) } }, icon('copy'), 'Copy prompt ' + nextId));
       foot.appendChild(h('button', { class: 'btn', disabled: !w, title: w ? 'Paste the Sonnet reply for ' + w.id : 'Copy a prompt first', onclick: function () { pasteImprove(w) } }, icon('paste'), w ? 'Paste reply ' + w.id : 'Paste reply'));
