@@ -60,3 +60,15 @@ All rules with reasons and sources: `docs/CINEMATOGRAPHY.md`.
 - Very long hair (below the shoulder blades) is not made yet.
 - No lying down, fighting or dancing. No animals. No wind.
 - Making the MP4 needs 3D graphics (WebGL). A slow laptop takes longer, the result is the same.
+
+## Make one thing or one person look more real (23 Dec 2026)
+Where: **Check the pictures** -> Improve things, or **Watch & improve** -> Things and people in S01. In Gilded: open an asset or a person in Results -> Improve, or Watch & improve -> Assets and people.
+
+1. The app shows the thing from two sides and names its weak points (one colour, razor edges, no small details, too few pieces).
+2. Pick what to improve, write a wish if you like, copy the prompt (about 5,000 characters in Living Ink), paste the reply.
+3. The app refuses: a reply for another thing, a changed size, pieces that hang in the air, no change at all. The repair prompt names the fault.
+4. Before and after stand side by side. Nothing changes until "Use the new one". Undo brings the old one back.
+
+New shapes for things: `turned` (round on a lathe), `plate` (cut outline), `round` (soft edge on a box), `repeat` + `step`, `ring`. Stay under 150 pieces counted with every repeat.
+A better starter thing goes into the library: a NEW video starts with it, a video that already has scenes is never changed.
+Test: `node tools/studio-check/better.js /tmp/sc`.

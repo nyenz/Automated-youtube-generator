@@ -36,5 +36,6 @@ node <repo>/tools/studio-check/script-write.js /tmp/sc # write the script by pro
 node <repo>/tools/studio-check/design.js /tmp/sc       # sound design by prompt: physics (distance, carry, air, Doppler, arrival, under water), voice, modes, hits, drive, tone, replies, library versions/undo/file, plan -> designs -> placed, design window, reuse in a new video
 node <repo>/tools/studio-check/forge.js /tmp/sc        # sounds made by code: every recipe at every control end and 4 takes passes the number checks, physics directions, search words, the Code sounds window, Shape and Use for this effect, the mix, phone
 node <repo>/tools/studio-check/export.js /tmp/sc       # Download video (full + small copy) from Sound, Watch and Thumbnails: made, stopped, kept after a restart, old after a change (slow: run it alone)
+node <repo>/tools/studio-check/better.js /tmp/sc         # Improve one thing or person in the whole video, Living Ink and Gilded
 node <repo>/tools/studio-check/ink-logic.js              # Living Ink: recipes pass, logic faults are found, ways, seats, doors and cuts work
 node <repo>/tools/studio-check/ink.js /tmp/sc mp4     # Living Ink: style card, one prompt, broken/good replies, repair prompt, pictures of every shot, change a part, undo, library reuse, nobody twice by accident, watch, small MP4, phone; Gilded untouched
