@@ -49,15 +49,27 @@
     function flushAudio(ts) { while (ai < aq.length && aq[ai][0].timestamp <= ts) { muxer.addAudioChunk(aq[ai][0], aq[ai][1]); ai++ } }
     var verr = null, venc = new VideoEncoder({ output: function (c, m) { flushAudio(c.timestamp); muxer.addVideoChunk(c, m) }, error: function (e) { verr = e } });
     venc.configure(P.vcfg);
-    var canvas = document.createElement('canvas'), t0 = performance.now();
+    var t0 = performance.now(), AHEAD = 3, slots = [], Q = {};
+    for (var q0 = 0; q0 < AHEAD + 1; q0++) slots.push(document.createElement('canvas'));
+    /* the next pictures are already being drawn while this one is packed: same pictures, less waiting */
+    async function picture(f) {
+      var t = Math.min(dur - .001, f / FPS), svg, src;
+      if (host.direct) {      // Living Ink hands over the finished picture itself: no detour, no loss
+        src = await host.ask({ cmd: 'bitmap', t: t, w: W, h: H }) || await host.ask({ cmd: 'bitmap', t: t, w: W, h: H });
+        if (!src || src.error) throw new Error('Picture ' + f + ' could not be drawn.' + (src && src.error ? ' ' + src.error : ''));
+        return src;
+      }
+      svg = await host.ask({ cmd: 'frame', t: t });
+      if (!svg || typeof svg !== 'string') svg = await host.ask({ cmd: 'frame', t: t });      // one slow picture must not stop a whole video: ask once more
+      if (!svg || typeof svg !== 'string') throw new Error('Frame ' + f + ' could not be drawn.');
+      return window.GK.raster(svg, W, H, slots[f % slots.length]);
+    }
+    function ahead(f) { for (var k = f; k <= Math.min(N - 1, f + AHEAD); k++) if (!Q[k]) { Q[k] = picture(k); Q[k].catch(function () { }) } }
     for (var f = 0; f < N; f++) {
       if (CANCEL) throw new Error('Export stopped.');
-      var t = Math.min(dur - .001, f / FPS);
-      var svg = await host.ask({ cmd: 'frame', t: t });
-      if (!svg || typeof svg !== 'string') throw new Error('Frame ' + f + ' could not be drawn.');
-      await window.GK.raster(svg, W, H, canvas);
-      var vf = new VideoFrame(canvas, { timestamp: Math.round(f * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
-      venc.encode(vf, { keyFrame: f % (FPS * 2) === 0 }); vf.close();
+      ahead(f); var src = await Q[f]; delete Q[f];
+      var vf = new VideoFrame(src, { timestamp: Math.round(f * 1e6 / FPS), duration: Math.round(1e6 / FPS) });
+      venc.encode(vf, { keyFrame: f % (FPS * 2) === 0 }); vf.close(); if (src.close) src.close();
       if (verr) throw verr;
       while (venc.encodeQueueSize > 6) await new Promise(function (r) { setTimeout(r, 4) });
       if (f % 6 === 0) { var el = (performance.now() - t0) / 1000; onProgress && onProgress('video', f / N, f ? el / f * (N - f) : 0); await new Promise(function (r) { setTimeout(r, 0) }) }

@@ -146,16 +146,20 @@
     }
     sideEl.appendChild(h('div', { class: 'cap' }, 'Stages'));
     STAGES.forEach(function (s, i) {
-      var done = stageDone(s.id), nm = s.id === 'pick' ? stageNames() : s;
+      var done = stageDone(s.id), nm = inkOn() && s.id === 'prompts' ? { t: 'The film form', s: 'Who, where, which camera' } : inkOn() && s.id === 'pick' ? { t: 'Check the pictures', s: 'One of every shot' } : s.id === 'pick' ? stageNames() : s;
       sideEl.appendChild(h('div', { class: 'stage' + (s.id === STAGE ? ' on' : '') + (s.locked ? ' locked' : '') + (done ? ' done' : ''), title: s.locked ? 'Coming next' : '', onclick: function () { if (!s.locked) go(P.id + '/' + s.id) } },
         h('span', { class: 'n' }, s.locked ? icon('lock') : done ? icon('check') : String(i + 1)), h('span', { class: 'l' }, h('span', { class: 't' }, nm.t), h('span', { class: 's' }, s.locked ? 'Coming next' : s.id === 'style' && done ? window.styleById(P.style).name + ' · done' : s.id === 'audio' && !done && (P.script || '').trim() ? (P.audio ? 'Ready to listen' : 'Script ready · add the voice') : nm.s))));
     });
     sideEl.appendChild(h('div', { class: 'foot' }, h('div', null, 'Style: ', h('b', null, window.styleById(P.style).name)), h('div', null, P.format === 'long' ? 'Long video, 16:9' : 'Short, 9:16'), twinOf(P) ? h('div', null, 'Twin: ', h('b', null, twinOf(P).name)) : null));
   }
+  function inkOn() { return !!(window.INK && window.INK.on(P)) }
+  /* what the Living Ink pages borrow from the app */
+  var UI = { h: h, icon: function (n) { return icon(n) }, toast: function () { return toast.apply(null, arguments) }, modal: function (o) { return modal(o) }, tabs: function () { return tabs.apply(null, arguments) }, copyText: function () { return copyText.apply(null, arguments) }, fmtN: function (n) { return fmtN(n) }, fmtT: function (t) { return fmtT(t) }, save: function (n) { return save(n) }, render: function () { render() }, go: function (p) { go(p) }, current: function () { return P ? P.id : null }, twin: function () { return twinOf(P) }, parts: function () { return AU.plan(P).parts }, pageHead: function () { return pageHead.apply(null, arguments) }, nextBar: function (a, b) { return nextBar(a, b) } };
   function stageDone(id) {
     if (id === 'style') return !!P.styleChosen;
     if (id === 'audio') return !!(P.timing && P.timing.words && P.timing.words.length);
     var L = P.jobs ? window.JOBS.list(P) : [];
+    if (inkOn() && (id === 'prompts' || id === 'pick')) return window.INK.ready(P);
     if (id === 'prompts') return L.length > 1 && L.every(function (j) { return j.A || j.B });
     if (id === 'pick') return L.length > 1 && L.every(function (j) { return window.JOBS.picked(j) });
     if (id === 'sound') return !!(P.sound && (P.sound.music || (P.sound.cues || []).length));
@@ -333,8 +337,8 @@
 
   /* ================= stage 1: style ================= */
   function stylePage() {
-    var cur = window.styleById(P.style), prev = window.styleById(PREVIEW || P.style), main = ST[0], aside = ST.slice(1);
-    var asideOpen = !main || prev.id !== main.id || P.style !== main.id;
+    var cur = window.styleById(P.style), prev = window.styleById(PREVIEW || P.style), main = ST[0], fresh = ST.filter(function (s) { return s.fresh }), aside = ST.slice(1).filter(function (s) { return !s.fresh });
+    var asideOpen = aside.some(function (s) { return s.id === prev.id || s.id === P.style });
     function useStyle(s) {
       function apply() { P.style = s.id; P.styleChosen = true; PREVIEW = s.id;
         var mk = P.wantBoth && !twinOf(P) ? createTwin(P).then(function (c) { P.both = true; c.both = true; P.wantBoth = false; (P.write = P.write || {}).fmtSet = true; return S.put(c) }) : Promise.resolve();
@@ -346,16 +350,16 @@
     var demo = h('div', { class: 'demo' },
       h('div', { class: 'bar' }, h('b', null, prev.name), h('span', { class: 'muted' }, 'demo'), h('div', { class: 'grow' }), prev.demo ? h('a', { class: 'btn small', href: prev.demo, target: '_blank', rel: 'noopener' }, 'Open full size') : null),
       prev.demo ? h('iframe', { src: prev.demo, title: prev.name + ' demo', loading: 'lazy' }) : h('div', { class: 'none' }, h('p', null, 'This style has no demo page yet.'), prev.oldApp ? h('a', { class: 'btn small', href: 'legacy.html', style: { marginTop: '8px' } }, 'See it in the old app') : null));
-    var mainCard = h('div', { class: 'panel' },
+    function bigCard(main) { return h('div', { class: 'panel' },
       h('div', { class: 'stylemain' }, h('div', { class: 'thumb' }, art(main.art)),
         h('div', null,
-          h('div', { class: 'row' }, h('span', { class: 'badge-word t-ok' }, 'Main style'), cur.id === main.id && P.styleChosen ? h('span', { class: 'badge-word t-info' }, 'In use') : null),
+          h('div', { class: 'row' }, h('span', { class: 'badge-word ' + (main.fresh ? 't-info' : 't-ok') }, main.fresh ? 'New style' : 'Main style'), cur.id === main.id && P.styleChosen ? h('span', { class: 'badge-word t-info' }, 'In use') : null),
           h('h2', { style: { fontSize: '24px', marginTop: '6px' } }, main.name), h('p', { class: 'sub' }, main.full + '. ' + main.line),
           h('div', { class: 'row', style: { marginBottom: '12px' } },
             h('button', { class: 'btn primary', onclick: function () { useStyle(main) } }, cur.id === main.id && P.styleChosen ? 'Continue with ' + main.name : 'Use ' + main.name),
             h('button', { class: 'btn', onclick: function () { PREVIEW = main.id; render() } }, 'Show demo'),
             h('span', { class: 'muted', style: { fontSize: '12px' } }, 'Asset library: kept for this style only')),
-          h('div', { class: 'facts' }, main.facts.map(function (f) { return h('div', { class: 'glass' }, h('div', { class: 'k' }, f[0]), h('div', { class: 'v' }, f[1])) })))));
+          h('div', { class: 'facts' }, main.facts.map(function (f) { return h('div', { class: 'glass' }, h('div', { class: 'k' }, f[0]), h('div', { class: 'v' }, f[1])) }))))); }
     var head = h('div', { class: 'collapse-head' + (asideOpen ? ' open' : '') }, icon('chev', 'chev'), h('b', null, 'Set aside'), h('span', { class: 'muted' }, aside.length + ' older styles, not finished'));
     var body = h('div', { class: 'aside-list', style: { display: asideOpen ? '' : 'none', marginTop: '10px' } }, aside.map(function (s) {
       return h('div', { class: 'mini' + (prev.id === s.id ? ' on' : ''), onclick: function () { PREVIEW = s.id; render() } }, h('div', { class: 'thumb' }, art(s.art)),
@@ -365,7 +369,7 @@
     head.addEventListener('click', function () { var open = body.style.display === 'none'; body.style.display = open ? '' : 'none'; head.classList.toggle('open', open) });
     return h('div', { class: 'page fit' },
       h('div', { class: 'titlebar' }, backBtn(), h('div', null, h('h1', null, '1. Pick a style'), h('p', null, 'Every video in a style looks the same, and each style keeps its own assets.')), h('div', { class: 'grow' }), pairBar()),
-      h('div', { class: 'cols fitcols fill' }, h('div', { class: 'stack scrollbox' }, mainCard, h('div', { class: 'card' }, head, body)), demo),
+      h('div', { class: 'cols fitcols fill' }, h('div', { class: 'stack scrollbox' }, bigCard(main), fresh.map(bigCard), h('div', { class: 'card' }, head, body)), demo),
       nextBar(null, P.styleChosen ? { label: 'Next: Script & audio', go: 'audio' } : { label: 'Continue with ' + main.name, act: function () { useStyle(main) } }));
   }
 
@@ -970,7 +974,7 @@
   function download(name, blob) { var a = h('a', { href: URL.createObjectURL(blob), download: name }); document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove() }, 60000) }
   function safeName(n) { return String(n || 'video').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'video' }
   function fileForModel() {
-    return GK.compose(P, J.blocks(P)).then(function (t) { download(J.fileName(P), new Blob([t], { type: 'text/html' })); toast('Project file ' + J.stamp(P) + ' is downloaded. Attach it in the Sonnet chat together with the prompt (the number must match).', 'ok', 7000) })
+    return GK.compose(P, J.blocks(P)).then(function (t) { if (inkOn()) { download(safeName(P.name) + ' - film.html', new Blob([t], { type: 'text/html' })); toast('The film is downloaded as one page. It plays in any browser, without the voice.', 'ok', 7000); return } download(J.fileName(P), new Blob([t], { type: 'text/html' })); toast('Project file ' + J.stamp(P) + ' is downloaded. Attach it in the Sonnet chat together with the prompt (the number must match).', 'ok', 7000) })
       .catch(function (e) { toast('Could not make the file: ' + e.message, 'bad') });
   }
   /* a prompt for Sonnet: with the whole project file inside it (one paste, nothing to attach), unless turned off in Settings */
@@ -1267,6 +1271,7 @@
       h('div', { class: 'jt-row jt-head' }, head.map(function (x) { return h('div', null, x) })), body);
   }
   function promptsPage() {
+    if (inkOn()) { var nt0 = needTiming(); return nt0 ? h('div', { class: 'page' }, pageHead(3, 'The film form', 'The model fills in a form; the app draws the film.'), nt0) : window.INKUI.formPage(UI, P) }
     var nt = needTiming(); if (nt) return h('div', { class: 'page' }, pageHead(3, 'Prompts', 'Numbered prompts for Sonnet.'), nt);
     ensureJobs();
     if (COPYMODE) return copyModePage();
@@ -1336,6 +1341,7 @@
   function skey(job) { return job.id + ':' + (job.A && job.A.at) + ':' + (job.B && job.B.at) }
   function stageNames() { return J.mode(P) === 'single' ? { t: 'Results', s: 'Preview each reply' } : { t: 'Pick the best', s: 'A/B and the critic' } }
   function pickPage() {
+    if (inkOn()) { var nt1 = needTiming(); return nt1 ? h('div', { class: 'page' }, pageHead(4, 'Check the pictures', 'One picture of every shot.'), nt1) : window.INKUI.picturesPage(UI, P) }
     var single = J.mode(P) === 'single', nm = stageNames().t;
     var nt = needTiming(); if (nt) return h('div', { class: 'page' }, pageHead(4, nm, single ? 'Preview each reply.' : 'The critic compares A and B.'), nt);
     ensureJobs();
@@ -2602,14 +2608,14 @@
       '',
       scene,
       '',
-      THUMB_STYLE,
+      inkOn() ? window.INK.TH : THUMB_STYLE,
       '',
       text,
       '',
       'CLICK POWER: one clear focal point that reads at phone size, strong contrast between the subject and the background, the face (if any) large with an easy-to-read emotion, calm empty space around the subject, no clutter.',
-      THUMB_NEVER,
+      inkOn() ? THUMB_NEVER.replace(', anime style', ', anime style, cut-paper look') : THUMB_NEVER,
       '',
-      'Before you finish: the image is ' + F.ar + ' and full-bleed (no bars at the top or bottom), it looks like cut paper with gold edges, and it uses only the colours above.'
+      'Before you finish: the image is ' + F.ar + ' and full-bleed (no bars at the top or bottom), it looks like ' + (inkOn() ? 'a pen and watercolour drawing on paper' : 'cut paper with gold edges') + ', and it uses only the colours above.'
     ].join('\n');
   }
   function thumbPrompt() {
@@ -2617,7 +2623,7 @@
     return 'PROMPT T · THUMBNAILS · 3 DESIGNS (the app numbers them T01, T02, T03)\n' +
       'ROLE: you are the thumbnail designer of a fast-growing YouTube channel. Design 3 thumbnails for this video that make people click AND show honestly what the video delivers.\n\n' +
       'VIDEO: "' + (P.name || plan.title) + '" · ' + (P.format === 'long' ? 'long YouTube video' : 'YouTube Short') + ' · thumbnail ' + F.ar + ', ' + F.size + '.\n' +
-      'STYLE: the app adds the full Gilded Kasumi style block and the format rules to every image prompt by itself (cut-paper diorama, gold edges, woodblock sky, mist, the palette). Do NOT describe the style, colours or format. Describe only WHAT is in the picture.\n\n' +
+      'STYLE: the app adds the full ' + (inkOn() ? 'Living Ink style block and the format rules to every image prompt by itself (pen and watercolour on paper, evening light).' : 'Gilded Kasumi style block and the format rules to every image prompt by itself (cut-paper diorama, gold edges, woodblock sky, mist, the palette).') + ' Do NOT describe the style, colours or format. Describe only WHAT is in the picture.\n\n' +
       'THE STORY:\n' + plan.parts.map(function (p) { return 'Part ' + p.id + (p.job ? ' (' + p.job + ')' : '') + ': ' + p.text }).join('\n') + '\n\n' +
       'MAKE THE 3 REALLY DIFFERENT:\n1. The moment of greatest danger or tension.\n2. The impossible fact or number of the story.\n3. The human emotion: a large face with the key object.\n\n' +
       'RULES FOR EVERY DESIGN:\n- Only things that really happen in the story. No fake moments.\n- One focal point, readable at phone size. A face with a strong, clear emotion, or a striking object.\n- The scene fills the whole ' + F.ar + ' frame: describe what is at the top, the middle and the bottom so nothing is left empty.\n- Text: 0 to 4 words, never repeating the title. Leave "text" empty for no words.\n- Each field is 1 or 2 plain sentences. Concrete: who, where, what pose, what shot.\n\n' +
@@ -2975,7 +2981,7 @@
   function lastWaiting(id) { return P.workshop.items.filter(function (i) { return i.part === id && i.status === 'waiting' }).pop() || null }
   /* look at every built part once per version of the project (frames, checks, camera, faces, frozen moments) */
   function analyseAll() {
-    var key = MASTER.key, M = MASTER;
+    var key = MASTER.key, M = MASTER; if (inkOn()) { WSA.key = key; WSA.parts = {}; WSA.total = WSA.done = 0; return Promise.resolve() }
     if (WSA.key === key && WSA.run) return WSA.run;
     var built = ((M.info && M.info.built) || []).map(function (b) { return b.id });
     WSA.key = key; WSA.parts = {}; WSA.done = 0; WSA.total = built.length;
@@ -3001,8 +3007,8 @@
     if (!(WSS.focus >= 0 && WSS.focus < dur)) WSS.focus = 0;
     if (WSS.pid !== P.id) { WSS.pid = P.id; WSS.focus = 0; WSS.notes = {}; WSS.ticks = {}; WATCH.t = 0 }
     WATCH.rate = WATCH.rate || 1;
-    var pg = h('div', { class: 'page fit ws-page' }, pageHead(6, 'Watch & improve', 'Watch the video, pick what to make better, send it to Sonnet, then compare before and after.',
-      h('button', { class: 'btn', onclick: fileForModel }, icon('download'), 'Project file'), videoBtn()), videoLine());
+    var pg = h('div', { class: 'page fit ws-page' }, pageHead(6, 'Watch & improve', inkOn() ? 'Watch the video, say what should change in a part, then make the MP4.' : 'Watch the video, pick what to make better, send it to Sonnet, then compare before and after.',
+      h('button', { class: 'btn', onclick: fileForModel }, icon('download'), inkOn() ? 'Film page' : 'Project file'), videoBtn()), videoLine());
 
     /* ---------- the player ---------- */
     var stage = h('canvas', { class: 'ws-stage', width: wide ? 960 : 540, height: wide ? 540 : 960 });
@@ -3127,6 +3133,7 @@
     /* paint the tabs even when no part is built yet (the player never moves then), so Export and Upload can always be reached */
     setTimeout(function () { if (body.isConnected && !tabBar.children.length) paintRight() }, 0);
     function tabList() {
+      if (inkOn()) return [{ id: 'improve', label: 'Improve' }, { id: 'export', label: 'Export' }];
       var n = allIssues().filter(function (x) { return x.level !== 'info' }).length;
       return [{ id: 'improve', label: 'Improve' }, { id: 'issues', label: 'Issues', count: String(n) }, { id: 'changes', label: 'Changes', count: WSD.items.length ? String(WSD.items.length) : null }, { id: 'export', label: 'Export' }];
     }
@@ -3134,7 +3141,7 @@
     function paintRight() {
       if (!body.isConnected && body.parentNode) return;
       var keepTop = body.scrollTop; paintTabs(); body.innerHTML = ''; foot.innerHTML = ''; foot.style.display = '';
-      if (WSS.tab === 'upload') WSS.tab = 'export';
+      if (WSS.tab === 'upload') WSS.tab = 'export'; if (inkOn() && WSS.tab !== 'export') WSS.tab = 'improve';
       ({ improve: improveTab, issues: issuesTab, changes: changesTab, export: exportTab, upload: uploadTab })[WSS.tab]();
       if (!foot.children.length) foot.style.display = 'none';
       if (WSS.tab === LASTWSTAB) body.scrollTop = keepTop; LASTWSTAB = WSS.tab; // no jump to the top after a copy or a paste
@@ -3181,7 +3188,17 @@
       });
       body.appendChild(wsSec('Parts', list, todo ? todo + ' to do' : 'nothing waiting'));
     }
+    /* Living Ink: say what should change, copy one prompt, paste the reply. The checks and Undo are the same as on The film form */
+    function inkImprove() {
+      var m = moment(); if (!m) { body.appendChild(h('p', { class: 'muted' }, 'This video has no parts yet.')); return }
+      var p = m.part, g = window.INK.groups(P).filter(function (x) { return x.parts.some(function (q) { return q.id === p.id }) })[0], pr = (((window.INK.data(P).forms[g.id] || {}).problems) || []).filter(function (q) { return q.part === p.id });
+      body.appendChild(h('div', { class: 'ws-moment' }, h('div', { class: 'ws-mh' }, h('span', { class: 'num mono' }, tagS(p.id)), h('div', { style: { minWidth: 0, flex: 1 } }, h('b', null, p.title || 'Part ' + p.id), h('div', { class: 'muted mono', style: { fontSize: '11.5px' } }, fmtT(p.start) + ' – ' + fmtT(p.end)))), h('div', { class: 'ws-quote' }, '“' + p.text + '”')));
+      body.appendChild(wsSec('Found in ' + tagS(p.id), h('div', { class: 'ws-issues' }, pr.length ? pr.map(function (q) { return h('div', { class: 'ws-issue ' + (q.level === 'FIX' ? 'bad' : 'warn') }, h('div', { class: 'ws-it' }, h('div', { class: 'ws-ih' }, h('b', null, q.where)), h('div', { class: 'ws-id muted' }, q.msg))) }) : h('div', { class: 't-ok', style: { fontSize: '12.5px' } }, 'Nothing found in this part.'))));
+      foot.appendChild(h('button', { class: 'btn primary', onclick: function () { stopWatch(true); window.INKUI.change(UI, P, g, p) } }, icon('spark'), 'Change ' + tagS(p.id)));
+      if (window.INK.data(P).old.length) foot.appendChild(h('button', { class: 'btn', onclick: function () { stopWatch(true); window.INKUI.undo(UI, P) } }, icon('undo'), 'Undo last change'));
+    }
     function improveTab() {
+      if (inkOn()) return inkImprove();
       body.appendChild(modeSwitch());
       if (WSS.copy) return improveCopy();
       var m = moment(); if (!m) { body.appendChild(h('p', { class: 'muted' }, 'This video has no parts yet.')); return }

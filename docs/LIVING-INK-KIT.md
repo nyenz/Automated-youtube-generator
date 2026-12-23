@@ -1,0 +1,62 @@
+# Living Ink: starter kit for any model
+
+The app writes this kit into every prompt by itself (`studio/ink.js`: HOW, STEPS, RULES, RECIPES). This page is for people and for a new chat that works on the app.
+
+## How it works
+| Step | Who | Where |
+|---|---|---|
+| Script, voice, parts | the app | stage 2 |
+| **The film form** (who, where, what, which camera) | the model, one prompt for about 6 parts | stage 3 |
+| Play it, look at every shot, list the faults | the app | stage 3 |
+| Repair | the model, with a repair prompt that holds the faults | stage 3 |
+| Pictures of every shot, change one part | you | stage 4 |
+| Sound, watch, MP4, upload | the app | stages 5 to 7 |
+
+The model never writes code. It fills in JSON. A wrong word gives "Write "walk"", not a broken video.
+
+## The order of work for the model
+Story → cast → search the library → places and things → shots → movement and feelings → **logic: does it make sense to a stranger?** → pass or fail list → answer.
+
+## New words in the form (23 Dec 2026)
+| Word | Where | What it does |
+|---|---|---|
+| `mood` | scene | light, contrast and colour for a feeling: plain, warm, hope, sad, cold, tense, danger, mystery, memory |
+| `"shots": "auto"` | scene | the machine chooses the shots: where are we, who speaks, how does the other one take it |
+| `"at": "same"` | cast | where this person was at the end of the last scene here, with the same chair and thing in the hand |
+| `enter` | cast | comes in through the door at that second (room, kitchen) |
+| `leave` | do | goes out through the door |
+| `find` | do | stops, looks both ways, sees the person, goes there |
+| `to` | do | [x, z], a person (stops at talking distance) or a thing. The way goes round everything |
+| `sit` | do | true, chair, stool, bench, sofa, bed. The body fits the seat |
+| `pull` | do | pulls the chair out with a hand on its back |
+| `cut` | do | a long walk or sitting down is finished in the next cut. Without the word the machine does this by itself when time is short |
+| `energy` | cast | small, normal, big |
+
+All rules with reasons and sources: `docs/CINEMATOGRAPHY.md`.
+
+## The library
+- **Starter set** (in the player): 16 person types, 30 things, 8 places, 26 movements, 14 gestures, 13 feelings.
+- **Your library** (browser, setting `inkLibrary`, and `living-ink-library.json` in the backup folder): new people, things and places are saved by themselves when a form passes, with a picture, search words and "passed".
+- The next prompt lists the library and says: reuse before you build.
+- A thing that is reused is **copied into the video**. Removing or changing it in the library never changes an old video.
+- **Nobody comes back as somebody else by accident:** a person who is only "Old man" gets a face, hair and clothes worked out from the video and the name. Same in the whole video, different in the next.
+
+## Files
+| File | What |
+|---|---|
+| `styles/living-ink/player.html` | the player, one file, no internet. Built in the humankit workshop (`python3 mks.py`), never edited by hand |
+| `studio/ink.js` | puts parts together, prompts, reading replies, library |
+| `studio/inkui.js` | the two pages, the library window |
+| `tools/studio-check/ink.js` | the test (add `mp4` to test the video too) |
+
+## Data in a project
+`P.ink = { people, props, places, scenes: { <part>: [scene, ...] }, forms: { K01: { problems, copied, at } }, old: [last 6 versions for Undo], fromLib }`. Other styles never read or write it.
+
+## Known limits
+- Lips move while somebody talks, but they do not follow the real voice yet.
+- Two people cannot touch each other yet.
+- Doors work in the places room and kitchen.
+- Two people who walk at the same time may cross each other's way: the check reports it, it does not repair it.
+- Very long hair (below the shoulder blades) is not made yet.
+- No lying down, fighting or dancing. No animals. No wind.
+- Making the MP4 needs 3D graphics (WebGL). A slow laptop takes longer, the result is the same.
