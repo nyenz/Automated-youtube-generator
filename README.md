@@ -8,6 +8,10 @@ A free app that makes narrated videos in the **Gilded Kasumi** style (Japanese w
 3. It now has its own window and icon on your desktop and Start menu. It **updates itself** every time it opens.
 4. Click **Pick a backup folder** at the top right and choose a folder on your PC. Every video is also saved there, so nothing is lost even if the browser is cleared.
 
+## Two finished styles
+- **Gilded** (main): the rulebook file, drawn in paper and gold. The model writes the scenes.
+- **Living Ink** (new): ink drawings that turn into warm colour, with people who have real bones, faces, clothes and feelings. The model writes **no code**: it fills in one form for about six parts (about 12,000 characters instead of 330,000). The app plays the form, checks every shot, writes the repair prompt, and keeps new people, things and places in a library that the next video uses first. See `docs/LIVING-INK-KIT.md`.
+
 ## The stages
 Little scrolling: every stage fits one screen (1366 x 720 and up). Long lists (prompts, results, parts, sound effects) are tables with tabs and scroll inside their own box; detail sits behind tabs or a How it works fold. Pop-up messages show top right so they never cover the Next button.
 
@@ -25,6 +29,7 @@ The plan for the whole redesign is in the notes doc. The Gilded Kasumi project f
 
 ## For a new chat (handoff)
 - New app: `index.html` + `studio/`: `app.js` (all screens), `audio.js` (timing and parts), `gk.js` (the project file: plan, blocks, locked frame, reading replies), `jobs.js` (jobs, prompts, A/B), `critic.js` (checks, pictures, Gemini), `sound.js` (music, ducking, effects, mix), `forge.js` (sound effects made by code, see `docs/SOUND-GUIDE.md`), `sfxdesign.js` (sound design by prompt, physics renderer, sound library), `scriptw.js` (writing the narration script by prompt, docs/SCRIPT-GUIDE.md), `export.js` (MP4), `store.js` (saving, backup folder, versions), `styles.js`, `studio.css`. `sw.js` + `manifest.webmanifest` make it installable. Whisper comes from `app/timing.js` + `app/asr-worker.js`.
+- Living Ink: `studio/ink.js` (film, prompts, replies, library), `studio/inkui.js` (its two pages), `styles/living-ink/player.html` (the player; built, never edited by hand). Everything it adds is behind `INK.on(P)`, so other styles do not notice it.
 - Checks: `tools/studio-check/` (run before every merge; every line must PASS). Bump the version in `index.html` and `sw.js` with every change so installed apps update at once.
 - Old app (kept aside, untouched, with its own saved projects): `legacy.html`.
 - Rules: Nyenz's design rules (no browser defaults, no underlines, sidebars and tabs, light strips, feedback on everything); no update may break the app or lose data (projects live in IndexedDB + the backup folder; a version is kept before every big change).

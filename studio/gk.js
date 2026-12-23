@@ -44,6 +44,7 @@
     ['continuity', 'chapters', 'places', 'assets_info', 'cast_info', 'state', 'arcs', 'world', 'effects', 'shots'].forEach(function (k) { if (mp[k] != null) base[k] = mp[k] });
     if (!mp.parts) base.todo = 'Run MODE: PROJECT to fill in place, time, moods, cast, assets, joins and beats for every part. The times and words are already final.';
     if (P.shared && P.shared.names) G.twinAlias(base, P.shared.names);
+    if (window.INK && INK.on(P)) { delete base.todo; var sc = INK.data(P).scenes; base.parts.forEach(function (p) { var s = sc[p.id]; if (s && s.length) { p.title = (s[0].why || s[0].place || '').slice(0, 60); p.place = s[0].place; p.time = s[0].time || '' } }) }
     return base;
   };
   /* a twin's plan uses the other version's names: "palace gate" in the short = "palace-gate-doors" drawn for the long, so nothing is drawn twice */
@@ -67,6 +68,7 @@
   // blocks: { assets: [{job, code, full}], cast: [...], parts: [{id, code}] }
   G.compose = function (P, blocks, opts) {
     opts = opts || {};
+    if (window.INK && INK.on(P)) { var film = INK.film(P); delete film.notes_; return INK.compose(film) }
     return G.template().then(function (t) {
       var plan = G.plan(P);
       if (P.format === 'long') plan.stage = 'wide';
@@ -170,7 +172,8 @@
     }
     return out;
   }
-  G.open = function (P, blocks) { return G.compose(P, blocks, { bridge: true }).then(function (t) { var H = new Host(t), L = lineMap(t);
+  G.Host = Host;
+  G.open = function (P, blocks) { if (window.INK && INK.on(P)) return INK.open(P, blocks); return G.compose(P, blocks, { bridge: true }).then(function (t) { var H = new Host(t), L = lineMap(t);
     H.where = function (msg) { var m = /\(line (\d+)\)/.exec(msg || ''), n = m ? +m[1] : -1; for (var i = 0; i < L.length; i++) if (n >= L[i][0] && n <= L[i][1]) return L[i][2]; return 'unknown' };
     /* the block an error is in, and its line counted from the first line of that block's code (line 1 = the first line the model wrote) */
     H.locate = function (msg) { var m = /\(line (\d+)\)/.exec(msg || ''), n = m ? +m[1] : -1; for (var i = 0; i < L.length; i++) if (n >= L[i][0] && n <= L[i][1]) return { label: L[i][2], line: Math.max(1, n - L[i][0]) }; return { label: 'unknown', line: null } };

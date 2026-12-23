@@ -95,6 +95,7 @@
   };
   /* the blocks that go into the file: picked versions only */
   J.blocks = function (P, upTo, opts) {
+    if (window.INK && INK.on(P)) return INK.blocks(P);
     var out = { assets: [], cast: [], parts: [] };
     /* the twin version's people and assets come first (this video's own ones, made later, win on the same name) */
     if (P.shared && !(opts && opts.own)) { (P.shared.cast || []).forEach(function (b) { out.cast.push({ job: 'twin-' + b.job, code: b.code, full: !!b.full }) }); (P.shared.assets || []).forEach(function (b) { out.assets.push({ job: 'twin-' + b.job, code: b.code, full: !!b.full }) }) }
@@ -127,7 +128,14 @@
   /* the project file goes INSIDE the prompt (one paste, nothing to attach) unless turned off in Settings */
   J.embed = function () { try { return localStorage.getItem('studio.embedFile') !== '0' } catch (e) { return true } };
   J.setEmbed = function (on) { try { localStorage.setItem('studio.embedFile', on ? '1' : '0') } catch (e) {} };
+  /* leave out what this job never reads: the player for everybody, the engine code for the plan. The rulebook, the lists and the library stay whole */
+  J.lean = function (file, prompt) {
+    function cut(t, id, why) { var a = t.indexOf('<script id="' + id + '">'); if (a < 0) return t; var b = t.indexOf('</script>', a); return t.slice(0, a) + '<!-- the ' + id + ' code is left out of this prompt: ' + why + ' -->' + t.slice(b + 9) }
+    file = cut(file, 'player', 'nothing you make touches it');
+    return /MODE: PROJECT/.test(prompt) ? cut(file, 'engine', 'a plan needs no code') : file;
+  };
   J.withFile = function (P, file, prompt) {
+    file = J.lean(file, prompt);
     return '<project_file name="' + J.fileName(P) + '" number="' + J.stamp(P) + '">\n' + file + '\n</project_file>\n\n' + prompt;
   };
   function fileLine(P) {

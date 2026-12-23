@@ -43,13 +43,14 @@
   };
   S.remove = function (id) {
     return tx('projects', 'readwrite', function (s) { s.delete(id) }).then(function () {
-      return tx('blobs', 'readwrite', function (s) { s.delete(id + ':audio'); s.delete(id + ':video'); s.delete(id + ':video-small') });
+      return tx('blobs', 'readwrite', function (s) { s.delete(id + ':audio'); s.delete(id + ':video'); s.delete(id + ':video-small'); s.delete(IDBKeyRange.bound(id + ':audio:p:', id + ':audio:p:\uffff')) });      // the separate voice parts too
     });
   };
   S.newId = function () { return 'v' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) };
 
   /* ---------- files (audio) ---------- */
   S.putBlob = function (key, blob) { return tx('blobs', 'readwrite', function (s) { s.put(blob, key) }) };
+  S.delBlob = function (key) { return tx('blobs', 'readwrite', function (s) { s.delete(key) }) };
   S.getBlob = function (key) { return tx('blobs', 'readonly', function (s) { return s.get(key) }) };
 
   /* ---------- versions ---------- */
