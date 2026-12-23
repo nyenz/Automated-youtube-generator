@@ -23,12 +23,16 @@ Story → cast → search the library → places and things → shots → moveme
 | `mood` | scene | light, contrast and colour for a feeling: plain, warm, hope, sad, cold, tense, danger, mystery, memory |
 | `"shots": "auto"` | scene | the machine chooses the shots: where are we, who speaks, how does the other one take it |
 | `"at": "same"` | cast | where this person was at the end of the last scene here, with the same chair and thing in the hand |
-| `enter` | cast | comes in through the door at that second (room, kitchen) |
+| `enter` | cast | comes in through the door at that second (room, kitchen, restaurant) |
 | `leave` | do | goes out through the door |
 | `find` | do | stops, looks both ways, sees the person, goes there |
 | `to` | do | [x, z], a person (stops at talking distance) or a thing. The way goes round everything |
 | `sit` | do | true, chair, stool, bench, sofa, bed. The body fits the seat |
 | `pull` | do | pulls the chair out with a hand on its back |
+| `seats` | do | a kind host: `"seats": "ada"`. He gets up, goes behind her chair, pulls it out with both hands, she sits down, he pushes her in. She needs no `sit` of her own. Takes about 16 s |
+| `"sit": "own"` | do | goes back to the chair he had before and draws it in |
+| `chair` | do | the id of a chair (`left chair`, `right chair` in the restaurant) |
+| `eyes` | shot | we see `on` through the eyes of this person; `sweep` = degrees the look comes from the side |
 | `cut` | do | a long walk or sitting down is finished in the next cut. Without the word the machine does this by itself when time is short |
 | `energy` | cast | small, normal, big |
 
@@ -55,7 +59,7 @@ All rules with reasons and sources: `docs/CINEMATOGRAPHY.md`.
 ## Known limits
 - Lips move while somebody talks, but they do not follow the real voice yet.
 - Two people cannot touch each other yet.
-- Doors work in the places room and kitchen.
+- Doors work in the places room, kitchen and restaurant.
 - Two people who walk at the same time may cross each other's way: the check reports it, it does not repair it.
 - Very long hair (below the shoulder blades) is not made yet.
 - No lying down, fighting or dancing. No animals. No wind.
