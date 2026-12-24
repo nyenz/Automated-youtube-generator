@@ -35,6 +35,7 @@ Story → cast → search the library → places and things → shots → moveme
 | `over` | shot | over the shoulder of this person we see `on`. When `on` walks, the camera waits where he will arrive |
 | `door` | shot | `out`: outside behind the person, shoes and hand on the door. `in`: inside, light falls in (restaurant) |
 | `past` | do, with `find` | whom the eyes meet first. Left out: the machine takes the guests |
+| `light` | scene | `lamp` or `window`. Left out: in the evening and at night the lamp nearest to the people, by day the windows |
 | `out: "ink"` | scene | the colour runs back into the drawing at the end |
 | `eyes` | shot | we see `on` through the eyes of this person; `sweep` = degrees the look comes from the side |
 | `cut` | do | a long walk or sitting down is finished in the next cut. Without the word the machine does this by itself when time is short |

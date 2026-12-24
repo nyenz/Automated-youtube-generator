@@ -61,10 +61,23 @@ Walter Murch's order, by weight: emotion 51, story 23, rhythm 10, where the eye 
 - **Nothing in a rhythm.** What repeats every second looks like a robot. The sitting recording was 0.9 s long and played again and again: it looked like shivering. Now it runs sixteen times slower, a speaker nods on some words only, and the head drifts once in several seconds. **M**
 - **Nobody walks in straight pieces.** A way round a table is one flowing curve. Each foot is planted on the curve, the head turns first. **M**
 
+### The natural filter
+| Question | A robot | A person: what the machine does |
+|---|---|---|
+| How does he leave? | stands up, stops, turns, walks | the first step begins before he is quite upright, and the body comes round during the first two steps |
+| How does he arrive? | walks, stops, turns, turns again | the last steps already turn to where he will stand or sit |
+| He must face back the way he came? | turns on the spot | walks a small bow round the chair |
+| How does he sit down? | stops in front of the chair first | sits down out of the last step |
+| When does she move? | everybody at once, or long after | when she sees that the chair is ready |
+| Why does he stand still? | no reason | only to wait, to look, or to hold something |
+
+Reported by the checks: a turn on the spot next to a walk, two turns in a row, a short stop between two walks. **M**
+
 ## 4b. The look of a big film
 | Rule | What the machine does | Who |
 |---|---|---|
 | **One strong light, not light everywhere** | a room is lit through windows: pools and beams of light on the floor and the walls, quiet shadow between them | M |
+| **The light goes to the people it is about** | in the evening the windows give nothing: the lamp nearest to the two who act lights them, with real shadows; a white tablecloth throws light back up on their faces; the room sinks slowly into the dark. Always a lamp one can see in the picture | M: `"time": "evening"` |
 | **You can see the air** | light beams hang in the room, dust shows only where the beam is, never on a face | M |
 | **The face keeps its light** | in a near shot the light moves round until one cheek has it and the other keeps its shadow | M |
 | **Start with a detail** | the step, a shoe, a hand, then the person, then the place. Not the whole room at once | M at a door, D |
