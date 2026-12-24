@@ -69,6 +69,7 @@ Walter Murch's order, by weight: emotion 51, story 23, rhythm 10, where the eye 
 | He must face back the way he came? | turns on the spot | walks a small bow round the chair |
 | How does he sit down? | stops in front of the chair first | sits down out of the last step |
 | When does she move? | everybody at once, or long after | when she sees that the chair is ready |
+| How does the head turn? | like a camera on a motor: always aimed, always the same speed | eyes first, then the head with a soft start and a soft end, then a little of the shoulders. Small changes are left to the eyes. While sitting down or getting up, he looks where he puts himself |
 | Why does he stand still? | no reason | only to wait, to look, or to hold something |
 
 Reported by the checks: a turn on the spot next to a walk, two turns in a row, a short stop between two walks. **M**
@@ -78,6 +79,7 @@ Reported by the checks: a turn on the spot next to a walk, two turns in a row, a
 |---|---|---|
 | **One strong light, not light everywhere** | a room is lit through windows: pools and beams of light on the floor and the walls, quiet shadow between them | M |
 | **The light goes to the people it is about** | in the evening the windows give nothing: the lamp nearest to the two who act lights them, with real shadows; a white tablecloth throws light back up on their faces; the room sinks slowly into the dark. Always a lamp one can see in the picture | M: `"time": "evening"` |
+| **Dust, not fireflies** | dust motes are tiny, slow and faint, never blink, and are seen only inside a beam of light | M |
 | **You can see the air** | light beams hang in the room, dust shows only where the beam is, never on a face | M |
 | **The face keeps its light** | in a near shot the light moves round until one cheek has it and the other keeps its shadow | M |
 | **Start with a detail** | the step, a shoe, a hand, then the person, then the place. Not the whole room at once | M at a door, D |
