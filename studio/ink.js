@@ -126,6 +126,11 @@
   /* the whole film against the floor, before the MP4 */
   var GATE = {};
   I.gate = function (P) { var d = I.data(P), ids = window.AUDIO.plan(P).parts.map(function (p) { return p.id }).filter(function (id) { return d.scenes[id] && d.scenes[id].length }), key = hash(JSON.stringify([P.id, d.people, d.props, d.places, d.scenes, P.format, window.APP_VERSION, P.timing && P.timing.words && P.timing.words.length])); if (GATE.key === key) return Promise.resolve(GATE.v); return I.test(P, ids, false).then(function (r) { GATE = { key: key, v: { ids: ids, ok: r.ok, list: r.problems.filter(I.under) } }; return GATE.v }) };
+  /* what can be heard in the film: every step, door and chair with its exact time (player "sounds"). Asked once for each version of the film */
+  var HEARD = {};
+  I.soundKey = function (P) { var d = I.data(P); return hash(JSON.stringify([P.id, d.people, d.places, d.scenes, P.format, window.APP_VERSION, P.timing && P.timing.words && P.timing.words.length, P.timing && P.timing.duration])) };
+  I.heard = function (P) { return HEARD.key === I.soundKey(P) ? HEARD.v : null };
+  I.sounds = function (P) { var key = I.soundKey(P); if (HEARD.key === key) return Promise.resolve(HEARD.v); var story = I.film(P); delete story.notes_; return I.desk().then(function (H) { return H.ask({ cmd: 'load', story: story }).then(function (r) { if (!r || r.error || !r.ok) throw new Error(r && r.error || 'The film has parts that cannot be played yet.'); return H.ask({ cmd: 'sounds' }) }) }).then(function (v) { if (!v || v.error) throw new Error(v && v.error || 'The player did not answer.'); HEARD = { key: key, v: v }; return v }) };
   I.liftAll = function (P) { var d = I.data(P), P2 = I.copyFor(P, { scenes: clone(d.scenes) }); return I.gate(P).then(function (g) { return I.lift(P2, g.ids) }).then(function (r) { if (r.done) { d.old.push({ at: Date.now(), g: 'the app\'s own repair', was: clone({ people: d.people, props: d.props, places: d.places, scenes: d.scenes, fromLib: d.fromLib || {} }) }); d.old = d.old.slice(-6); d.scenes = P2.ink.scenes; d.at = Date.now() } return { done: r.done, left: r.res.problems.filter(I.under) } }) };
 
   /* ---------- the library: people, things, places that passed the checks. It belongs to the app, not to one video ---------- */

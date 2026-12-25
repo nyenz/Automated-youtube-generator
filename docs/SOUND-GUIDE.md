@@ -256,3 +256,25 @@ code-made sounds by themselves (press Find on a row for that).
 steady part whose ends sound alike). Each repeat starts while the one before is still playing: an equal-power overlap of
 the Soft join length (0.5-10 s, at most 40% of the part), so there is never a gap or a jump. Hear the join plays 6 s before,
 the overlap and 6 s after. Ducking under speech, fade in and fade out work on top of it, in the preview and the MP4.
+
+## Part E · Sounds of the movement, and what must be heard first (2026-12-25)
+
+**No model guesses the time of a step.** In Living Ink the film itself reports what can be heard (player command `sounds`, `events.js`): every foot that lands and how hard, every door with the speed of its swing, every chair that slides, sitting down and getting up, with the distance and side as the camera sees it. `studio/foley.js` turns this into sound moments. It happens by itself when the Sound page opens. On, Off and Read again are in Sound design.
+
+- One walk of one person is one sound that holds the time of every step (`hits`). Strength, pitch and the roll of the foot change a little each time, so no two steps are the same.
+- The floor decides the sound: wood (restaurant, room), tile (kitchen), carpet (bedroom, office), stone (street), grass (park), sand (desert); gravel is ready too.
+- They are ordinary designs: Design, Improve, Undo, Main sound, Remove. A changed version is kept in the library under the same name and wins over the built-in one. What was moved stays moved, what was removed stays away until Read again.
+- The prompts N01, S5 and S6 list these sounds with their times, and say: do not plan them again; plan the place, the things, the weather and the big events around them.
+
+**Emphasis.** Tier 1 plays at full level, tier 2 is 5 dB lower, tier 3 is 9 dB lower. The one main sound of a scene ("main": true, or the button Main sound) is 3 dB higher. A long background steps back 5 dB while a tier 1 sound plays and returns slowly. Turn "even out the effects" off to hear the raw levels.
+
+**Models cannot hear, so measure.** The layers were fitted to 40 recordings of real footsteps and compared per octave (63 Hz to 8 kHz). The recordings were used for measuring only; none is in the app.
+
+| Floor | Real recordings (dB per octave) | Ours |
+|---|---|---|
+| Shoes on a hard floor | -14 -10 -8 -6 -7 -12 -16 -18 | wood: -17 -11 -7 -5 -7 -11 -13 -16 |
+| Gravel | -20 -20 -18 -11 -6 -6 -9 -12 | -17 -15 -13 -12 -8 -6 -5 -12 |
+
+**What others do (looked up 25 Dec 2026):** OpenAI's new sound generator makes finished clips from words (paid plans, no editing of single layers). text-to-sfx-gen (MIT) lets an agent write physics code and learned the same lesson: right physics still sounds too smooth until it is measured against a recording. The Sound Design Toolkit and garjan have strong physical models but are GPL, so their code is not copied here.
+
+**A bug found on the way:** a design could be silent the first time it was built (a filter value was set too late). Fixed; `tools/studio-check/foley.js` builds every sound for the first time and fails if one is silent.
