@@ -97,7 +97,7 @@
     var pa = Array.isArray(m.path) ? m.path : [];
     o.path = pa.filter(function (x) { return Array.isArray(x) && isFinite(+x[0]) && isFinite(+x[1]) }).map(function (x) { return [Math.max(0, +x[0]), num(x[1], .3, 20000, 10), num(x[2], -1, 1, 0)] }).sort(function (a, b) { return a[0] - b[0] }).slice(0, 30);
     var dv = Array.isArray(m.drive) ? m.drive : []; o.drive = dv.filter(function (x) { return Array.isArray(x) && isFinite(+x[0]) && isFinite(+x[1]) }).map(function (x) { return [Math.max(0, +x[0]), num(x[1], 0, 1.5, 1)] }).sort(function (a, b) { return a[0] - b[0] }).slice(0, 60);
-    o.tier = +m.tier ? Math.max(1, Math.min(3, Math.round(+m.tier))) : null;
+    o.tier = +m.tier ? Math.max(1, Math.min(3, Math.round(+m.tier))) : null; if (m.main === true || m.star === true) o.star = true;
     if (!o.design) pr.push('no design id');
     o.key = o.design + '@' + t.toFixed(2);
     o.problems = pr; return o;
@@ -240,13 +240,25 @@
   }
 
   /* ---------- render one moment: the design + how it moves + the space ---------- */
+  /* one design played at many exact times (the steps of a walk): m.hits = [[seconds, strength, pitch], ...]. No two are the same: strength, pitch and the roll of the foot change a little */
+  function unfold(design, m, seed) {
+    var d = JSON.parse(JSON.stringify(design)), rr = rng((hash(design.id) ^ (seed * 7919)) >>> 0), last = 0, H = m.hits.slice(0, 80).map(function (x) { last = Math.max(last, +x[0] || 0); return { t: Math.max(0, +x[0] || 0), a: (x[1] == null ? 1 : +x[1]) * (.86 + .28 * rr()), p: (+x[2] || 1) * (+m.pitch || 1) * (.96 + .08 * rr()), roll: .85 + .3 * rr() } });
+    d.type = 'oneshot'; d.length = last + design.length;
+    d.layers = d.layers.filter(function (L) { return L.source.type === 'hits' }).map(function (L) {
+      var bt = L.source.times, ba = L.source.amps, T = [], A = [], C = [], own = .8 + .4 * rr();
+      H.forEach(function (h) { var mine = .85 + .3 * rr(); C.push([Math.max(0, h.t - .012), { freq: h.p }], [h.t + design.length * .7, { freq: h.p }]); bt.forEach(function (b, i) { T.push(h.t + L.start + b * h.roll); A.push((ba && ba[i] != null ? ba[i] : 1) * h.a * mine * (.88 + .24 * rr())) }) });
+      C.sort(function (x, y) { return x[0] - y[0] }); L.source.times = T; L.source.amps = A; L.changes = C; L.start = 0; L.end = null; L.wobble = null; L.envelope = { attack: .0005, hold: d.length, release: .05 }; return L;
+    });
+    return d;
+  }
+  D.unfold = unfold;
   D.duration = function (design, m) {
     var len = design.type === 'loop' ? (m && m.end != null && isFinite(+m.end) ? +m.end - (+m.time || 0) : design.length) : design.length; if (!isFinite(len) || len <= 0) len = design.length || 2;
     var pl = m && m.path && m.path.length ? m.path[m.path.length - 1][0] : 0; if (design.type === 'loop' && !(m && m.end != null)) len = Math.max(len, pl);
     return Math.max(.05, Math.min(60, len));
   };
   D.render = function (design, m, opts) {
-    opts = opts || {}; m = m || {};
+    opts = opts || {}; m = m || {}; if (m.hits && m.hits.length) design = unfold(design, m, opts.seed || 1);
     return new Promise(function (res, rej) {
       setTimeout(function () {
         try {
@@ -266,7 +278,7 @@
             if (mute.indexOf(L.name) >= 0) return;
             var srcAt = function (ts) { return dAt(Math.max(0, ts)) };
             var sig = layerSignal(L, design, nSrc, (hash(design.id + ':' + L.name) ^ ((opts.seed || 1) * 7919)) >>> 0, srcAt, m.drive && m.drive.length ? pathFn(m.drive, 1, 1) : null);
-            var lp = 0, mf = 0, ex = 1 + (1 - L.carry) * .7;
+            var lp = 0, mf = 0, ex = 1 + (1 - L.carry) * .7; L._ca = Math.exp(-2 * Math.PI * Math.min(18000, 20000 / (1 + d0 / 60) * ((design.tone && design.tone.clarity) || 1)) / SR);      // set before the first sample: without it a sound could be silent the first time it was built
             for (var i = 0; i < nOut; i++) {
               var kk = i / step, k0 = kk | 0, u = kk - k0, d = Td[k0] + (Td[k0 + 1] - Td[k0]) * u, pn = Tp[k0] + (Tp[k0 + 1] - Tp[k0]) * u;
               var tl2 = i / SR; if (tl2 > Ls) break;
@@ -283,7 +295,7 @@
             }
           });
           // fade the moving sound in and out a little (a loop has no natural start or end)
-          var fin = Math.floor(SR * (design.type === 'loop' ? .25 : .002)), fout = Math.floor(SR * (design.type === 'loop' ? .4 : .02)), endI = Math.floor(Ls * SR);
+          var drv = m.drive && m.drive.length, fin = Math.floor(SR * (design.type === 'loop' ? (drv ? .004 : .25) : .002)), fout = Math.floor(SR * (design.type === 'loop' ? (drv ? .06 : .4) : .02)), endI = Math.floor(Ls * SR);
           for (k = 0; k < fin && k < nOut; k++) { var gg = k / fin; outL[k] *= gg; outR[k] *= gg; revIn[k] *= gg }
           for (k = 0; k < fout; k++) { var ii = endI - 1 - k; if (ii < 0) break; var g2 = k / fout; outL[ii] *= g2; outR[ii] *= g2; revIn[ii] *= g2 }
           for (k = endI; k < nOut; k++) { outL[k] = 0; outR[k] = 0; revIn[k] = 0 }
@@ -395,8 +407,8 @@
       D.TIERS + (ctx.hints && ctx.hints.length ? 'THE NARRATION NAMES THESE THINGS (each one that is seen or happens needs a tier 1 sound unless it is only talked about): ' + ctx.hints.join('; ') + '\n' : '') + '\n' +
       'VARIETY (very important): the same kind of thing in different scenes gets its OWN design id and its own sound. Footsteps of one man walking slowly on stone, three guards marching on gravel and a child running on a wooden floor are three different designs. Make the id say what makes it different (e.g. "footsteps-guards-3-gravel-march"). Reuse one id only for truly the same thing again (same object, surface, number, size, speed and place). Never the same sound twice in a row.\n\n' +
       'RULES\n1. Targeted, never random. A sound only where something physical happens on screen or in the story at that moment (a machine, an impact, water, weather, a door, an animal, an engine). Read the scene code to find the exact second it happens and where it is in the frame.\n2. Times are seconds of the narration. Scene time t becomes narration time = the part\'s start + t (given for each part).\n3. Distance in metres from the camera, side from -1 (left) to 1 (right), over time. Use "path": [[seconds from the start of this sound, metres, side], ...]. A helicopter that flies in from far away and stops overhead: [[0, 400, -0.6], [6, 30, 0], [8, 25, 0]]. Make the path follow what the camera shows: when the camera flies towards it, the distance shrinks; when the camera goes under water, use space "underwater" from that moment (split it into two moments if needed).\n4. "drive" is the highs and lows of the action over the sound\'s own time, 0 to 1, read from the scene code and the words: how fast the door swings, how hard the lion roars, how much the engine works, when a hit lands. [[0, 0], [0.6, 1], [1.8, 0.3], [2.2, 0]] = a door that swings open fast, slows, then stops. The sound follows it exactly, so match it to the movement on screen.\n4a. Silence is a sound: drop the sounds about 0.5 to 1.5 s before the big turn of the story (the midpoint flip) and right before the peak, so the hit lands; put the strongest sound on the peak moment of the script (a last-second rescue, a reveal), not on every loud word.\n4b. "space" is one of: ' + Object.keys(D.SPACES).join(', ') + '.\n5. A thing that keeps going (engine, rotor, rain, river, wind, fire) is a loop: give "time" and "end". A single event (explosion, slam, splash) is a one-shot: give "time" only. Do not put a sound under every sentence: usually 1 to 4 per 20 seconds, plus the loops that run under the scenes they belong to. Keep the narration clear: volume 0.3 to 0.6 under speech, up to 1 between sentences.\n6. ' + NOVOICE + '\n7. Reuse a design from the library when the same thing appears (same id). A new thing gets a new id (lowercase-with-dashes, specific: "helicopter-bell-huey", not "helicopter") and goes into "new_designs" with exactly what it is (model, material, size, condition) and which moments it must cover.\n\n' +
-      'THE SOUND LIBRARY (reuse these ids)\n' + libTxt + '\n\nTHE PARTS\n' + parts + effects + world + '\n\nTHE SCENE CODE (what is really drawn and when; use it to time sounds exactly)\n' + codeTxt + '\n\n' +
-      'Reply with one JSON code block only, exactly this shape:\n```json\n{"reply": "SOUND PLAN",\n "sounds": [{"time": 12.40, "end": 20.0, "label": "rescue helicopter arrives", "design": "helicopter-bell-huey", "path": [[0, 400, -0.6], [6, 30, 0], [7.6, 25, 0]], "drive": [[0, 0.6], [6, 1], [7.6, 0.8]], "space": "mountains", "volume": 0.7, "tier": 1, "why": "the helicopter enters frame left at t = 3.1 in part 2"}],\n "new_designs": [{"id": "helicopter-bell-huey", "object": "Bell UH-1 Huey, two-blade main rotor, turbine engine", "needs": "arrives from far, hovers close overhead"}]}\n```';
+      (ctx.film || '') + 'EMPHASIS: in each scene at most ONE sound is the main one, the sound the viewer must notice because the story turns on it. Give it "main": true (it is a little louder, and the background steps back for it). Most scenes have none.\n\n' + 'THE SOUND LIBRARY (reuse these ids)\n' + libTxt + '\n\nTHE PARTS\n' + parts + effects + world + '\n\nTHE SCENE CODE (what is really drawn and when; use it to time sounds exactly)\n' + codeTxt + '\n\n' +
+      'Reply with one JSON code block only, exactly this shape:\n```json\n{"reply": "SOUND PLAN",\n "sounds": [{"time": 12.40, "end": 20.0, "label": "rescue helicopter arrives", "design": "helicopter-bell-huey", "path": [[0, 400, -0.6], [6, 30, 0], [7.6, 25, 0]], "drive": [[0, 0.6], [6, 1], [7.6, 0.8]], "space": "mountains", "volume": 0.7, "tier": 1, "main": false, "why": "the helicopter enters frame left at t = 3.1 in part 2"}],\n "new_designs": [{"id": "helicopter-bell-huey", "object": "Bell UH-1 Huey, two-blade main rotor, turbine engine", "needs": "arrives from far, hovers close overhead"}]}\n```';
   };
   D.EXAMPLE = {
     id: 'helicopter-bell-huey', name: 'Helicopter (Bell UH-1 Huey)', words: 'helicopter chopper huey rotor',

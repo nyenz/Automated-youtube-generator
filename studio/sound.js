@@ -148,6 +148,8 @@
       });
     });
   };
+  /* Living Ink: what the film itself reports (steps, doors, chairs, cuts) */
+  SD.filmNote = function (P) { var I = window.INK, S = SD.cfg(P); if (!I || !I.on(P) || !window.FOLEY || (S.design && S.design.foley && S.design.foley.on === false)) return ''; return window.FOLEY.tell(I.heard(P)) };
   SD.cuePrompt = function (P) {
     var plan = window.GK.plan(P), W = (P.timing && P.timing.words) || [];
     return 'PROMPT S5 \u00B7 SOUND MOMENTS\nYou are the sound designer of a narrated YouTube video. Pick sound effects that make the story feel real. Sounds only where something physical happens or for a strong emotional beat. Never on every sentence, never under every word.\n' + SD.densityRule(P) + 'VARIETY: every sound different; never the same kind of sound twice in a row; at most 2 impacts and 3 whooshes in the whole video.\n\n' +
@@ -156,7 +158,7 @@
         var ws = W.filter(function (w) { return w[1] >= p.start && w[1] < p.end }).map(function (w) { return w[0] + '@' + w[1].toFixed(2) }).join(' ');
         return 'PART ' + p.id + ' (' + p.start + ' to ' + p.end + ' s) ' + (p.place ? 'place: ' + p.place + '. ' : '') + (p.beats ? 'seen: ' + [].concat(p.beats).join(' / ') + '. ' : '') + '\nwords: ' + ws;
       }).join('\n\n') +
-      '\n\nThese sounds are made by code and always available, so prefer their names as search words, plus words like big, small, distant, close, inside, sharp or muffled: ' + (window.FORGE ? window.FORGE.promptList() : '') + '.' + '\n\n' + window.JOBS.jsonRules() + '{"cues": [{"time": seconds, "tier": 1 or 2 or 3, "label": "what happens", "search": "2 to 4 words to search a sound library, e.g. ice crack", "volume": 0.2 to 1}]}';
+      '\n\n' + SD.filmNote(P) + 'These sounds are made by code and always available, so prefer their names as search words, plus words like big, small, distant, close, inside, sharp or muffled: ' + (window.FORGE ? window.FORGE.promptList() : '') + '.' + '\n\n' + window.JOBS.jsonRules() + '{"cues": [{"time": seconds, "tier": 1 or 2 or 3, "label": "what happens", "search": "2 to 4 words to search a sound library, e.g. ice crack", "volume": 0.2 to 1}]}';
   };
   /* S6: real recorded sounds, found on the web by a model with web search, from many free libraries (not only one) */
   SD.SOURCES = [
@@ -177,7 +179,7 @@
       'WHERE TO LOOK (search several, not only one; use the one with the best matching sound for each moment):\n' + SD.SOURCES.map(function (x, i) { return (i + 1) + '. ' + x[0] + ' (' + x[1] + '): ' + x[2] }).join('\n') + '\n' +
       'NEVER use: anything "non-commercial" (NC), BBC Sound Effects (non-commercial licence), paid libraries, ripped movie or game sounds, or sounds with music or speech in them.\n\n' +
       'WHAT A GOOD CHOICE IS\n' +
-      '- Sounds only where something physical happens in the picture (a door, ice cracking, a heartbeat monitor, footsteps in snow, a car, wind, water) or for a few strong emotional beats. Not on every sentence.\n- ' + SD.densityRule(P) +
+      SD.filmNote(P) + '- Sounds only where something physical happens in the picture (a door, ice cracking, a heartbeat monitor, footsteps in snow, a car, wind, water) or for a few strong emotional beats. Not on every sentence.\n- ' + SD.densityRule(P) +
       '- VARIETY: no two moments use the same kind of sound unless the same thing happens again. Do not fall back on generic boom, bang, impact or whoosh; name the real thing (e.g. "wooden door creak, slow", "boots crunching on snow", "hospital heart monitor beeping"). At most 2 impacts and 3 whooshes in the whole video.\n' +
       '- Match the place and the distance: inside or outside, near or far, big or small.\n' +
       '- Short and clean: prefer single sounds of 0.3 to 6 s; ambiences (wind, room tone, crowd) may be 10 to 30 s.\n' +
@@ -314,6 +316,8 @@
   SD.mapTwin = function (src, dst) {
     var WL = (src.timing && src.timing.words) || [], WS = (dst.timing && dst.timing.words) || [];
     var from = JSON.parse(JSON.stringify(src.sound || {})), out = Object.assign({}, from), dur = WS.length ? WS[WS.length - 1][2] || WS[WS.length - 1][1] + 1 : 0, kept = 0, dropped = [];
+    /* the sounds of the movement belong to the film of the other version: this version reads its own */
+    if (from.cues) from.cues = from.cues.filter(function (c) { return !(c.from === 'design' && /^app-/.test(c.dmom || '')) }); if (from.design) { from.design.moments = (from.design.moments || []).filter(function (m) { return m.by !== 'app' }); delete from.design.foley }
     out.cues = (from.cues || []).map(function (c) {
       var t = SD.twinTime(WL, WS, c.t, c.label || c.name);
       if (t == null || (dur && t > dur + 1)) { dropped.push(c.label || c.name || 'sound'); return null }
@@ -418,8 +422,16 @@
     if (pk * g > .95) g = .95 / Math.max(pk, 1e-6);
     NORM[k] = g; return g;
   };
-  function playCue(ctx, c, b, gain, when, skip, srcs) {
-    var sp = cueSpan(c, b), s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.connect(g); g.connect(ctx.destination);
+  /* ---------- emphasis: what matters is heard first. Tier 1 full, tier 2 5 dB lower, tier 3 9 dB lower, the main sound of a scene 3 dB higher.
+     A long background sound also steps back 5 dB while a tier 1 sound plays, and comes back slowly ---------- */
+  SD.TIERDB = { 1: 0, 2: -5, 3: -9 };
+  SD.isMain = function (S, c) { return !!(c.star || (c.dmom && ((S.design && S.design.moments) || []).some(function (m) { return m.key === c.dmom && m.star }))) };
+  SD.emphasis = function (S, c) { return S.sfxLevel === false ? 1 : Math.pow(10, ((SD.TIERDB[+c.tier || 1] || 0) + (SD.isMain(S, c) ? 3 : 0)) / 20) };
+  SD.dips = function (S, bufs) { if (S.sfxLevel === false) return []; var L = []; S.cues.forEach(function (c, i) { var b = bufs[2 + i]; if (!b || (+c.tier || 1) !== 1 || !SD.cueActive(S, c)) return; var sp = cueSpan(c, b); if (sp.len > 6 && !(c.dmom && /^app-/.test(c.dmom))) return; L.push([c.t, c.t + sp.len]) }); L.sort(function (a, b) { return a[0] - b[0] }); return L.reduce(function (o, x) { var l = o[o.length - 1]; if (l && x[0] <= l[1] + .6) l[1] = Math.max(l[1], x[1]); else o.push(x.slice()); return o }, []) };
+  function playCue(ctx, c, b, gain, when, skip, srcs, dips) {
+    var sp = cueSpan(c, b), s = ctx.createBufferSource(), g = ctx.createGain(), out = ctx.destination; s.buffer = b; s.connect(g);
+    if (dips && dips.length && sp.len > 2.5 && ((+c.tier || 1) > 1 || sp.len > 6 && !/^app-/.test(c.dmom || ''))) { var dg = ctx.createGain(), t0v = c.t + skip; dg.gain.setValueAtTime(1, when); dips.forEach(function (d) { if (d[1] <= t0v || d[0] >= c.t + sp.len) return; dg.gain.setTargetAtTime(.56, Math.max(when, when + d[0] - t0v - .1), .06); dg.gain.setTargetAtTime(1, when + d[1] - t0v, .35) }); dg.connect(out); out = dg }
+    g.connect(out);
     var t = when, fi = c.cut && c.cut.fi || 0, fo = c.cut && c.cut.fo != null ? c.cut.fo : (c.cut ? .03 : 0), left = sp.len - skip; if (left <= 0) return;
     g.gain.setValueAtTime(fi && !skip ? 0 : gain, t); if (fi && !skip) g.gain.linearRampToValueAtTime(gain, t + Math.min(fi, left));
     if (fo) { g.gain.setValueAtTime(gain, t + Math.max(0, left - fo)); g.gain.linearRampToValueAtTime(0, t + left) }
@@ -434,7 +446,8 @@
         var off = new OfflineAudioContext(2, Math.ceil(dur * 48000), 48000);
         if (bufs[0]) { var n = off.createBufferSource(), ng = off.createGain(); ng.gain.value = S.narrVol; n.buffer = bufs[0]; n.connect(ng); ng.connect(off.destination); n.start(0) }
         if (bufs[1]) { var mg = off.createGain(); mg.connect(off.destination); applyMusicGain(mg, P, dur, 0, 0); scheduleMusic(off, bufs[1], mg, S, dur, 0, 0, null) }
-        S.cues.forEach(function (c, i) { var b = bufs[2 + i]; if (!b || !SD.cueActive(S, c)) return; playCue(off, c, b, (c.vol || .6) * S.sfxVol * (S.sfxLevel !== false ? SD.cueNorm(c, b) : 1), Math.max(0, c.t), 0, null) });
+        var dipL = SD.dips(S, bufs);
+        S.cues.forEach(function (c, i) { var b = bufs[2 + i]; if (!b || !SD.cueActive(S, c)) return; playCue(off, c, b, (c.vol || .6) * S.sfxVol * (S.sfxLevel !== false ? SD.cueNorm(c, b) : 1) * SD.emphasis(S, c), Math.max(0, c.t), 0, null, dipL) });
         return off.startRendering();
       }).then(function (buf) { return SD.loudness(buf, -14, -1) });
   };
@@ -451,7 +464,8 @@
         var base = ctx.currentTime + .08; live.base = base;
         if (bufs[0]) { var n = ctx.createBufferSource(), ng = ctx.createGain(); ng.gain.value = S.narrVol; n.buffer = bufs[0]; n.connect(ng); ng.connect(ctx.destination); n.start(base, t0); live.srcs.push(n) }
         if (bufs[1]) { var mg = ctx.createGain(); mg.connect(ctx.destination); applyMusicGain(mg, P, dur, t0, base); scheduleMusic(ctx, bufs[1], mg, S, dur, t0, base, live.srcs) }
-        S.cues.forEach(function (c, i) { var b = bufs[2 + i]; if (!b || !SD.cueActive(S, c)) return; var sp = cueSpan(c, b); if (c.t + sp.len < t0) return; playCue(ctx, c, b, (c.vol || .6) * S.sfxVol * (S.sfxLevel !== false ? SD.cueNorm(c, b) : 1), base + Math.max(0, c.t - t0), Math.max(0, t0 - c.t), live.srcs) });
+        var dipL = SD.dips(S, bufs);
+        S.cues.forEach(function (c, i) { var b = bufs[2 + i]; if (!b || !SD.cueActive(S, c)) return; var sp = cueSpan(c, b); if (c.t + sp.len < t0) return; playCue(ctx, c, b, (c.vol || .6) * S.sfxVol * (S.sfxLevel !== false ? SD.cueNorm(c, b) : 1) * SD.emphasis(S, c), base + Math.max(0, c.t - t0), Math.max(0, t0 - c.t), live.srcs, dipL) });
         return live;
       });
   };
