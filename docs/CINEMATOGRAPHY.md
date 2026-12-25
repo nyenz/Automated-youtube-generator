@@ -58,6 +58,8 @@ Walter Murch's order, by weight: emotion 51, story 23, rhythm 10, where the eye 
 - **One main thing at a time.** The second movement (a finger, a look) helps the first one, it never competes [10]. **D**
 - **Eyes first**, then the head, then the body. An answer comes 0.2 to 0.6 s after the question. **M**
 
+- **Nobody is furniture.** When one person makes a big move (comes in, stands up, walks past), everybody close by answers within about half a second: eyes first, then the head, then a little of the shoulders. People who talk go on talking. The one who is being looked for does not see her too early. **M**
+- **The reaction gets its own picture.** When somebody passes in front of another person, cut to the face of that person before he covers it, and let the eyes follow him. **M**
 - **Nothing in a rhythm.** What repeats every second looks like a robot. The sitting recording was 0.9 s long and played again and again: it looked like shivering. Now it runs sixteen times slower, a speaker nods on some words only, and the head drifts once in several seconds. **M**
 - **Nobody walks in straight pieces.** A way round a table is one flowing curve. Each foot is planted on the curve, the head turns first. **M**
 
@@ -79,7 +81,9 @@ Reported by the checks: a turn on the spot next to a walk, two turns in a row, a
 |---|---|---|
 | **One strong light, not light everywhere** | a room is lit through windows: pools and beams of light on the floor and the walls, quiet shadow between them | M |
 | **The light goes to the people it is about** | in the evening the windows give nothing: the lamp nearest to the two who act lights them, with real shadows; a white tablecloth throws light back up on their faces; the room sinks slowly into the dark. Always a lamp one can see in the picture | M: `"time": "evening"` |
-| **Dust, not fireflies** | dust motes are tiny, slow and faint, never blink, and are seen only inside a beam of light | M |
+| **Dust, not fireflies** | dust motes are tiny, slow and faint, and are seen only inside a beam of light. One in fifteen may **glint**: a third of a second, once in 7 to 13 seconds, never two together on purpose | M |
+| **A cut never switches the light on** | one place has one light. Whoever walks stands in light where a shot begins and where it ends; the shadow is on the way between. At a door it is dark, and she walks into the window light | M |
+| **Colour does not run through a cut** | outside all is a drawing. The colour starts after the cut, in one shot without a break | M |
 | **You can see the air** | light beams hang in the room, dust shows only where the beam is, never on a face | M |
 | **The face keeps its light** | in a near shot the light moves round until one cheek has it and the other keeps its shadow | M |
 | **Start with a detail** | the step, a shoe, a hand, then the person, then the place. Not the whole room at once | M at a door, D |
