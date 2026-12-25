@@ -28,16 +28,16 @@
     SEL = g.id; BUSY[g.id] = 'Checking the form and looking at every shot…'; U.render();
     return need(U).then(function (L) {
       var t = I.take(P, g, r.form, L[0], L[1]), ids = g.parts.map(function (p) { return p.id }).filter(function (id) { return t.next.scenes[id] && t.next.scenes[id].length });
-      var trial = Object.assign({}, P, { ink: Object.assign({}, d, t.next) });
-      return (ids.length ? I.test(trial, ids, true) : Promise.resolve({ ok: false, problems: [], pics: [] })).then(function (res) {
+      var trial = I.copyFor(P, t.next), lifted = 0;
+      return (ids.length ? I.lift(trial, ids, !!g.some).then(function (l) { lifted = l.done; if (!l.res.ok) return l.res; t.next.scenes = trial.ink.scenes; return I.test(trial, ids, true) }) : Promise.resolve({ ok: false, problems: [], pics: [] })).then(function (res) {
         var probs = t.problems.concat(res.problems.map(function (q) { return { level: q.level, where: q.where.replace(/^scene (\d+)/, function (m, n) { var s = res.story && res.story.scenes[+n - 1]; if (!s) return m; var k = res.story.scenes.filter(function (x) { return x.part === s.part }).indexOf(s) + 1; return 'part ' + s.part + ', scene ' + k }), msg: q.msg, part: q.part } })), ok = res.ok && !!ids.length;
         delete BUSY[g.id]; d.forms[g.id] = { at: Date.now(), copied: (d.forms[g.id] || {}).copied, problems: probs, form: ok ? null : r.form, bad: !ok, reused: t.reused };
         if (!ok) { U.save(true); if (U.current() === pid) U.render(); U.toast('The form of ' + g.id + ' cannot be played yet. Copy the repair prompt: it says what to change.', 'warn', 9000); return false }
         d.old.push({ at: Date.now(), g: g.id, was: JSON.parse(JSON.stringify({ people: d.people, props: d.props, places: d.places, scenes: d.scenes, fromLib: d.fromLib || {} })) }); d.old = d.old.slice(-6); Object.assign(d, t.next); d.at = Date.now(); NOTE[g.id] = '';
         ids.forEach(function (id) { PICS[picKey(P, id)] = res.pics.filter(function (x) { return x.part === id }) });
         return U.save(true).then(function () { return I.keep(P, { ok: true, problems: probs }) }).then(function (n) {
-          if (U.current() === pid) U.render(); var F = probs.filter(function (q) { return q.level === 'FIX' }).length;
-          U.toast(g.id + ' is in the film.' + (F ? ' ' + plural(F, 'thing') + ' should still be repaired.' : probs.length ? ' Nothing is broken; ' + plural(probs.length, 'note') + ' to look at.' : ' Every check passed.') + (n ? ' ' + plural(n, 'new thing') + ' saved to the library.' : ''), F ? 'warn' : 'ok', 8000); return true;
+          if (U.current() === pid) U.render(); var F = probs.filter(I.under).length;
+          U.toast(g.id + ' is in the film.' + (lifted ? ' The app improved ' + plural(lifted, 'scene') + ' by itself.' : '') + (F ? ' ' + plural(F, 'thing') + ' below your minimum: copy the repair prompt.' : probs.length ? ' Nothing is broken; ' + plural(probs.length, 'note') + ' to look at.' : ' Every check passed.') + (n ? ' ' + plural(n, 'new thing') + ' saved to the library.' : ''), F ? 'warn' : 'ok', 8000); return true;
         });
       });
     }).catch(function (e) { delete BUSY[g.id]; if (U.current() === pid) U.render(); U.toast('The form could not be checked: ' + (e && e.message || e), 'bad', 10000); I.closeDesk(); return false });
@@ -47,7 +47,7 @@
   /* ---------- page 3: the film form ---------- */
   function problems(U, list) {
     var h = U.h; if (!list.length) return h('div', { class: 't-ok', style: { fontSize: '13px' } }, 'Every check passed.');
-    return h('div', { class: 'ws-issues' }, list.slice().sort(function (a, b) { return (a.level === 'FIX' ? 0 : 1) - (b.level === 'FIX' ? 0 : 1) }).slice(0, 40).map(function (q) { return h('div', { class: 'ws-issue ' + (q.level === 'FIX' ? 'bad' : 'warn') }, h('div', { class: 'ws-it' }, h('div', { class: 'ws-ih' }, h('b', null, q.where)), h('div', { class: 'ws-id muted' }, q.msg))) }));
+    return h('div', { class: 'ws-issues' }, list.slice().sort(function (a, b) { return (I.under(a) ? 0 : 1) - (I.under(b) ? 0 : 1) }).slice(0, 40).map(function (q) { return h('div', { class: 'ws-issue ' + (I.under(q) ? 'bad' : 'warn') }, h('div', { class: 'ws-it' }, h('div', { class: 'ws-ih' }, h('b', null, q.where)), h('div', { class: 'ws-id muted' }, q.msg))) }));
   }
   V.formPage = function (U, P) {
     var h = U.h, icon = U.icon, d = I.data(P), G = I.groups(P); var tw = U.twin(), ti = tw && tw.ink;
@@ -65,13 +65,31 @@
       BUSY[g.id] ? h('div', null, h('div', { class: 'muted', style: { margin: '10px 0' } }, BUSY[g.id]), h('div', { class: 'progress' }, h('i', { style: { width: '65%' } }))) : h('div', { class: 'ink-steps' },
         step(1, 'Copy the prompt', 'One prompt holds everything: the rules, the lists, your library and the words with their times.', h('button', { class: 'btn' + (!waiting && !need_ && s.done < s.all ? ' primary' : ''), onclick: function () { V.copy(U, P, g) } }, icon('copy'), 'Copy prompt ' + g.id)),
         step(2, 'Paste the reply', 'The app plays the form, looks at every shot and tells you what is wrong.', h('button', { class: 'btn' + (waiting ? ' primary' : ''), onclick: function () { V.paste(U, P, g) } }, icon('paste'), 'Paste reply ' + g.id)),
-        f && f.problems ? step(3, need_ ? 'Repair what the checks found' : 'Checked', need_ ? 'The repair prompt holds the form and the list below.' : s.looks ? plural(s.looks, 'thing') + ' worth a look, nothing broken.' : 'Nothing to repair.', h('button', { class: 'btn' + (need_ ? ' primary' : ''), onclick: function () { V.copy(U, P, g, true) } }, icon('copy'), 'Copy repair prompt')) : null),
+        f && f.problems ? step(3, need_ ? 'Repair what is below your minimum' : 'Checked: good enough', need_ ? 'The repair prompt holds the form and the list below.' : s.looks ? plural(s.looks, 'hint') + ', nothing below your minimum.' : 'Nothing to repair.', h('button', { class: 'btn' + (need_ ? ' primary' : ''), onclick: function () { V.copy(U, P, g, true) } }, icon('copy'), 'Copy repair prompt')) : null),
       f && f.problems && !BUSY[g.id] ? h('div', null, note, h('div', { class: 'ws-k', style: { margin: '12px 0 6px' } }, h('span', null, 'What the checks found')), problems(U, f.problems)) : null,
       f && f.reused && f.reused.length ? h('div', { class: 't-ok', style: { fontSize: '12.5px', marginTop: '8px' } }, 'Reused from your library: ' + f.reused.join(', ') + '.') : null);
     var done = I.ready(P);
     return h('div', { class: 'page fit' }, U.pageHead(3, 'The film form', 'The model fills in who, where, what and which camera. The app draws it.', h('button', { class: 'btn', onclick: function () { V.library(U, P) } }, 'Library')),
       h('div', { class: 'cols fitcols fill ink-cols' }, h('div', { class: 'panel scrollbox', 'data-keep': 'inkrows' }, h('div', { class: 'ws-k', style: { marginBottom: '8px' } }, h('span', null, plural(G.length, 'prompt') + ' for ' + plural(U.parts().length, 'part'))), rows), h('div', { class: 'scrollbox', 'data-keep': 'inkbox' }, box)),
       U.nextBar({ label: 'Script & audio', go: 'audio' }, done ? { label: 'Next: Check the pictures', go: 'pick' } : { label: 'Next: Check the pictures', go: 'pick' }));
+  };
+
+  /* ---------- the last look before the MP4: is the film at least as good as my minimum? ---------- */
+  V.gate = function (U, P, close) {
+    var h = U.h, box = h('div', { class: 'fieldgroup ink-gate' }), pid = P.id;
+    function show() {
+      box.textContent = ''; box.appendChild(h('div', { class: 'muted' }, 'Checking the film against your minimum quality…')); box.appendChild(h('div', { class: 'progress' }, h('i', { style: { width: '55%' } })));
+      I.gate(P).then(function (g) {
+        box.textContent = ''; if (!g.list.length) { box.appendChild(h('div', { class: 't-ok' }, 'Checked: this film reaches your minimum quality.')); return }
+        box.appendChild(h('b', { class: 't-warn' }, plural(g.list.length, 'thing') + ' below your minimum'));
+        box.appendChild(h('ul', { class: 'muted', style: { margin: '6px 0 10px', paddingLeft: '18px', maxHeight: '150px', overflow: 'auto' } }, g.list.slice(0, 12).map(function (q) { return h('li', null, q.msg) }), g.list.length > 12 ? h('li', null, 'Showing 12 of ' + g.list.length) : null));
+        var b = h('button', { class: 'btn primary', onclick: function () { b.disabled = true; b.textContent = 'Repairing…'; I.liftAll(P).then(function (r) { if (!r.done) { b.textContent = 'Nothing more to repair here'; U.toast('The app cannot repair these by itself. Open the film form and copy the repair prompt.', 'warn', 9000); return } return U.save(true).then(function () { U.toast('The app improved ' + plural(r.done, 'scene') + '.' + (r.left.length ? ' ' + plural(r.left.length, 'thing') + ' left.' : ' The film reaches your minimum now.') + ' Undo is on the film form.', 'ok', 8000); if (U.current() === pid) U.render(); show() }) }).catch(bad) } }, 'Let the app repair it');
+        box.appendChild(h('div', { class: 'row', style: { gap: '8px' } }, b, h('button', { class: 'btn', onclick: function () { close(); U.go(pid + '/prompts') } }, 'Open the film form')));
+        box.appendChild(h('div', { class: 'muted', style: { fontSize: '12px', marginTop: '8px' } }, 'You can still make the video as it is.'));
+      }).catch(bad);
+    }
+    function bad(e) { box.textContent = ''; box.appendChild(h('div', { class: 't-bad' }, 'The quality check could not run: ' + (e && e.message || e) + ' The video can still be made.')) }
+    show(); return box;
   };
 
   /* ---------- page 4: one picture of every shot ---------- */

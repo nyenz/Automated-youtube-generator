@@ -1,0 +1,268 @@
+{
+ "title": "She walks in",
+ "stage": "wide",
+ "people": {
+  "clara": {
+   "as": "Young woman",
+   "part": "she comes to meet him",
+   "look": {
+    "age": 29,
+    "height": 1.69,
+    "hair": "long",
+    "hairColour": "#3a2017",
+    "outfit": "dress",
+    "top": "#8e2a33",
+    "bottom": "#8e2a33",
+    "shoes": "#2b1712",
+    "lipstick": 0.85,
+    "eyes": "hazel",
+    "skin": "olive"
+   }
+  },
+  "daniel": {
+   "as": "Strong man",
+   "part": "he waits for her",
+   "look": {
+    "age": 33,
+    "muscle": 0,
+    "weight": 0,
+    "height": 1.8,
+    "hair": "crop",
+    "hairColour": "black",
+    "outfit": "jacket",
+    "top": "#27384f",
+    "stubble": 0.5,
+    "skin": "tan"
+   }
+  },
+  "guest": {
+   "as": "Old man",
+   "part": "another guest",
+   "look": {
+    "age": 62,
+    "weight": 0.8,
+    "hair": "receding",
+    "hairColour": "grey",
+    "outfit": "jacket",
+    "top": "#5b4636",
+    "skin": "fair",
+    "glasses": true
+   }
+  },
+  "ella": {
+   "as": "Slim woman",
+   "part": "another guest",
+   "look": {
+    "age": 38,
+    "hair": "bob",
+    "hairColour": "blond",
+    "outfit": "tshirt",
+    "top": "mustard",
+    "bottom": "charcoal",
+    "skin": "fair"
+   }
+  },
+  "omar": {
+   "as": "Tall man",
+   "part": "another guest",
+   "look": {
+    "age": 44,
+    "height": 1.84,
+    "weight": 0.3,
+    "hair": "crop",
+    "hairColour": "black",
+    "beard": "beard",
+    "outfit": "jacket",
+    "top": "cream",
+    "bottom": "charcoal",
+    "skin": "brown"
+   }
+  }
+ },
+ "scenes": [
+  {
+   "place": "restaurant",
+   "len": 22.8,
+   "mood": "warm",
+   "ink": "grow",
+   "why": "Clara opens the door, looks round among the guests, sees Daniel only when he waves, and walks to him",
+   "cast": [
+    {
+     "who": "clara",
+     "at": [
+      0,
+      2.2
+     ],
+     "enter": 1.1,
+     "do": [
+      {
+       "at": 7.3,
+       "find": "daniel",
+       "found": "happy"
+      }
+     ]
+    },
+    {
+     "who": "daniel",
+     "at": [
+      3.64,
+      4.6
+     ],
+     "start": "sit",
+     "seat": "right chair",
+     "look": "down"
+    },
+    {
+     "who": "guest",
+     "at": [
+      -3.62,
+      2.3
+     ],
+     "start": "sit",
+     "seat": "chair",
+     "look": "down"
+    },
+    {
+     "who": "ella",
+     "at": [
+      -3.92,
+      5.4
+     ],
+     "start": "sit",
+     "seat": "chair",
+     "look": "omar",
+     "do": [
+      {
+       "at": 2,
+       "say": 3
+      },
+      {
+       "at": 9,
+       "say": 3
+      },
+      {
+       "at": 16,
+       "feel": "happy",
+       "much": 0.5
+      }
+     ]
+    },
+    {
+     "who": "omar",
+     "at": [
+      -2.48,
+      5.4
+     ],
+     "start": "sit",
+     "seat": "chair",
+     "look": "ella",
+     "do": [
+      {
+       "at": 6,
+       "say": 2.4
+      },
+      {
+       "at": 13,
+       "say": 3
+      }
+     ]
+    }
+   ],
+   "shots": "auto"
+  },
+  {
+   "place": "restaurant",
+   "len": 21.4,
+   "mood": "warm",
+   "why": "Daniel stands up, pulls out her chair, pushes it in while she sits down, and sits down again himself",
+   "cast": [
+    {
+     "who": "clara",
+     "at": "same"
+    },
+    {
+     "who": "daniel",
+     "at": "same",
+     "do": [
+      {
+       "at": 0.1,
+       "seats": "clara"
+      },
+      {
+       "at": 12.0,
+       "sit": "own"
+      }
+     ]
+    },
+    {
+     "who": "guest",
+     "at": "same"
+    },
+    {
+     "who": "ella",
+     "at": "same"
+    },
+    {
+     "who": "omar",
+     "at": "same"
+    }
+   ],
+   "shots": "auto"
+  },
+  {
+   "place": "restaurant",
+   "len": 15.6,
+   "mood": "warm",
+   "why": "Evening. They talk and laugh",
+   "cast": [
+    {
+     "who": "clara",
+     "at": "same",
+     "do": [
+      {
+       "at": 6.2,
+       "feel": "laugh",
+       "much": 0.6
+      },
+      {
+       "at": 8.2,
+       "say": 2.2,
+       "feel": "happy",
+       "much": 0.7
+      }
+     ]
+    },
+    {
+     "who": "daniel",
+     "at": "same",
+     "do": [
+      {
+       "at": 2.5,
+       "say": 3.4
+      },
+      {
+       "at": 9.4,
+       "feel": "happy",
+       "much": 0.6
+      }
+     ]
+    },
+    {
+     "who": "guest",
+     "at": "same"
+    },
+    {
+     "who": "ella",
+     "at": "same"
+    },
+    {
+     "who": "omar",
+     "at": "same"
+    }
+   ],
+   "shots": "auto",
+   "time": "evening",
+   "out": "ink"
+  }
+ ]
+}

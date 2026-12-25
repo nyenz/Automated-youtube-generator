@@ -3518,7 +3518,7 @@
           v ? h('button', { class: 'btn' + (fresh ? ' primary' : ''), onclick: function () { download(v.name, v.blob); toast('Downloading ' + v.name + '.', 'ok'); close() } }, icon('download'), fresh ? 'Download' : 'Download the old one') : null,
           fresh ? null : h('button', { class: 'btn primary', disabled: VJOB ? true : null, onclick: make }, icon('film'), v ? 'Make the new one' : 'Make and download')));
     }
-    close = modal({ title: 'Download video · ' + (P.name || ''), body: h('div', null, row('full', 'Full quality'), row('small', 'Small, for a chat'), VJOB ? h('div', { class: 't-warn', style: { fontSize: '12.5px' } }, 'One video is being made now. Wait for it, or press Stop on the page.') : h('div', { class: 'muted', style: { fontSize: '12.5px' } }, 'You can move between stages while it is made. Keep the app open and on screen: a hidden window works much slower.')), actions: [] });
+    close = modal({ title: 'Download video · ' + (P.name || ''), body: h('div', null, inkOn() && window.INK.ready(P) && !VJOB ? window.INKUI.gate(UI, P, function () { close() }) : null, row('full', 'Full quality'), row('small', 'Small, for a chat'), VJOB ? h('div', { class: 't-warn', style: { fontSize: '12.5px' } }, 'One video is being made now. Wait for it, or press Stop on the page.') : h('div', { class: 'muted', style: { fontSize: '12.5px' } }, 'You can move between stages while it is made. Keep the app open and on screen: a hidden window works much slower.')), actions: [] });
   }
   function makeVideo(kind) {
     if (VJOB) { toast('A video is already being made. Wait for it, or press Stop.', 'warn'); return false }

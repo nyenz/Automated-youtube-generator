@@ -2,6 +2,15 @@
 
 What good film makers do, in plain words, and where the app does it. **M** = the machine does it by itself or checks it. **D** = the director (the model) decides it in the form.
 
+## 0. The floor: the least that is good enough
+The restaurant film of 25 December 2026 is the minimum. Better is welcome, worse is not.
+1. **The machine repairs first.** Weak camera cuts, a lamp or sun of its own, a missing look, a person who jumps between scenes: the app changes these by itself.
+2. **What is left is "below your minimum".** It goes into the repair prompt as a must, not as a hint.
+3. **Before the MP4 the whole film is checked once more.** What is still too weak is shown there.
+4. **No update may fall below it.** A test plays the restaurant film and measures light, dust, shot lengths and shot sizes.
+
+No picture stays longer than 7.5 s (9 s when the form asks for it). Nobody turns on the spot before a walk.
+
 ## 1. What matters most in a cut
 Walter Murch's order, by weight: emotion 51, story 23, rhythm 10, where the eye is 7, the flat picture 5, the room 4. So: when two rules fight, the one that carries the feeling wins. [1][2]
 

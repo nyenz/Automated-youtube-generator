@@ -89,6 +89,45 @@
     }) });
   };
 
+  /* ---------- the floor: the least that is good enough (set 25 Dec 2026 by the restaurant film) ----------
+     1 what the machine can repair for certain, it repairs by itself   2 what is left must be repaired by the model   3 the film is checked once more before the MP4 is made */
+  var HINT = /does nothing in this scene|parts is a lot|More than 7 people|stretched to fit|library already has|keeps going until|came with the new version/;
+  I.under = function (q) { return q.level === 'FIX' || (q.level === 'LOOK' && !HINT.test(q.msg)) };
+  function sceneAt(story, where) { var m = /scene (\d+)/.exec(where || ''), s = m && story.scenes[+m[1] - 1]; return s ? { s: s, part: s.part, k: story.scenes.filter(function (x) { return x.part === s.part }).indexOf(s) } : null }
+  function counts(r) { var o = { all: 0 }; r.problems.forEach(function (q) { if (!I.under(q)) return; var a = sceneAt(r.story, q.where), k = a ? a.part + ':' + a.k : 'film'; o[k] = (o[k] || 0) + 1; o.all++ }); return o }
+  /* P2 = the video with the new scenes in it (a copy). gentle: my own wish for the camera is never changed */
+  I.lift = function (P2, ids, gentle) {
+    function round(r, n, done) {
+      var c0 = counts(r); if (!r.ok || !c0.all || n > 2) return Promise.resolve({ res: r, done: done });
+      var was = P2.ink.scenes, now = clone(was), hit = {};
+      function own(q) { return Array.isArray(q.shots) && q.shots.length }
+      r.problems.forEach(function (q) {
+        if (!I.under(q)) return; var a = sceneAt(r.story, q.where), S = a && now[a.part] && now[a.part][a.k], m, c, k = S && a.s.len ? (+S.len || 4) / a.s.len : 1;
+        if (!a) { if (!gentle && /same size/.test(q.msg)) ids.forEach(function (id) { (now[id] || []).forEach(function (s, i) { if (own(s)) { s.shots = 'auto'; hit[id + ':' + i] = 1 } }) }); return }
+        if (!S) return; var key = a.part + ':' + a.k, who = function (n) { return (S.cast || []).filter(function (x) { return x.who === n })[0] };
+        if (/light comes from another side/.test(q.msg) && own(S)) { S.shots.forEach(function (h) { delete h.sun }); hit[key] = 1 }
+        else if (/shot \d+/.test(q.where)) { if (!gentle && own(S)) { S.shots = 'auto'; hit[key] = 1 } }
+        else if ((m = /Let (.+) look: \{ "at": ([\d.]+), "look": "(.+)" \}/.exec(q.msg)) && (c = who(m[1]))) { c['do'] = (c['do'] || []).concat([{ at: +(m[2] * k).toFixed(2), look: m[3] }]).sort(function (x, y) { return (+x.at || 0) - (+y.at || 0) }); hit[key] = 1 }
+        else if ((m = /^(.+) ended the scene before at/.exec(q.msg)) && (c = who(m[1]))) { c.at = 'same'; hit[key] = 1 }
+      });
+      if (!Object.keys(hit).length) return Promise.resolve({ res: r, done: done });
+      P2.ink.scenes = now;
+      return I.test(P2, ids, false).then(function (r1) {
+        var c1 = r1.ok ? counts(r1) : null, back = 0;
+        if (!c1) { P2.ink.scenes = was; return { res: r, done: done } }
+        /* a scene that did not get better goes back to how it was */
+        Object.keys(hit).forEach(function (key) { if ((c1[key] || 0) >= (c0[key] || 0) && c0[key]) { var x = key.split(':'); now[x[0]][+x[1]] = clone(was[x[0]][+x[1]]); delete hit[key]; back++ } });
+        return (back ? I.test(P2, ids, false) : Promise.resolve(r1)).then(function (r2) { if (!r2.ok || counts(r2).all >= c0.all) { P2.ink.scenes = was; return { res: r, done: done } } return round(r2, n + 1, done + Object.keys(hit).length) });
+      });
+    }
+    return I.test(P2, ids, false).then(function (r) { return round(r, 1, 0) });
+  };
+  I.copyFor = function (P, next) { return Object.assign({}, P, { ink: Object.assign({}, I.data(P), next || {}) }) };
+  /* the whole film against the floor, before the MP4 */
+  var GATE = {};
+  I.gate = function (P) { var d = I.data(P), ids = window.AUDIO.plan(P).parts.map(function (p) { return p.id }).filter(function (id) { return d.scenes[id] && d.scenes[id].length }), key = hash(JSON.stringify([P.id, d.people, d.props, d.places, d.scenes, P.format, window.APP_VERSION, P.timing && P.timing.words && P.timing.words.length])); if (GATE.key === key) return Promise.resolve(GATE.v); return I.test(P, ids, false).then(function (r) { GATE = { key: key, v: { ids: ids, ok: r.ok, list: r.problems.filter(I.under) } }; return GATE.v }) };
+  I.liftAll = function (P) { var d = I.data(P), P2 = I.copyFor(P, { scenes: clone(d.scenes) }); return I.gate(P).then(function (g) { return I.lift(P2, g.ids) }).then(function (r) { if (r.done) { d.old.push({ at: Date.now(), g: 'the app\'s own repair', was: clone({ people: d.people, props: d.props, places: d.places, scenes: d.scenes, fromLib: d.fromLib || {} }) }); d.old = d.old.slice(-6); d.scenes = P2.ink.scenes; d.at = Date.now() } return { done: r.done, left: r.res.problems.filter(I.under) } }) };
+
   /* ---------- the library: people, things, places that passed the checks. It belongs to the app, not to one video ---------- */
   var LIB = null; I.KINDS = ['people', 'props', 'places'];
   I.lib = function () { if (LIB) return Promise.resolve(LIB); return window.STORE.setting('inkLibrary').then(function (l) { LIB = l && typeof l === 'object' ? l : {}; I.KINDS.forEach(function (k) { LIB[k] = Array.isArray(LIB[k]) ? LIB[k] : [] }); return LIB }) };
@@ -122,7 +161,7 @@
   /* ---------- the parts are shared out: one prompt for about 6 parts ---------- */
   I.PER = 6;
   I.groups = function (P) { var parts = window.AUDIO.plan(P).parts, out = [], n = Math.max(1, Math.ceil(parts.length / I.PER)); for (var i = 0; i < n; i++) { var a = Math.round(i * parts.length / n), b = Math.round((i + 1) * parts.length / n), id = 'K' + (i < 9 ? '0' : '') + (i + 1); out.push({ id: id, parts: parts.slice(a, b) }) } return out };
-  I.groupState = function (P, g) { var d = I.data(P), done = g.parts.filter(function (p) { return d.scenes[p.id] && d.scenes[p.id].length }).length, f = d.forms[g.id]; return { done: done, all: g.parts.length, fixes: f && f.problems ? f.problems.filter(function (q) { return q.level === 'FIX' }).length : 0, looks: f && f.problems ? f.problems.filter(function (q) { return q.level === 'LOOK' }).length : 0, form: f || null } };
+  I.groupState = function (P, g) { var d = I.data(P), done = g.parts.filter(function (p) { return d.scenes[p.id] && d.scenes[p.id].length }).length, f = d.forms[g.id]; return { done: done, all: g.parts.length, fixes: f && f.problems ? f.problems.filter(I.under).length : 0, looks: f && f.problems ? f.problems.filter(function (q) { return !I.under(q) }).length : 0, form: f || null } };
   I.ready = function (P) { var d = I.data(P), parts = window.AUDIO.plan(P).parts; return parts.length > 0 && parts.every(function (p) { return d.scenes[p.id] && d.scenes[p.id].length }) };
 
   /* ---------- ready recipes: whole scenes that pass every check. The model copies the shape and changes the story ---------- */
@@ -177,7 +216,7 @@
   };
   I.fixPrompt = function (P, g, form, problems, note, ids) {
     var d = I.data(P), sc = []; (ids || g.parts.map(function (p) { return p.id })).forEach(function (id) { (d.scenes[id] || []).forEach(function (s) { sc.push(Object.assign({ part: id }, s)) }) }); var parts = window.AUDIO.plan(P).parts.filter(function (p) { return !ids || ids.indexOf(p.id) >= 0 }).filter(function (p) { return g.parts.some(function (q) { return q.id === p.id }) });
-    var F = problems.filter(function (q) { return q.level === 'FIX' }), K = problems.filter(function (q) { return q.level === 'LOOK' }), cur = form || { people: d.people, props: d.props, places: d.places, scenes: sc };
+    var F = problems.filter(I.under), K = problems.filter(function (q) { return !I.under(q) }), cur = form || { people: d.people, props: d.props, places: d.places, scenes: sc };
     return 'PROMPT ' + g.id + ' · REPAIR · LIVING INK FILM FORM\n\nBelow is a filled-in film form and what the checks found. Repair it: change as little as possible and keep everything that works.\n\n' + I.HOW + '\n' + I.RULES + '\n' + (F.length ? 'MUST BE FIXED\n' + F.map(function (q, i) { return (i + 1) + '. ' + q.where + ': ' + q.msg }).join('\n') + '\n\n' : '') + (K.length ? 'WORTH A LOOK\n' + K.slice(0, 12).map(function (q) { return '- ' + q.where + ': ' + q.msg }).join('\n') + '\n\n' : '') + (note ? 'WHAT I WANT CHANGED (most important)\n' + note + '\n\n' : '') +
       'THE VOICE\n' + parts.map(function (p) { return 'PART ' + p.id + ' · ' + (p.end - p.start).toFixed(1) + ' seconds: ' + wordsOf(P, p) }).join('\n') + '\n\nTHE FORM NOW\n```json\n' + JSON.stringify(cur) + '\n```\n\nYOUR ANSWER\nONE ```json code block and nothing else: {"REPLY": "' + g.id + '", "people": {...}, "props": {...}, "places": {...}, "scenes": [all scenes of ' + (parts.length === 1 ? 'part ' + parts[0].id : 'parts ' + parts.map(function (p) { return p.id }).join(', ')) + ', complete]}. Valid JSON, no comments, no "...". Never ask a question.';
   };
