@@ -990,3 +990,13 @@ table.sheet td > div + div { margin-top: 3px; }
 .shoe-row { gap: 10px; } .shoe-row > b { min-width: 72px; font-size: 13px; }
 .shoe-row .chip.on, .takes-mix .chip.on { border-color: var(--accent); color: var(--ink); background: rgba(200,32,43,.18); }
 .dz-chips .chip, .takes .chip { align-items: center; line-height: 1; padding-top: 0; padding-bottom: 0; }
+
+/* AI sound makers */
+.ai-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; }
+.ai-card { appearance: none; text-align: left; display: flex; flex-direction: column; gap: 6px; padding: 11px 12px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--glass); color: var(--ink-2); font: 400 12px/1.4 var(--f-sans); cursor: pointer; transition: border-color .2s, box-shadow .2s, background .2s; }
+.ai-card:hover { border-color: var(--accent); } .ai-card:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(200,32,43,.25); }
+.ai-card.on { border-color: var(--accent); background: rgba(200,32,43,.13); box-shadow: 0 4px 16px rgba(200,32,43,.2); }
+.ai-n { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; } .ai-n b { color: var(--ink); font-size: 13px; } .ai-n span { font-size: 11px; white-space: nowrap; }
+.ai-law { font-size: 11px; } .ai-words { width: 100%; height: auto; min-height: 84px; resize: none; line-height: 1.45; padding: 9px 11px; }
+.ai-foot { margin-top: 12px; display: grid; gap: 10px; } .ai-msg { font-size: 12.5px; }
+.ai-more { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; } .ai-more summary { cursor: pointer; font-size: 12.5px; color: var(--ink-2); list-style: none; } .ai-more summary::before { content: '+'; display: inline-block; width: 16px; } .ai-more[open] summary::before { content: '\2212'; }

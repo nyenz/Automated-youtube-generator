@@ -291,4 +291,23 @@ the overlap and 6 s after. Ducking under speech, fade in and fade out work on to
 - AI: copy the words, paste them in a sound maker, add its file. The words ask for separate dry takes without echo.
 - Files are kept for all videos, also in the backup folder. Remove has Undo. If a file is missing, Code is used and a warning is shown.
 
-**AI models looked up on 25 Dec 2026.** Stable Audio 3 Small SFX: runs on a laptop without a graphics card, free under 1 million dollars a year. MOSS-SoundEffect v2: Apache 2.0, larger. Woosh (Sony): open, not for paid videos. HunyuanVideo-Foley: watches the film and makes synced sound, needs a strong NVIDIA card. None of them is built into the app yet: their files can be added as the AI version.
+**AI models looked up on 25 Dec 2026.** Stable Audio 3 Small SFX: runs on a laptop without a graphics card, free under 1 million dollars a year. MOSS-SoundEffect v2: Apache 2.0, larger. Woosh (Sony): open, not for paid videos. HunyuanVideo-Foley: watches the film and makes synced sound, needs a strong NVIDIA card. All four are built into the app: see part G.
+
+## Part G · AI sound makers inside the app (2026-12-25)
+
+`studio/soundai.js` holds every AI sound maker; I choose which one, and each makes its own version of a sound, so all can be compared, mixed or switched for the whole video.
+
+| Model | Where it runs | Paid videos |
+|---|---|---|
+| Stable Audio 3 Small SFX | on this computer, in the browser (`app/sfx-worker.js`, `vendor/sound-ai/`). About 500 MB, downloaded once, then no internet needed. Graphics chip first; if that fails, the processor | yes, under 1 million dollars a year, after a free registration at stability.ai/community-license. Powered by Stability AI |
+| Stable Audio 3 online | its free page on Hugging Face | the same |
+| MOSS SoundEffect 2 | its free page | yes (Apache 2.0) |
+| Woosh (Sony) | a free page of somebody else | no: the app warns on the Sound page and before the MP4 |
+| Hunyuan Foley | its free page; gets 8 silent seconds of the film (Living Ink only) | its own licence, not for the EU, the UK and South Korea |
+
+- Online places can be busy, asleep or gone. The app then says what happened and what to do; nothing is lost, and the version in use stays.
+- A free Hugging Face key (Settings) gives more turns. It stays in the browser and goes only to the places that need it.
+- "Make the missing sounds" lets the chosen AI make every sound without its version, one after the other. Stop keeps what is made.
+- Short words work best: what, how, on what, close and dry, no music, no voices (`SOUNDAI.words`). The app cuts, times, places and puts it in the room.
+- The service worker keeps the model when the app is updated (`nyenz-models-v1`).
+- Test: `tools/studio-check/soundai.js [model folder]`; with `- live` it asks the real online places.
