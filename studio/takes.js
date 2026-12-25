@@ -4,11 +4,12 @@
 (function () {
   'use strict';
   var T = {}; window.TAKES = T; var KEY = 'soundTakes', IDX = null, SEG = {};
-  T.WAYS = { code: { label: 'Code', tip: 'Made by the sound engine of the app. Full control over every layer' }, real: { label: 'Real', tip: 'A recording of the real thing' }, ai: { label: 'AI', tip: 'Made by an AI sound maker from words' }, mine: { label: 'Mine', tip: 'Your own file' } };
+  T.WAYS = { code: { label: 'Code', tip: 'Made by the sound engine of the app. Full control over every layer' }, real: { label: 'Real', tip: 'A recording of the real thing' }, sa3: { label: 'Stable Audio', tip: 'Made by Stable Audio 3 on this computer' }, sa3net: { label: 'Stable Audio online', tip: 'Made by Stable Audio 3 on its free page' }, moss: { label: 'MOSS', tip: 'Made by MOSS SoundEffect 2' }, woosh: { label: 'Woosh', tip: 'Made by Woosh (Sony). Not for paid videos' }, hunyuan: { label: 'Hunyuan', tip: 'Made by Hunyuan Foley, which watched the film' }, ai: { label: 'AI file', tip: 'A file from another AI sound maker' }, mine: { label: 'Mine', tip: 'Your own file' } };
+  T.ORDER = ['real', 'sa3', 'sa3net', 'moss', 'woosh', 'hunyuan', 'ai', 'mine'];
   T.load = function () { if (IDX) return Promise.resolve(IDX); return window.STORE.setting(KEY).then(function (x) { IDX = x && typeof x === 'object' && !Array.isArray(x) ? x : {}; return IDX }).catch(function () { return (IDX = {}) }) };
   function keep() { return window.STORE.setting(KEY, IDX).then(function () { if (window.STORE.saveRoot) return Promise.resolve(window.STORE.saveRoot('sound-versions.json', new Blob([JSON.stringify(IDX)], { type: 'application/json' }))).catch(function () { }) }) }
   T.files = function (id, way) { return IDX && IDX[id] && IDX[id][way] || [] };
-  T.ways = function (id) { return ['code'].concat(['real', 'ai', 'mine'].filter(function (w) { return T.files(id, w).length })) };
+  T.ways = function (id) { return ['code'].concat(T.ORDER.filter(function (w) { return T.files(id, w).length })) };
 
   /* ---------- a long recording holds many single sounds (ten steps in a row): cut it into the single ones ---------- */
   T.cut = function (buf, longest) {
@@ -29,7 +30,7 @@
   function mono(buf, a, b) {
     var sr = buf.sampleRate, i0 = Math.floor(a * sr), n = Math.max(1, Math.min(buf.length, Math.floor(b * sr)) - i0), o = new Float32Array(n), c, i, pk = 0; for (c = 0; c < buf.numberOfChannels; c++) { var x = buf.getChannelData(c); for (i = 0; i < n; i++) o[i] += x[i0 + i] / buf.numberOfChannels }
     var m = 0; for (i = 0; i < n; i++) m += o[i]; m /= n; var fi = Math.min(n, Math.round(sr * .0015)), fo = Math.min(n, Math.round(sr * Math.min(.06, (b - a) * .2)));
-    for (i = 0; i < n; i++) o[i] -= m; for (i = 0; i < fi; i++) o[i] *= i / fi; for (i = 0; i < fo; i++) o[n - 1 - i] *= i / fo; for (i = 0; i < n; i++) pk = Math.max(pk, Math.abs(o[i])); return { d: o, pk: pk, sr: sr };
+    for (i = 0; i < n; i++) o[i] -= m; for (i = 0; i < fi; i++) o[i] *= i / fi; for (i = 0; i < fo; i++) o[n - 1 - i] *= i / fo; for (i = 0; i < n; i++) pk = Math.max(pk, Math.abs(o[i])); var at = 0; while (at < n && Math.abs(o[at]) < pk * .5) at++; return { d: o, pk: pk, sr: sr, at: Math.min(.09, at / sr) };      // at: where the knock itself is, so it lands exactly on the foot
   }
   /* add one file as a version. many: it holds single sounds (steps, clicks); otherwise it is one sound or a background */
   T.add = function (id, way, blob, info, kind) {
@@ -52,6 +53,8 @@
   T.choice = function (Dz, id) { var c = Dz.ways && Dz.ways[id], have = T.ways(id), std = Dz.wayAll && have.indexOf(Dz.wayAll) >= 0 ? Dz.wayAll : 'code'; if (!c) return { a: std, b: null, mix: .5 }; var a = have.indexOf(c.a) >= 0 ? c.a : std, b = c.b && c.b !== a && have.indexOf(c.b) >= 0 ? c.b : null; return { a: a, b: b, mix: c.mix == null ? .5 : +c.mix } };
   T.sig = function (Dz, id) { var c = T.choice(Dz, id); if (c.a === 'code' && !c.b) return ''; return JSON.stringify([c.a, c.b, c.b ? c.mix : 0, T.files(id, c.a).map(function (f) { return f.key }), c.b ? T.files(id, c.b).map(function (f) { return f.key }) : 0]) };
   T.banks = function (id, c) { return Promise.all([T.bank(id, c.a), c.b ? T.bank(id, c.b) : null]).then(function (r) { if (!r[0] && !r[1]) return null; return { a: r[0], b: r[1], two: !!c.b, mix: c.b ? c.mix : 0 } }) };
+  /* Woosh may not be used in paid videos: say so where the video is made */
+  T.unpaid = function (Dz) { var o = {}; (Dz.moments || []).forEach(function (m) { var c = T.choice(Dz, m.design); if (c.a === 'woosh' || c.b === 'woosh') o[m.design] = 1 }); return Object.keys(o) };
   T.credits = function (Dz) { var o = {}; (Dz.moments || []).forEach(function (m) { var c = T.choice(Dz, m.design); [c.a, c.b].forEach(function (w) { if (w && w !== 'code') T.files(m.design, w).forEach(function (f) { if (f.credit) o[f.credit] = 1 }) }) }); return Object.keys(o) };
 
   /* ---------- the words for an AI sound maker (ChatGPT, Stable Audio, any other) ---------- */

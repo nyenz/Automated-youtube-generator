@@ -1,0 +1,3 @@
+Runs Stable Audio 3 Small SFX inside the browser, on the own computer (app/sfx-worker.js).
+- onnxruntime-web 1.31.1 (MIT) and @huggingface/tokenizers 0.3.0 (Apache-2.0), copied unchanged.
+- The model itself (about 466 MB) is not in this repository. The app downloads it once from huggingface.co/emojiiii98/magekit-stable-audio-3-small-sfx-q4-onnx and keeps it in the browser. **Powered by Stability AI.** Stability AI Community License: free under 1 million US dollars a year; commercial use needs a free registration at stability.ai/community-license. The text part (T5Gemma) is under the Gemma Terms of Use.
