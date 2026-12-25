@@ -278,3 +278,17 @@ the overlap and 6 s after. Ducking under speech, fade in and fade out work on to
 **What others do (looked up 25 Dec 2026):** OpenAI's new sound generator makes finished clips from words (paid plans, no editing of single layers). text-to-sfx-gen (MIT) lets an agent write physics code and learned the same lesson: right physics still sounds too smooth until it is measured against a recording. The Sound Design Toolkit and garjan have strong physical models but are GPL, so their code is not copied here.
 
 **A bug found on the way:** a design could be silent the first time it was built (a filter value was set too late). Fixed; `tools/studio-check/foley.js` builds every sound for the first time and fails if one is silent.
+
+## Part F · Shoes, pace and versions (2026-12-25)
+
+**Shoes.** Every person who walks has shoes: flat shoes, high heels, sneakers, boots or bare feet. The form says it ("look": {"shoe": "heels"}), and the choice on the Sound page wins. The floor gives the body of a step, the shoe gives its edge. Heels: a small bright tip, then a light tap 0.13 s later. Sneakers: a dull rubber pat without a click. Boots: deeper, longer, heavier. Bare feet: a padded slap.
+
+**Pace.** The time between two steps tells the pace: over 0.74 s slowly, under 0.43 s fast, under 0.3 s running. Slowly = the foot rolls longer and lands softer. Fast = heel and ball come together and land harder. Clicks, grit and scuffs come and go from step to step; before this they were the same every time, and that sounded monotonous.
+
+**Versions of one sound (`studio/takes.js`).** Each sound can come from Code, Real (a recording), AI (any sound maker) or Mine (own file). They stand side by side: hear, Compare, use one, or Mix two. "Use for every sound" switches the whole video; a sound without that version stays on Code and the app says so. A version gives only the raw sound. The app still decides when, how hard, how near and in which room.
+- A recording with many steps is cut into single steps by itself. No take plays twice in a row.
+- Real recordings: search Freesound inside the app (only CC0, needs the free key in Settings) or add a file.
+- AI: copy the words, paste them in a sound maker, add its file. The words ask for separate dry takes without echo.
+- Files are kept for all videos, also in the backup folder. Remove has Undo. If a file is missing, Code is used and a warning is shown.
+
+**AI models looked up on 25 Dec 2026.** Stable Audio 3 Small SFX: runs on a laptop without a graphics card, free under 1 million dollars a year. MOSS-SoundEffect v2: Apache 2.0, larger. Woosh (Sony): open, not for paid videos. HunyuanVideo-Foley: watches the film and makes synced sound, needs a strong NVIDIA card. None of them is built into the app yet: their files can be added as the AI version.

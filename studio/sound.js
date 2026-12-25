@@ -149,7 +149,7 @@
     });
   };
   /* Living Ink: what the film itself reports (steps, doors, chairs, cuts) */
-  SD.filmNote = function (P) { var I = window.INK, S = SD.cfg(P); if (!I || !I.on(P) || !window.FOLEY || (S.design && S.design.foley && S.design.foley.on === false)) return ''; return window.FOLEY.tell(I.heard(P)) };
+  SD.filmNote = function (P) { var I = window.INK, S = SD.cfg(P); if (!I || !I.on(P) || !window.FOLEY || (S.design && S.design.foley && S.design.foley.on === false)) return ''; return window.FOLEY.tell(I.heard(P), I.shoes(P)) };
   SD.cuePrompt = function (P) {
     var plan = window.GK.plan(P), W = (P.timing && P.timing.words) || [];
     return 'PROMPT S5 \u00B7 SOUND MOMENTS\nYou are the sound designer of a narrated YouTube video. Pick sound effects that make the story feel real. Sounds only where something physical happens or for a strong emotional beat. Never on every sentence, never under every word.\n' + SD.densityRule(P) + 'VARIETY: every sound different; never the same kind of sound twice in a row; at most 2 impacts and 3 whooshes in the whole video.\n\n' +
