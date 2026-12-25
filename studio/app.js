@@ -1811,7 +1811,7 @@
   }
   /* ================= Sound design by prompt (SFXD, rules: docs/SOUND-GUIDE.md part B) ================= */
   var LIBLIST = null, DSN = { busy: false, msg: '' }, LIBQ = '';
-  function loadLib() { return SFXD.lib.all().then(function (l) { LIBLIST = l; return l }) }
+  function loadLib() { return TAKES.load().then(function () { return SFXD.lib.all() }).then(function (l) { LIBLIST = l; return l }) }
   function libGet(id) { return (LIBLIST || []).filter(function (d) { return d.id === id })[0] || (window.FOLEY ? FOLEY.get(id) : null) }
   function dcfg(Sx) { var d = Sx.design || (Sx.design = { moments: [], needs: [], at: 0 }); d.moments = d.moments || []; d.needs = d.needs || []; d.review = d.review || {}; d.count = d.count || 'mid'; return d }
   /* how many designed sounds: Low / Mid / High -> the most moments and the smallest gap */
@@ -1860,15 +1860,16 @@
     if (!navigator.clipboard || !navigator.clipboard.readText) { pasteDesign(); return }
     navigator.clipboard.readText().then(function (t) { if (!t || !t.trim()) { toast('The clipboard is empty. Copy Sonnet\u2019s whole reply first.', 'warn'); return } if (LASTCOPY && t.indexOf(LASTCOPY.head) >= 0) { toast('The clipboard still holds the prompt, not Sonnet\u2019s reply. Copy the reply first.', 'warn', 8000); return } use(t) }, function () { pasteDesign() });
   }
-  function momentKey(d, m, c) { return 'design:' + d.id + ':' + (d.ver || 1) + ':' + SFXD.hash(JSON.stringify([m.path, m.space, m.time, m.end, c.seed || 1].concat(m.by === 'app' ? [m.hits, m.pitch, m.drive] : []))).toString(36) }
+  function momentKey(d, m, c) { return 'design:' + d.id + ':' + (d.ver || 1) + ':' + SFXD.hash(JSON.stringify([m.path, m.space, m.time, m.end, c.seed || 1].concat(m.by === 'app' ? [m.hits, m.pitch, m.drive, m.roll] : []).concat(TAKES.sig(dcfg(SD.cfg(P)), d.id) || []))).toString(36) }
   function pathText(m) { if (!m.path || !m.path.length) return 'default distance'; var a = m.path[0], b = m.path[m.path.length - 1]; return Math.round(a[1]) === Math.round(b[1]) ? Math.round(a[1]) + ' m' : Math.round(a[1]) + ' m to ' + Math.round(b[1]) + ' m' }
   function renderMoment(c, d, m) {
-    return SFXD.render(d, m, { seed: c.seed || 1 }).then(function (buf) {
-      var chk = SFXD.check(buf, d, m);
+    var pick = TAKES.choice(dcfg(SD.cfg(P)), d.id), lost = '';
+    return TAKES.banks(d.id, pick).catch(function (e) { lost = (e && e.message || 'A version could not be read.') + ' Code is used for now.'; return null }).then(function (bank) { return SFXD.render(d, m, { seed: c.seed || 1, bank: bank }) }).then(function (buf) {
+      var taken = pick.a !== 'code' || pick.b, chk = SFXD.check(buf, d, m, taken);
       return S.putBlob(P.id + ':sfx:' + c.id, FORGE.wav(buf)).then(function () {
         c.t = Math.max(0, Math.min(totalDur(), m.time + SFXD.arrival(d, m))); c.label = m.label; c.query = d.id;
-        c.pickName = d.name + ((c.seed || 1) > 1 ? ' (variation ' + c.seed + ')' : ''); c.pickFrom = 'design'; c.pickKey = momentKey(d, m, c); c.design = { id: d.id, ver: d.ver || 1 }; c.credit = ''; c.err = null;
-        c.warn = chk.pass ? null : 'Check: ' + chk.lines.filter(function (l) { return !l.ok }).map(function (l) { return l.label + ' (' + l.val + ')' }).join('; ');
+        c.pickName = d.name + ((c.seed || 1) > 1 ? ' (variation ' + c.seed + ')' : ''); c.pickFrom = 'design'; c.pickKey = momentKey(d, m, c); c.design = { id: d.id, ver: d.ver || 1 }; c.credit = [pick.a, pick.b].map(function (w) { return w && w !== 'code' ? TAKES.files(d.id, w).map(function (f) { return f.credit }).filter(Boolean).join('; ') : '' }).filter(Boolean).join('; '); c.err = null;
+        c.warn = lost ? lost : chk.pass ? null : 'Check: ' + chk.lines.filter(function (l) { return !l.ok }).map(function (l) { return l.label + ' (' + l.val + ')' }).join('; ');
         return true;
       });
     }).catch(function (e) { c.err = 'Could not build this sound: ' + (e && e.message || 'unknown problem'); return false });
@@ -1971,10 +1972,63 @@
       FOLEYJOB = null; if (!P || P.id !== pid) return; Dz = dcfg(SD.cfg(P)); f = Dz.foley = Dz.foley || { on: true }; if (force) f.gone = {};
       var n = {}; v.events.forEach(function (e) { n[e.kind] = (n[e.kind] || 0) + 1 }); var same = f.key === key && !force; f.key = key; f.n = n; delete f.err;
       if (same) { render(); return }
-      Dz.moments = Dz.moments.filter(function (m) { return m.by !== 'app' }).concat(FOLEY.merge(Dz.moments, FOLEY.moments(v.events), f.gone)).sort(function (a, b) { return a.time - b.time });
+      Dz.moments = Dz.moments.filter(function (m) { return m.by !== 'app' }).concat(FOLEY.merge(Dz.moments, FOLEY.moments(v.events, window.INK.shoes(pr)), f.gone)).sort(function (a, b) { return a.time - b.time });
       return placeDesigns();
     }).catch(function (e) { FOLEYJOB = null; if (!P || P.id !== pid) return; f = dcfg(SD.cfg(P)).foley; f.err = String(e && e.message || e); f.key = key; save(true).then(render) });
   }
+  /* what is on the feet of each person: the choice is heard in every step */
+  function shoeRows(Dz) {
+    var v = window.INK.heard(P); if (!v) return null; var who = []; v.events.forEach(function (e) { if (e.kind === 'step' && who.indexOf(e.who) < 0) who.push(e.who) }); if (!who.length) return null; var now = window.INK.shoes(P);
+    return h('div', { class: 'shoes' }, who.map(function (w) { return h('div', { class: 'row shoe-row' }, h('b', null, w), h('div', { class: 'dz-chips' }, Object.keys(FOLEY.SHOES).map(function (k) { return h('button', { class: 'chip' + (now[w] === k ? ' on' : ''), 'aria-pressed': String(now[w] === k), onclick: function () { if (now[w] === k || DSN.busy) return; var f = Dz.foley = Dz.foley || { on: true }; (f.shoes = f.shoes || {})[w] = k; f.key = null; foleySync() } }, FOLEY.SHOES[k]) }))) }));
+  }
+  /* ---------- versions of one sound: code, real, AI, mine. Hear, compare, use, mix ---------- */
+  function takeHear(d, m, ch, btn) {
+    var old = btn && btn.textContent; if (btn) btn.classList.add('busy');
+    return TAKES.banks(d.id, ch).then(function (bank) { return SFXD.render(d, m, { seed: 1, bank: bank }) }).then(function (buf) { var g = SD.cueNorm({ id: 'hear', pickKey: JSON.stringify(ch) + d.id + Date.now(), label: m.label, query: d.id }, buf); return SD.playOne('hear:' + Date.now(), FORGE.wav(buf), Math.min(1, .8 * g)) }).catch(function (e) { toast('It could not be played: ' + (e && e.message || e), 'bad', 7000) }).then(function () { if (btn) btn.classList.remove('busy') });
+  }
+  function takeSet(Dz, id, ch) { Dz.ways = Dz.ways || {}; Dz.ways[id] = ch; return placeDesigns() }
+  function takeMoment(ms, d) { var m = ms.slice().sort(function (a, b) { return ((b.hits || []).length > 3 ? 1 : 0) - ((a.hits || []).length > 3 ? 1 : 0) })[0] || { time: 0, end: d.type === 'loop' ? d.length : null, space: 'room', path: [[0, 2, 0]] }; m = JSON.parse(JSON.stringify(m)); if (m.hits) m.hits = m.hits.slice(0, 6); if (m.end != null && !(m.drive || []).length) m.end = Math.min(m.end, m.time + 5); return m }
+  function takesRow(Dz, id, d, ms) {
+    var have = TAKES.ways(id), ch = TAKES.choice(Dz, id), m = takeMoment(ms, d), W = TAKES.WAYS;
+    var row = h('div', { class: 'takes' }, h('span', { class: 'muted takes-l' }, 'Version'), have.map(function (w) { var on = ch.a === w; return h('span', { class: 'take' + (on ? ' on' : '') }, h('button', { class: 'take-p', title: 'Hear ' + W[w].label, 'aria-label': 'Hear ' + W[w].label, onclick: function () { takeHear(d, m, { a: w }, this) } }, icon('play')), h('button', { class: 'take-u', 'aria-pressed': String(on), title: on ? 'In use. ' + W[w].tip : 'Use this version. ' + W[w].tip, onclick: function () { if (!on) takeSet(Dz, id, { a: w, b: ch.b === w ? null : ch.b, mix: ch.mix }) } }, W[w].label)) }),
+      have.length > 1 ? h('button', { class: 'btn small', title: 'Hear the versions one after the other and pick', onclick: function () { takeCompare(Dz, id, d, ms) } }, 'Compare') : null,
+      have.length > 1 ? h('button', { class: 'btn small' + (ch.b ? ' on' : ''), 'aria-pressed': String(!!ch.b), title: 'Play two versions together', onclick: function () { takeSet(Dz, id, ch.b ? { a: ch.a, b: null, mix: ch.mix } : { a: ch.a, b: have.filter(function (w) { return w !== ch.a })[0], mix: .5 }) } }, 'Mix') : null,
+      h('button', { class: 'btn small', onclick: function () { takeAdd(Dz, id, d) } }, icon('plus'), 'Add version'));
+    var box = h('div', null, row);
+    if (ch.b) {
+      var out = h('span', { class: 'mono takes-pc' }, Math.round(ch.mix * 100) + '%'), rg = h('input', { type: 'range', class: 'range', min: 0, max: 100, step: 5, value: Math.round(ch.mix * 100), 'aria-label': 'How much of ' + W[ch.b].label });
+      rg.addEventListener('input', function () { out.textContent = rg.value + '%' }); rg.addEventListener('change', function () { takeSet(Dz, id, { a: ch.a, b: ch.b, mix: rg.value / 100 }) });
+      box.appendChild(h('div', { class: 'takes takes-mix' }, h('span', { class: 'muted takes-l' }, W[ch.a].label), rg, have.filter(function (w) { return w !== ch.a }).map(function (w) { return h('button', { class: 'chip' + (ch.b === w ? ' on' : ''), onclick: function () { if (ch.b !== w) takeSet(Dz, id, { a: ch.a, b: w, mix: ch.mix }) } }, W[w].label) }), out, h('button', { class: 'btn small', title: 'Hear the mix', onclick: function () { takeHear(d, m, ch, this) } }, icon('play'), 'Hear the mix')));
+    }
+    return box;
+  }
+  function takeCompare(Dz, id, d, ms) {
+    var W = TAKES.WAYS, have = TAKES.ways(id), m = takeMoment(ms, d), ch = TAKES.choice(Dz, id), close, list = have.map(function (w) { return { a: w } }); if (ch.b) list.push(ch);
+    close = modal({ title: 'Compare: ' + d.name, body: h('div', null, h('p', { class: 'muted', style: { fontSize: '12.5px' } }, 'The same movement, the same room, brought to the same loudness. Only the version is different.'), list.map(function (c) { var on = c.a === ch.a && (c.b || null) === (ch.b || null); return h('div', { class: 'fieldgroup take-cmp' }, h('div', { class: 'grow' }, h('b', null, c.b ? W[c.a].label + ' + ' + W[c.b].label : W[c.a].label), h('div', { class: 'muted', style: { fontSize: '12px' } }, c.b ? 'Your mix, ' + Math.round(c.mix * 100) + '% ' + W[c.b].label : c.a === 'code' ? W.code.tip : TAKES.files(id, c.a).map(function (f) { return f.name + ' (' + plural(f.cuts.length, 'take') + ')' }).join(', '))), h('button', { class: 'btn', onclick: function () { takeHear(d, m, c, this) } }, icon('play'), 'Hear'), h('button', { class: 'btn' + (on ? '' : ' primary'), disabled: on ? true : null, onclick: function () { SD.stopOne(); close(); takeSet(Dz, id, c.b ? c : { a: c.a, b: null, mix: ch.mix }) } }, on ? 'In use' : 'Use this')) })), actions: [], onClose: function () { SD.stopOne() } });
+  }
+  var ADDTAB = 'real';
+  function takeAdd(Dz, id, d) {
+    var W = TAKES.WAYS, kind = /step/.test(id) ? 'step' : d.type === 'loop' && !/^app-/.test(id) ? 'loop' : 'one', close, body = h('div', { class: 'take-add' });
+    function use(way, blob, info) { return TAKES.add(id, way, blob, info, kind).then(function (n) { toast(W[way].label + ' version added: ' + plural(n, kind === 'step' ? 'single step' : 'take') + ' found in it. It is used now; press Compare to hear both.', 'ok', 7000); close(); return takeSet(Dz, id, { a: way, b: null, mix: .5 }) }).catch(function (e) { toast('This sound could not be used: ' + (e && /decode/i.test(e.message || e.name || '') ? 'the file is not a sound file.' : e && e.message || e), 'bad', 8000) }) }
+    function fileBtn(way, label) { var f = h('input', { type: 'file', accept: 'audio/*', multiple: true, class: 'hidden-file' }); f.addEventListener('change', function () { [].slice.call(f.files).reduce(function (p, x) { return p.then(function () { return use(way, x, { name: x.name, from: 'file' }) }) }, Promise.resolve()) }); return h('span', null, f, h('button', { class: 'btn primary', onclick: function () { f.click() } }, icon('plus'), label)) }
+    function mine(way) { var L = TAKES.files(id, way); return L.length ? h('div', { class: 'fieldgroup', style: { marginTop: '10px' } }, h('span', { class: 'label' }, 'In this version'), L.map(function (f) { return h('div', { class: 'row', style: { gap: '8px', padding: '4px 0' } }, h('span', { class: 'grow', style: { minWidth: 0, fontSize: '12.5px' } }, f.name + ' · ' + plural(f.cuts.length, 'take') + (f.credit ? ' · needs a credit' : '')), h('button', { class: 'btn small danger', title: 'Remove', onclick: function () { TAKES.remove(id, way, f.key).then(function (x) { draw(); placeDesigns(); if (x) toast('Removed from this sound.', 'info', 8000, { label: 'Undo', do: function () { TAKES.putBack(id, way, x).then(function () { return placeDesigns() }) } }) }) } }, icon('trash'))) })) : null }
+    function draw() {
+      body.textContent = ''; body.appendChild(tabs([{ id: 'real', label: 'Real recording' }, { id: 'ai', label: 'AI' }, { id: 'mine', label: 'My own file' }], ADDTAB, function (t) { ADDTAB = t; SD.stopOne(); draw() }));
+      var p = h('div', { class: 'tabpane', style: { paddingTop: '12px' } }); body.appendChild(p);
+      if (ADDTAB === 'real') {
+        var q = h('input', { class: 'input', value: TAKES.search(d), 'aria-label': 'What to search', style: { flex: 1, minWidth: 0 } }), res = h('div', { class: 'take-res' }), go = h('button', { class: 'btn primary', onclick: find }, 'Search Freesound');
+        q.addEventListener('keydown', function (e) { if (e.key === 'Enter') find() });
+        function find() { if (!SD.fsKey()) { res.textContent = ''; res.appendChild(h('div', { class: 't-warn', style: { fontSize: '12.5px' } }, 'Freesound needs its free key once: open Settings (top right) and paste it there. Or download a sound from Pixabay or Mixkit and add the file below.')); return } go.disabled = true; res.textContent = ''; res.appendChild(h('div', { class: 'muted' }, 'Searching\u2026'));
+          SD.freesound(q.value).then(function (L) { res.textContent = ''; if (!L.length) { res.appendChild(h('div', { class: 'muted' }, 'Nothing found. Try fewer or simpler words, like "' + (d.words || '').split(' ').slice(0, 2).join(' ') + '".')); return } L.forEach(function (x) { res.appendChild(h('div', { class: 'row take-hit' }, h('button', { class: 'btn small', title: 'Hear it', onclick: function () { var b = this; b.disabled = true; fetch(x.url).then(function (r) { return r.blob() }).then(function (bl) { x.blob = bl; return SD.playOne('fs' + x.id, bl, .8, 0, 8) }).catch(function () { toast('This sound could not be loaded. Check the internet.', 'bad') }).then(function () { b.disabled = false }) } }, icon('play')), h('span', { class: 'grow', style: { minWidth: 0, fontSize: '12.5px' } }, x.name, h('span', { class: 'muted' }, ' \u00b7 ' + (+x.dur).toFixed(1) + ' s \u00b7 free, no credit needed')), h('button', { class: 'btn small primary', onclick: function () { var b = this; b.disabled = true; (x.blob ? Promise.resolve(x.blob) : fetch(x.url).then(function (r) { return r.blob() })).then(function (bl) { SD.stopOne(); return use('real', bl, { name: x.name, from: 'freesound ' + x.id }) }).catch(function () { b.disabled = false; toast('This sound could not be loaded. Check the internet.', 'bad') }) } }, 'Use'))) }) }).catch(function (e) { res.textContent = ''; res.appendChild(h('div', { class: 't-bad' }, e && e.message || 'Freesound did not answer.')) }).then(function () { go.disabled = false }) }
+        p.appendChild(h('p', { class: 'muted', style: { fontSize: '12.5px', margin: '0 0 8px' } }, kind === 'step' ? 'One recording with several steps is best: the app cuts it into single steps and never plays the same one twice in a row.' : 'Several takes in one recording are welcome: the app cuts them apart.')); p.appendChild(h('div', { class: 'row', style: { gap: '8px', flexWrap: 'nowrap' } }, q, go)); p.appendChild(res); p.appendChild(h('div', { class: 'row', style: { gap: '8px', marginTop: '10px' } }, fileBtn('real', 'Add a recording from a file'), h('span', { class: 'muted', style: { fontSize: '12px' } }, 'Only sounds you may use in paid videos.'))); var mr = mine('real'); if (mr) p.appendChild(mr);
+      } else if (ADDTAB === 'ai') {
+        p.appendChild(h('div', { class: 'ink-steps' }, h('div', { class: 'ink-step' }, h('span', { class: 'cm-n' }, '1'), h('div', { class: 'grow' }, h('b', null, 'Copy the words'), h('div', { class: 'muted' }, 'They say exactly which sound, how many takes, and no echo: the app adds the room.')), h('button', { class: 'btn primary', onclick: function () { copyText(TAKES.words(d), 'The words are copied', 'Paste them in the AI sound maker, then add its file here.') } }, icon('copy'), 'Copy')), h('div', { class: 'ink-step' }, h('span', { class: 'cm-n' }, '2'), h('div', { class: 'grow' }, h('b', null, 'Paste them in an AI sound maker'), h('div', { class: 'muted' }, 'ChatGPT with sound (paid plans), Stable Audio 3 (free model, also on a laptop), or any other. Download what you like.'))), h('div', { class: 'ink-step' }, h('span', { class: 'cm-n' }, '3'), h('div', { class: 'grow' }, h('b', null, 'Add the file'), h('div', { class: 'muted' }, 'The app cuts it, times it and puts it in the room.')), fileBtn('ai', 'Add the AI sound')))); var ma = mine('ai'); if (ma) p.appendChild(ma);
+      } else { p.appendChild(h('p', { class: 'muted', style: { fontSize: '12.5px' } }, 'Your own recording, for example made with your phone. Record it close, in a quiet room, five to ten times in a row.')); p.appendChild(fileBtn('mine', 'Add my file')); var mm = mine('mine'); if (mm) p.appendChild(mm) }
+    }
+    draw(); close = modal({ title: 'Add a version: ' + d.name, body: body, actions: [], onClose: function () { SD.stopOne() } });
+  }
+  /* one switch for all sounds of this video */
+  function wayAll(Dz) { var W = TAKES.WAYS, cur = Dz.wayAll || 'code'; return h('div', { class: 'row', style: { gap: '10px', marginTop: '10px' } }, h('span', { class: 'label', style: { margin: 0 } }, 'Use for every sound'), seg(Object.keys(W).map(function (k) { return { id: k, label: W[k].label } }), cur, function (v) { var was = { all: Dz.wayAll, ways: JSON.parse(JSON.stringify(Dz.ways || {})) }; Dz.wayAll = v; Dz.ways = {}; placeDesigns().then(function () { var ids = {}; Dz.moments.forEach(function (m) { if (libGet(m.design)) ids[m.design] = 1 }); var L = Object.keys(ids), miss = v === 'code' ? 0 : L.filter(function (id) { return !TAKES.files(id, v).length }).length; toast(W[v].label + ' is used for every sound' + (miss ? ' that has it. ' + plural(miss, 'sound') + ' without this version ' + (miss === 1 ? 'stays' : 'stay') + ' on Code.' : '.'), miss ? 'warn' : 'ok', 8000, { label: 'Undo', do: function () { Dz.wayAll = was.all; Dz.ways = was.ways; placeDesigns() } }) }) }), h('span', { class: 'muted', style: { fontSize: '12px' } }, 'Each sound can still have its own choice below.')) }
   function foleyBox(Dz) {
     var f = Dz.foley || { on: true }, n = f.n || {}, on = f.on !== false, ready = window.INK.ready(P), L = Dz.moments.filter(function (m) { return m.by === 'app' }), placed = L.filter(function (m) { return SD.cfg(P).cues.some(function (c) { return c.dmom === m.key && c.pickName }) }).length;
     var said = [n.step ? plural(n.step, 'step') : '', n.door ? plural(n.door, 'door') : '', n.slide ? plural(n.slide, 'chair slide') : '', n.sit || n.rise ? plural((n.sit || 0) + (n.rise || 0), 'time') + ' sitting down or getting up' : ''].filter(Boolean).join(', ');
@@ -1982,7 +2036,7 @@
       seg([{ id: 'on', label: 'On' }, { id: 'off', label: 'Off' }], on ? 'on' : 'off', function (v) { var fo = Dz.foley = Dz.foley || {}; fo.on = v === 'on'; if (!fo.on) { fo.key = null; Dz.moments = Dz.moments.filter(function (m) { return m.by !== 'app' }); placeDesigns() } else save(true).then(function () { render(); foleySync() }) }),
       h('button', { class: 'btn small', disabled: on && ready && !FOLEYJOB ? null : true, title: 'Read the film again. Sounds of the movement you removed come back', onclick: function () { foleySync(true); render() } }, icon('redo'), 'Read again')),
       h('div', { class: f.err ? 't-bad' : FOLEYJOB ? 't-warn' : on && L.length ? 't-ok' : 'muted', style: { fontSize: '12.5px', marginTop: '6px' } },
-        !ready ? 'Finish The film form first. Then the app makes the steps, doors and chairs by itself.' : !on ? 'Off. The film has no steps, doors or chairs unless you plan them.' : FOLEYJOB ? 'Reading every movement of the film…' : f.err ? 'The film could not be read: ' + f.err : L.length ? said + '. ' + placed + ' of ' + L.length + ' sounds placed at their exact time.' : f.key ? 'Nobody walks, sits or opens a door in this film.' : 'Not read yet.'));
+        !ready ? 'Finish The film form first. Then the app makes the steps, doors and chairs by itself.' : !on ? 'Off. The film has no steps, doors or chairs unless you plan them.' : FOLEYJOB ? 'Reading every movement of the film…' : f.err ? 'The film could not be read: ' + f.err : L.length ? said + '. ' + placed + ' of ' + L.length + ' sounds placed at their exact time.' : f.key ? 'Nobody walks, sits or opens a door in this film.' : 'Not read yet.'), on && ready ? shoeRows(Dz) : null);
   }
   function designCard(Sx) {
     var Dz = dcfg(Sx), groups = needGroups(Dz), placed = Sx.cues.filter(function (c) { return c.from === 'design' && c.pickName }).length;
@@ -2172,6 +2226,7 @@
     box.appendChild(h('div', { class: 'row', style: { gap: '10px', fontSize: '12.5px', marginBottom: '8px' } }, h('span', { class: 't-ok' }, nOk + ' approved'), h('span', { class: nFix ? 't-warn' : 'muted' }, nFix + ' to fix'), h('span', { class: nNew ? 't-info' : 'muted' }, nNew + ' to listen to'), h('div', { class: 'grow' }),
       h('button', { class: 'btn small', disabled: nNew ? null : true, title: 'Approve every sound you have not marked', onclick: function () { ids.forEach(function (id) { var r = rv(Dz, id); if (r.state === 'new') r.state = 'ok' }); save(true).then(render) } }, icon('check'), 'Approve the rest'),
       h('button', { class: 'btn small' + (nFix ? ' primary' : ''), disabled: nFix ? null : true, onclick: function () { copyImprove(Sx, Dz, ids) } }, icon('copy'), 'Copy improve prompt R01' + (nFix ? ' (' + nFix + ')' : ''))));
+    box.appendChild(wayAll(Dz));
     ids.forEach(function (id) {
       var d = libGet(id), r = rv(Dz, id), ms = Dz.moments.filter(function (m) { return m.design === id }), c0 = Sx.cues.filter(function (c) { return c.dmom === (ms[0] && ms[0].key) })[0], open = RVOPEN[id] || r.state === 'fix';
       var row = h('div', { class: 'dz-rv ' + r.state },
@@ -2180,7 +2235,7 @@
           h('div', { style: { flex: 1, minWidth: 0 } }, h('b', null, d.name), h('div', { class: 'muted', style: { fontSize: '11.5px' } }, id + ' · version ' + (d.ver || 1) + ' · used ' + plural(ms.length, 'time') + (r.improved ? ' · improved, listen again' : ''))),
           h('span', { class: r.state === 'ok' ? 't-ok' : r.state === 'fix' ? 't-warn' : 'muted', style: { fontSize: '12px', whiteSpace: 'nowrap' } }, r.state === 'ok' ? 'Approved' : r.state === 'fix' ? (function (n) { return n === 1 ? '1 fix asked' : n + ' fixes asked' })(r.asks.length + (r.more ? 1 : 0) + (r.note ? 1 : 0)) : 'Not checked'),
           h('button', { class: 'btn small' + (r.state === 'ok' ? ' on' : ''), onclick: function () { r.state = r.state === 'ok' ? 'new' : 'ok'; r.asks = []; r.more = 0; r.note = ''; RVOPEN[id] = false; save(true).then(render) } }, icon('check'), r.state === 'ok' ? 'Approved' : 'Approve'),
-          h('button', { class: 'btn small' + (open ? ' on' : ''), onclick: function () { RVOPEN[id] = !open; if (!open && r.state !== 'fix') { } render() } }, 'Fix…')));
+          h('button', { class: 'btn small' + (open ? ' on' : ''), onclick: function () { RVOPEN[id] = !open; if (!open && r.state !== 'fix') { } render() } }, 'Fix…')), takesRow(Dz, id, d, ms));
       if (open) {
         function mark() { r.state = r.asks.length || r.more || r.note ? 'fix' : 'new'; save() }
         var chips = h('div', { class: 'dz-chips' }, Object.keys(SFXD.FIXES).filter(function (k) { return k !== 'variety' }).map(function (k) {

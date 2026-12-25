@@ -59,23 +59,46 @@
       lay('joints', 'snap', .5, [0, .045, .11], { decay: .02, modes: [[240, 9, .9], [430, 11, 1], [720, 11, .5]] }, 'The chair letting go of the weight, two or three small woody ticks, quiet and dry.', 'small woody ticks', 'gone', .2),
       lay('clothes', 'texture', .6, [.08, .15, .22, .31, .4], { filter: 'bandpass', freq: 1200, q: .45, decay: .1 }, 'The clothes falling straight along the body, a soft quick rustle that swells once and settles.', 'a soft rustle', 'gone', .1)] }
   ];
+  /* ---------- what is on the feet. The floor gives the body of the sound, the shoe gives its edge ---------- */
+  F.SHOES = { shoes: 'Flat shoes', heels: 'High heels', sneakers: 'Sneakers', boots: 'Boots', bare: 'Bare feet' };
+  var SOFT = { carpet: 1, grass: 1, sand: 1 }, SAY = {
+    heels: ['A thin hard heel tip first, a bright, clear, small tock, then the light tap of the toe a moment later: two separate events, elegant and exact.', 'high heels woman pumps'],
+    sneakers: ['Soft rubber soles: a dull, bouncy, quiet pat with nearly no attack and now and then a tiny rubbery rub, no click at all.', 'sneakers trainers rubber sole'],
+    boots: ['Heavy boots with thick soles: a deep, solid, weighty clomp, slower and broader than a shoe, with a dull second thud of the wide sole.', 'heavy boots'],
+    bare: ['Bare feet: a soft, fleshy, padded slap of skin and the low thud of the heel bone, quiet, warm and close, without any click.', 'barefoot bare feet'] };
+  function shoeOf(d, shoe) {
+    if (!SAY[shoe]) return d; d = JSON.parse(JSON.stringify(d)); var floor = d.id.replace('app-step-', ''), soft = SOFT[floor], L = d.layers;
+    d.id += '-' + shoe; d.name = F.SHOES[shoe] + d.name.replace(/^Footsteps/, ''); d.words = SAY[shoe][1] + ' footsteps ' + floor; d.find = SAY[shoe][1].split(' ').slice(0, 2).join(' ') + ' footsteps ' + floor; d.sounds_like = SAY[shoe][0] + ' ' + d.sounds_like;
+    function modes(x, f, q, dec) { var k = x.source.hit; if (k.modes) k.modes = k.modes.map(function (m) { return [m[0] * f, m[1] * q, m[2]] }); else k.freq *= Math.pow(f, .7); k.decay *= dec; if (k.tone) k.tone *= Math.pow(f, .5) }
+    var body = L.filter(function (x) { return x.job === 'body' }), side = L.filter(function (x) { return x.job === 'snap' && /click/.test(x.name) }), air = L.filter(function (x) { return x.name === 'scuff' });
+    if (shoe === 'heels') {
+      body.forEach(function (x, i) { modes(x, soft ? 1.15 : 1.55, 1.25, soft ? .8 : .55); x.level *= soft ? .8 : i ? .55 : .8; if (i) x.source.times = [.135] }); side.forEach(function (x) { x.source.hit.freq = 2500; x.source.hit.q = 1.1; x.source.hit.decay = .009; x.source.times = [0, .135]; x.source.amps = [1, .45]; x.level = .62 }); air.forEach(function (x) { x.level *= .5 });
+      if (!soft && body[0].source.hit.modes) body[0].source.hit.modes.push([1900, 8, .5]);
+    } else if (shoe === 'sneakers') { body.forEach(function (x) { modes(x, .82, .7, 1.15); x.source.hit.color = 'brown'; x.level *= .85 }); side.forEach(function (x) { x.source.hit.freq = 900; x.source.hit.q = .5; x.level = .1 }); air.forEach(function (x) { x.source.hit.freq = 1300; x.level *= .8 }) }
+    else if (shoe === 'boots') { body.forEach(function (x, i) { modes(x, .72, .9, 1.45); x.level = Math.min(1, x.level * (i ? 1.4 : 1.1)); if (i) x.source.times = [.12] }); side.forEach(function (x) { x.source.hit.freq *= .75; x.level *= .9 }); d.length += .1 }
+    else if (shoe === 'bare') { body.forEach(function (x) { modes(x, .78, .6, .95); x.source.hit.color = 'brown'; x.level *= .8 }); side.forEach(function (x) { x.name = 'skin'; x.source.hit = { color: 'white', filter: 'bandpass', freq: 680, q: .7, decay: .028 }; x.source.times = [.02, .1]; x.level = .22; x.sounds_like = 'The soft skin of the sole meeting the floor, a small flat fleshy slap, warm and quiet, never sharp.' }); air.forEach(function (x) { x.source.hit.freq = 1000; x.level *= .4 }) }
+    return d;
+  }
+  F.stepId = function (floor, shoe) { return (F.STEP[floor] || F.STEP.stone) + (SAY[shoe] ? '-' + shoe : '') };
+  F.pace = function (gap) { return gap > .74 ? 'slowly' : gap < .3 ? 'running' : gap < .43 ? 'fast' : '' };
   var READY = {};
-  F.get = function (id) { if (READY[id]) return READY[id]; var d = F.LIST.filter(function (x) { return x.id === id })[0]; if (!d) return null; var n = window.SFXD.normDesign(d).design; n.app = true; return (READY[id] = n) };
+  F.get = function (id) { if (READY[id]) return READY[id]; var sh = /^(app-step-[a-z]+)-(heels|sneakers|boots|bare)$/.exec(id || ''), d = F.LIST.filter(function (x) { return x.id === (sh ? sh[1] : id) })[0]; if (!d) return null; if (sh) d = shoeOf(d, sh[2]); var n = window.SFXD.normDesign(d).design; n.app = true; return (READY[id] = n) };
   /* the fresh list from the film + what I changed by hand: a sound I moved stays where I put it, a sound I removed stays away */
   F.merge = function (old, fresh, gone) {
     var was = {}; (old || []).forEach(function (m) { if (m.by === 'app') was[m.key] = m });
-    return fresh.filter(function (m) { return !(gone || {})[m.key] }).map(function (m) { var o = was[m.key]; if (o) { var at = +m.key.split('@')[1]; if (Math.abs(o.time - at) > .02) { m.time = o.time; if (m.end != null) m.end = m.end + (o.time - at) } if (o.label) m.label = o.label; m.star = o.star } return m });
+    return fresh.filter(function (m) { return !(gone || {})[m.key] }).map(function (m) { var o = was[m.key]; if (o) { var at = +m.key.split('@')[1]; if (Math.abs(o.time - at) > .02) { m.time = o.time; if (m.end != null) m.end = m.end + (o.time - at) } if (o.label && o.design === m.design) m.label = o.label; m.star = o.star } return m });
   };
   F.STEP = { wood: 'app-step-wood', tile: 'app-step-tile', stone: 'app-step-stone', carpet: 'app-step-carpet', grass: 'app-step-grass', gravel: 'app-step-gravel', sand: 'app-step-sand' };
 
   /* the events of the film -> sound moments. One walk of one person in one scene is ONE moment that holds the time of every step */
-  F.moments = function (events) {
+  F.moments = function (events, shoes) {
+    shoes = shoes || {};
     var out = [], walks = {}, r = function (v) { return Math.round(v * 1000) / 1000 };
-    function put(e, design, label, vol, tier, o) { out.push(Object.assign({ time: r(e.t), end: null, label: label, design: design, object: '', why: 'read from the movement in the film', volume: vol, space: e.inside ? 'room' : e.floor === 'stone' ? 'street' : 'open', path: [[0, e.d, e.side]], drive: [], tier: tier, by: 'app', problems: [], key: design + '@' + e.t.toFixed(2) }, o || {})) }
+    function put(e, design, label, vol, tier, o) { out.push(Object.assign({ time: r(e.t), end: null, label: label, design: design, object: '', why: 'read from the movement in the film', volume: vol, space: e.inside ? 'room' : e.floor === 'stone' ? 'street' : 'open', path: [[0, e.d, e.side]], drive: [], tier: tier, by: 'app', problems: [], key: design.replace(/-(heels|sneakers|boots|bare)$/, '') + '@' + e.t.toFixed(2) }, o || {})) }
     events.forEach(function (e) {
       if (!isFinite(e.t)) return; if (!isFinite(e.d)) e.d = 3; if (!isFinite(e.side)) e.side = 0;      // a sound is never lost because of a missing distance
       if (e.kind === 'step') {
-        var k = e.who + e.scene, w = walks[k]; if (!w || e.t - w.last > 1.3 || e.t - w.first > 20) { w = walks[k] = { first: e.t, last: e.t, list: [] }; w.e = e; put(e, F.STEP[e.floor] || F.STEP.stone, e.who + ' walks', .5, 1, { hits: w.list, path: [] }); w.m = out[out.length - 1] }
+        var k = e.who + e.scene, w = walks[k]; if (!w || e.t - w.last > 1.3 || e.t - w.first > 20) { w = walks[k] = { first: e.t, last: e.t, list: [] }; w.e = e; put(e, F.stepId(e.floor, shoes[e.who]), e.who + ' walks', .5, 1, { hits: w.list, path: [] }); w.m = out[out.length - 1] }
         w.last = e.t; var t = r(e.t - w.first); w.list.push([t, e.force, e.foot === 'L' ? .985 : 1.015]); w.m.path.push([t, e.d, e.side]); w.m.pitch = r(Math.max(.85, Math.min(1.18, 1.72 / (e.height || 1.72)))); w.m.label = e.who + (w.list.length > 2 ? ' walks (' + w.list.length + ' steps)' : ' moves the feet');
         if (w.list.length <= 2) { w.m.volume = .32; w.m.tier = 2 } else { w.m.volume = .5; w.m.tier = 1 }
       } else if (e.kind === 'door') put(e, 'app-door-open', 'the door opens', .62, 1, { end: r(Math.min(e.end, e.t + 8)), drive: e.speed });
@@ -84,14 +107,16 @@
       else if (e.kind === 'sit') put(e, 'app-sit', e.who + ' sits down', .42, 2);
       else if (e.kind === 'rise') put(e, 'app-rise', e.who + ' stands up', .36, 2);
     });
+    /* slowly: the foot rolls longer and lands softer. Fast: heel and ball come together and land harder */
+    Object.keys(walks).length && out.forEach(function (m) { if (!m.hits || m.hits.length < 3) return; var g = []; for (var i = 1; i < m.hits.length; i++) g.push(m.hits[i][0] - m.hits[i - 1][0]); g.sort(function (a, b) { return a - b }); var mid = g[Math.floor(g.length / 2)], p = F.pace(mid); m.gap = r(mid); m.pace = p; m.roll = r(Math.max(.5, Math.min(1.5, mid / .55))); if (p) { m.volume = p === 'slowly' ? .42 : p === 'fast' ? .56 : .62; m.label = m.label.replace(' walks', p === 'running' ? ' runs' : ' walks ' + p) } });
     /* the camera cuts, a walk does not: no step jumps by more than half in distance from one step to the next */
     out.forEach(function (m) { if (!m.hits) return; for (var i = 1; i < m.path.length; i++) { var a = m.path[i - 1], b = m.path[i]; b[1] = r(Math.max(a[1] * .62, Math.min(a[1] * 1.6, b[1]))); b[2] = r(Math.max(a[2] - .35, Math.min(a[2] + .35, b[2]))) } });
     return out;
   };
   /* the same facts in words, for the prompts */
-  F.tell = function (ev) {
+  F.tell = function (ev, shoes) {
     if (!ev || !ev.events || !ev.events.length && !ev.scenes) return '';
-    var ms = F.moments(ev.events), L = ms.map(function (m) { return '- ' + m.time.toFixed(2) + (m.end ? ' to ' + m.end.toFixed(2) : m.hits && m.hits.length > 1 ? ' to ' + (m.time + m.hits[m.hits.length - 1][0]).toFixed(2) : '') + ' s: ' + m.label });
+    var ms = F.moments(ev.events, shoes), L = ms.map(function (m) { return '- ' + m.time.toFixed(2) + (m.end ? ' to ' + m.end.toFixed(2) : m.hits && m.hits.length > 1 ? ' to ' + (m.time + m.hits[m.hits.length - 1][0]).toFixed(2) : '') + ' s: ' + m.label + (m.hits ? ' (' + (F.get(m.design) || {}).name + ')' : '') });
     return 'WHAT REALLY MOVES IN THE FILM (measured by the app, exact)\nThe app has ALREADY made the sounds of these movements, each at its exact time. Do not plan footsteps, doors, chairs, sitting or standing again:\n' + (L.join('\n') || '- nothing') + '\n\nTHE PICTURES (seconds of the narration: what is shown)\n' + (ev.scenes || []).map(function (s) { return '- ' + s.from.toFixed(1) + ' to ' + s.to.toFixed(1) + ' s: ' + s.place + ', ' + s.time + '. Cuts: ' + s.shots.map(function (q) { return q[0].toFixed(1) + ' ' + q[1] + (q[2] ? ' of ' + q[2] : '') }).join(', ') }).join('\n') + '\n\nYOUR JOB HERE: what is still missing around the movement. First the place itself (one quiet background per place: the room, the wind, the street), then things people hold, touch, eat or use, machines, weather, animals, and big events of the story. Match the times to the lines above.\n\n';
   };
 })();

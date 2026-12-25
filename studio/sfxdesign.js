@@ -242,23 +242,40 @@
   /* ---------- render one moment: the design + how it moves + the space ---------- */
   /* one design played at many exact times (the steps of a walk): m.hits = [[seconds, strength, pitch], ...]. No two are the same: strength, pitch and the roll of the foot change a little */
   function unfold(design, m, seed) {
-    var d = JSON.parse(JSON.stringify(design)), rr = rng((hash(design.id) ^ (seed * 7919)) >>> 0), last = 0, H = m.hits.slice(0, 80).map(function (x) { last = Math.max(last, +x[0] || 0); return { t: Math.max(0, +x[0] || 0), a: (x[1] == null ? 1 : +x[1]) * (.86 + .28 * rr()), p: (+x[2] || 1) * (+m.pitch || 1) * (.96 + .08 * rr()), roll: .85 + .3 * rr() } });
+    var d = JSON.parse(JSON.stringify(design)), rr = rng((hash(design.id) ^ (seed * 7919)) >>> 0), last = 0, H = m.hits.slice(0, 80).map(function (x) { last = Math.max(last, +x[0] || 0); return { t: Math.max(0, +x[0] || 0), a: (x[1] == null ? 1 : +x[1]) * (.86 + .28 * rr()), p: (+x[2] || 1) * (+m.pitch || 1) * (.96 + .08 * rr()), roll: (+m.roll || 1) * (.78 + .44 * rr()) } });
     d.type = 'oneshot'; d.length = last + design.length;
     d.layers = d.layers.filter(function (L) { return L.source.type === 'hits' }).map(function (L) {
-      var bt = L.source.times, ba = L.source.amps, T = [], A = [], C = [], own = .8 + .4 * rr();
-      H.forEach(function (h) { var mine = .85 + .3 * rr(); C.push([Math.max(0, h.t - .012), { freq: h.p }], [h.t + design.length * .7, { freq: h.p }]); bt.forEach(function (b, i) { T.push(h.t + L.start + b * h.roll); A.push((ba && ba[i] != null ? ba[i] : 1) * h.a * mine * (.88 + .24 * rr())) }) });
+      var bt = L.source.times, ba = L.source.amps, T = [], A = [], C = [], side = L.job !== 'body';      // the knock is steady; clicks, grit and scuffs come and go from step to step
+      H.forEach(function (h) { var mine = side ? (rr() < .16 ? .12 : .5 + .95 * rr()) : .84 + .3 * rr(); C.push([Math.max(0, h.t - .012), { freq: h.p }], [h.t + design.length * .7, { freq: h.p }]); bt.forEach(function (b, i) { T.push(h.t + L.start + b * h.roll); A.push((ba && ba[i] != null ? ba[i] : 1) * h.a * mine * (.88 + .24 * rr())) }) });
       C.sort(function (x, y) { return x[0] - y[0] }); L.source.times = T; L.source.amps = A; L.changes = C; L.start = 0; L.end = null; L.wobble = null; L.envelope = { attack: .0005, hold: d.length, release: .05 }; return L;
     });
     return d;
   }
   D.unfold = unfold;
+  /* a recorded, AI or own version of the sound, laid out in time by the same facts: every hit takes another take, never the same twice in a row */
+  function takeSignal(segs, design, m, n, seed) {
+    var out = new Float32Array(n), rr = rng((hash(design.id + 'take') ^ (seed * 7919)) >>> 0), order = [], last = -1;
+    function next() { if (!order.length) { order = segs.map(function (_, i) { return i }); for (var i = order.length - 1; i > 0; i--) { var j = Math.floor(rr() * (i + 1)), x = order[i]; order[i] = order[j]; order[j] = x } if (order.length > 1 && order[order.length - 1] === last) order.unshift(order.pop()) } last = order.pop(); return segs[last] }
+    function lay(s, at, amp, speed, soft) { var st = s.sr / SR * speed, len = Math.floor(s.d.length / st), a = Math.floor(at * SR), y = 0, k = soft ? .35 : 1; for (var i = 0; i < len && a + i < n; i++) { if (a + i < 0) continue; var q = i * st, j = q | 0, f = q - j, v = s.d[j] + ((s.d[j + 1] || 0) - s.d[j]) * f; y += k * (v - y); out[a + i] += y * s.g * amp } }
+    if (m.hits && m.hits.length) m.hits.slice(0, 80).forEach(function (x) { var a = x[1] == null ? 1 : +x[1]; lay(next(), Math.max(0, +x[0] || 0), a * (.88 + .24 * rr()), Math.pow(+m.pitch || 1, .35) * (.975 + .05 * rr()), a < .55) });
+    else if (design.type === 'loop' && !(m.drive && m.drive.length)) { var L = segs.slice().sort(function (a, b) { return b.d.length - a.d.length })[0], dur = L.d.length / L.sr, X = Math.min(1.5, dur * .25), t = 0; if (dur < .3) lay(L, 0, 1, 1); else while (t < n / SR) { var one = { d: L.d, sr: L.sr, g: L.g }, tmp = new Float32Array(L.d); for (var i = 0, fx = Math.floor(X * L.sr); i < fx; i++) { var u = i / fx; if (t > 0) tmp[i] *= Math.sin(u * Math.PI / 2); tmp[tmp.length - 1 - i] *= Math.sin(u * Math.PI / 2) } one.d = tmp; lay(one, t, 1, 1); t += dur - X } }
+    else { var s = next(), want = design.type === 'loop' && m.end != null ? Math.max(.15, m.end - m.time) : 0, sd = s.d.length / s.sr; /* a slide or a swing: as long as the movement, the take is stretched a little and fades with it */ var sp = want ? Math.max(.75, Math.min(1.3, sd / want)) : .98 + .04 * rr(); lay(s, 0, 1, sp); if (want && sd / sp < want) { var t2 = sd / sp * .7; while (t2 < want) { lay(next(), t2, .8, sp); t2 += sd / sp * .7 } } }
+    return out;
+  }
+  D.withTakes = function (design, m, bank, seed) {
+    var d = JSON.parse(JSON.stringify(design)), mix = bank.two ? Math.max(0, Math.min(1, bank.mix)) : 0, sum = 0, long = 0; d.layers.forEach(function (L) { sum += L.level });
+    [bank.a, bank.b].forEach(function (b) { if (b) b.forEach(function (s) { long = Math.max(long, s.d.length / s.sr) }) }); if (d.type === 'oneshot') d.length = Math.max(d.length, (m.hits && m.hits.length ? m.hits[m.hits.length - 1][0] : 0) + Math.min(12, long * 1.05));
+    var ga = bank.two ? Math.cos(mix * Math.PI / 2) : 1, gb = Math.sin(mix * Math.PI / 2), code = bank.two && !bank.b ? gb : !bank.a ? ga : 0, out = code > .01 ? d.layers.map(function (L) { L.level *= code; return L }) : [];
+    [[bank.a, ga, 'a'], [bank.two ? bank.b : null, gb, 'b']].forEach(function (x) { if (x[0] && x[1] > .01) out.push({ name: 'version ' + x[2], level: Math.max(.6, Math.min(1.5, sum)) * x[1], carry: .5, pan: 0, take: x[0] }) });
+    d.layers = out; return d;
+  };
   D.duration = function (design, m) {
     var len = design.type === 'loop' ? (m && m.end != null && isFinite(+m.end) ? +m.end - (+m.time || 0) : design.length) : design.length; if (!isFinite(len) || len <= 0) len = design.length || 2;
     var pl = m && m.path && m.path.length ? m.path[m.path.length - 1][0] : 0; if (design.type === 'loop' && !(m && m.end != null)) len = Math.max(len, pl);
     return Math.max(.05, Math.min(60, len));
   };
   D.render = function (design, m, opts) {
-    opts = opts || {}; m = m || {}; if (m.hits && m.hits.length) design = unfold(design, m, opts.seed || 1);
+    opts = opts || {}; m = m || {}; if (m.hits && m.hits.length) design = unfold(design, m, opts.seed || 1); if (opts.bank) design = D.withTakes(design, m, opts.bank, opts.seed || 1);
     return new Promise(function (res, rej) {
       setTimeout(function () {
         try {
@@ -277,7 +294,7 @@
           design.layers.forEach(function (L, li) {
             if (mute.indexOf(L.name) >= 0) return;
             var srcAt = function (ts) { return dAt(Math.max(0, ts)) };
-            var sig = layerSignal(L, design, nSrc, (hash(design.id + ':' + L.name) ^ ((opts.seed || 1) * 7919)) >>> 0, srcAt, m.drive && m.drive.length ? pathFn(m.drive, 1, 1) : null);
+            var sig = L.take ? takeSignal(L.take, design, m, nSrc, opts.seed || 1).map(function (v) { return v * L.level }) : layerSignal(L, design, nSrc, (hash(design.id + ':' + L.name) ^ ((opts.seed || 1) * 7919)) >>> 0, srcAt, m.drive && m.drive.length ? pathFn(m.drive, 1, 1) : null);
             var lp = 0, mf = 0, ex = 1 + (1 - L.carry) * .7; L._ca = Math.exp(-2 * Math.PI * Math.min(18000, 20000 / (1 + d0 / 60) * ((design.tone && design.tone.clarity) || 1)) / SR);      // set before the first sample: without it a sound could be silent the first time it was built
             for (var i = 0; i < nOut; i++) {
               var kk = i / step, k0 = kk | 0, u = kk - k0, d = Td[k0] + (Td[k0 + 1] - Td[k0]) * u, pn = Tp[k0] + (Tp[k0 + 1] - Tp[k0]) * u;
@@ -316,7 +333,7 @@
   D.arrival = function (design, m) { if (design.type !== 'oneshot' || !m) return 0; var sp = D.SPACES[m.space] || D.SPACES.open, d = m.path && m.path.length ? m.path[0][1] : 0; return Math.min(3, d / sp.c) };
 
   /* ---------- checks ---------- */
-  D.check = function (buf, design, m) {
+  D.check = function (buf, design, m, taken) {
     var lines = [], F = window.FORGE, me = F ? F.measure(buf) : null;
     function t(ok, label, val) { lines.push({ ok: !!ok, label: label, val: val }) }
     if (me) {
@@ -326,7 +343,7 @@
       t(me.startAbs < .02, 'Clean start (no click)', me.startAbs.toFixed(3));
       t(me.endDb < -45, 'Clean end (fades to silence)', me.endDb.toFixed(0) + ' dB');
     }
-    if (me && !design.tonal) t(me.ring.score < F.RING_MAX, 'No high ringing (no whistle above 2 kHz)', me.ring.score.toFixed(0) + ' dB at ' + me.ring.hz + ' Hz');
+    if (me && !design.tonal && !taken) t(me.ring.score < F.RING_MAX, 'No high ringing (no whistle above 2 kHz)', me.ring.score.toFixed(0) + ' dB at ' + me.ring.hz + ' Hz');
     t(design.layers.length >= 1 && design.layers.length <= D.MAX_LAYERS, '1 to 5 layers', design.layers.length + ' layers');
     var short = design.layers.filter(function (l) { return words(l.sounds_like) < 12 }).map(function (l) { return l.name });
     t(!short.length, 'Every layer is described in sound words (12+ words)', short.length ? 'short: ' + short.join(', ') : 'yes');
