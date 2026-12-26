@@ -89,16 +89,12 @@ ok(eng.prompts,'prompts: drive curve in the plan; proven methods, new sources an
 await p.click('.newcard');await p.fill('.modal input','Design test');await p.press('.modal input','Enter');await p.waitForTimeout(700);await p.click('text=Use Gilded');await p.waitForTimeout(600);await p.click('.tabs button:has-text("Voice & audio")');await p.waitForTimeout(300);
 await p.fill('textarea',fs.readFileSync(SP+'/script-long.txt','utf8'));await p.setInputFiles('.drop input[type=file]',SP+'/long.wav');await p.waitForTimeout(1200);await p.click('text=Listen and split into parts');await p.waitForSelector('.tl',{timeout:120000});
 await p.click('.side .stage:has-text("Sound")');await p.waitForTimeout(800);
-await p.click('.tabs button:has-text("Sound design")');await p.waitForTimeout(500);
-ok(/1 · Sound plan/i.test(await p.locator('.card').innerText())&&/Not planned yet/.test(await p.locator('.card').innerText()),'Sound design tab: the three steps, nothing planned yet');
-await p.click('button:has-text("Copy plan prompt N01")');await p.waitForTimeout(2500);const pp=await p.evaluate(()=>navigator.clipboard.readText());
+await p.locator('.sx-tile',{hasText:'Copy the prompt'}).click();await p.waitForTimeout(2500);const pp=await p.evaluate(()=>navigator.clipboard.readText());
 ok(/SOUND PLAN/.test(pp)&&/THE SOUND LIBRARY/.test(pp)&&/PART 1/.test(pp)&&/words: /.test(pp)&&/No human voices of any kind/.test(pp)&&/"path"/.test(pp),'plan prompt: parts, word times, library, path, no voices');
 const plan={reply:'SOUND PLAN',sounds:[{time:3,end:11,label:'Helicopter flies in',design:'helicopter-bell-huey',path:[[0,300,-.8],[5,20,0],[8,25,.2]],space:'mountains',volume:.7},{time:15,label:'Far explosion',design:'explosion-far-test',path:[[0,343,.4]],space:'open',volume:.9}],new_designs:[{id:'helicopter-bell-huey',object:'Bell UH-1'},{id:'explosion-far-test',object:'a fuel tank explosion'}]};
-await clear();await p.click('.card button:has-text("Paste reply")');await p.fill('.modal textarea','```json\n'+JSON.stringify(plan)+'\n```');await p.click('.modal .btn.primary');await p.waitForTimeout(1500);
-ok(/2 moments, 2 new sounds to design/.test(await toasts()),'paste plan: '+(await toasts()));
-const card=await p.locator('.card').innerText();ok(/D01/.test(card)&&/helicopter-bell-huey, explosion-far-test/.test(card)&&/0 of 2 made/.test(card),'step 2 lists D01 with both new sounds');
-ok((card.match(/Waiting for its design/g)||[]).length===2,'both moments wait for their design');
-await p.click('button:has-text("Copy D01")');await p.waitForTimeout(500);const dp=await p.evaluate(()=>navigator.clipboard.readText());
+await clear();await p.evaluate(t=>navigator.clipboard.writeText(t),'```json\n'+JSON.stringify(plan)+'\n```');await p.locator('.sx-tile',{hasText:'Paste the reply'}).click();await p.waitForTimeout(1500);
+ok(/The plan is in: 2 moments/.test(await toasts()),'paste plan: '+(await toasts()));
+await p.locator('.nextbar .btn').last().click();await p.waitForTimeout(400);await p.locator('.sx-card',{hasText:'Code, designed'}).click();await p.waitForTimeout(500);await p.locator('.nextbar .btn').last().click();await p.waitForTimeout(400);await p.locator('.sx-tile',{hasText:'Copy prompt D01'}).click();await p.waitForTimeout(500);const dp=await p.evaluate(()=>navigator.clipboard.readText());
 ok(/STEP 1 · RESEARCH/.test(dp)&&/web search/.test(dp)&&/at most 5 layers/.test(dp)&&/helicopter-bell-huey/.test(dp)&&/explosion-far-test/.test(dp)&&/"blade slap"/.test(dp),'design prompt D01: research, words, layers, logic, numbers, the example, both ids');
 const boom={id:'explosion-far-test',name:'Fuel tank explosion',words:'explosion blast fuel',type:'oneshot',length:4,size_m:20,research:'test',
  sounds_like:'A sudden splitting crack followed by a heavy rolling roar of burning fuel that tears the air, then a long deep rumble that rolls away over the hills with debris pattering down.',
@@ -107,27 +103,16 @@ const boom={id:'explosion-far-test',name:'Fuel tank explosion',words:'explosion 
  {name:'roar',job:'body',sounds_like:'a heavy tearing roar of burning fuel that swells and darkens quickly, like a huge gas burner lighting',near:'a wide tearing roar',far:'a soft whoomp',carry:.6,level:1,envelope:{attack:.01,release:1.6},changes:[[0,{freq:1}],[1.5,{freq:.25}]],source:{type:'noise',color:'pink',filter:'lowpass',freq:2500}},
  {name:'rumble',job:'tail',sounds_like:'a long low rolling rumble that you feel in the chest and that slowly rolls away like distant thunder',near:'a strong pressure',far:'the main thing you hear',carry:1,level:.9,start:.05,envelope:{attack:.15,release:3.6},source:{type:'noise',color:'brown',filter:'lowpass',freq:120}},
  {name:'debris',job:'texture',sounds_like:'small pieces of metal and dirt pattering and clinking down for a few seconds, fewer and fewer',near:'clear clinks and thumps',far:'lost',carry:.1,level:.4,start:.4,envelope:{attack:.05,release:2.5},source:{type:'grains',density:40,freq:[700,5000],decay:[.004,.03]}}]};
-await clear();await p.click('.card button:has-text("Paste reply")');await p.fill('.modal textarea',JSON.stringify({reply:'SOUND DESIGN D01',designs:[SFXDEX=await p.evaluate(()=>SFXD.EXAMPLE),boom]}));await p.click('.modal .btn.primary');
-await p.waitForFunction(()=>[...document.querySelectorAll('.toast')].some(t=>/Built 2 sounds/.test(t.innerText)),null,{timeout:40000}).catch(()=>{});
-ok(/Built 2 sounds and placed them/.test(await toasts()),'paste designs: added to the library, built and placed: '+(await toasts()));
-const card2=await p.locator('.card').innerText();ok(/In the library/.test(card2)&&/2 of 2 moments placed/.test(card2),'step 2 and 3 show done');
+await clear();await p.evaluate(t=>navigator.clipboard.writeText(t),JSON.stringify({reply:'SOUND DESIGN D01',designs:[SFXDEX=await p.evaluate(()=>SFXD.EXAMPLE),boom]}));await p.locator('.sx-tile',{hasText:'Paste the reply'}).click();
+await p.waitForFunction(()=>[...document.querySelectorAll('.toast')].some(t=>/2 sound designs made/.test(t.innerText)),null,{timeout:40000}).catch(()=>{});
+await p.waitForTimeout(2500);await p.waitForFunction(()=>!document.querySelector('.dz-busy'),null,{timeout:60000});ok(/2 sound designs made/.test(await toasts()),'paste designs: added to the library, built and placed: '+(await toasts()));
 const cues=await p.evaluate(()=>STORE.list().then(a=>{const P=a.filter(x=>x.name==='Design test')[0];return P.sound.cues.map(c=>({t:c.t,f:c.pickFrom,n:c.pickName,w:c.warn,e:c.err,id:c.id}))}));
 ok(cues.length===2&&cues.every(c=>c.f==='design'&&!c.e),'two sound design cues on the timeline '+JSON.stringify(cues.map(c=>c.n)));
 const ex=cues.filter(c=>/Fuel/.test(c.n))[0];ok(ex&&Math.abs(ex.t-16)<.02,'the far explosion is placed 1 s after it is seen (343 m): '+(ex&&ex.t));
 ok(cues.every(c=>!c.w),'both pass every check '+cues.map(c=>c.w||'').join(' '));
-await clear();await p.locator('.card .pitem',{hasText:'Helicopter flies in'}).locator('button[title="Hear it"]').click();await p.waitForTimeout(600);ok(!/bad/.test(await p.locator('.toast').evaluateAll(t=>t.map(x=>x.className).join(' '))),'hear a moment');
-// the Sound effects list shows them, and Redo makes a variation
-await p.click('.tabs button:has-text("Sound effects")');await p.waitForTimeout(500);
-ok(/Sound design: Helicopter \(Bell UH-1 Huey\)/.test(await p.locator('.card').innerText())&&/from the sound plan/.test(await p.locator('.card').innerText()),'Sound effects tab lists them as Sound design');
-const b1=await p.evaluate(id=>STORE.list().then(a=>{const P=a.filter(x=>x.name==='Design test')[0];return STORE.getBlob(P.id+':sfx:'+id).then(b=>b.size)}),cues[0].id);
-await clear();await p.locator('.card .pitem',{hasText:'Helicopter flies in'}).locator('button:has-text("Redo")').click();await p.waitForTimeout(3000);
-ok(/variation 2/.test(await p.locator('.card .pitem',{hasText:'Helicopter flies in'}).innerText()),'Redo builds variation 2');
 // the mix (same path as the MP4): helicopter heard from 3 s, explosion from 16 s
 const mix=await p.evaluate(()=>STORE.list().then(a=>{const P=a.filter(x=>x.name==='Design test')[0];return Promise.all(P.sound.cues.map(c=>STORE.getBlob(P.id+':sfx:'+c.id).then(b=>[c.id,b]))).then(l=>{const sfx={};l.forEach(x=>sfx[x[0]]=x[1]);return SOUND.mix(P,20,{narr:null,music:null,sfx})}).then(buf=>{const d=buf.getChannelData(0),pk=(a,b)=>{let m=0;for(let i=Math.floor(a*48000);i<Math.floor(b*48000);i++)m=Math.max(m,Math.abs(d[i]));return m};return {pre:pk(0,2.9),heli:pk(5,9),gap:pk(14.6,15.9),boom:pk(16,17)}})}));
 ok(mix.pre<.001&&mix.heli>.05&&mix.boom>mix.gap*2,'in the mix: silent before 3 s, helicopter after, explosion arrives at 16 s '+JSON.stringify(mix));
-// Edit the time of a design moment: the moment follows
-await p.locator('.card .pitem',{hasText:'Helicopter flies in'}).locator('button:has-text("Edit")').click();await p.click('.modal button:has-text("+0.1 s")');await p.click('.modal .btn.primary');await p.waitForTimeout(800);
-const mt=await p.evaluate(()=>STORE.list().then(a=>{const P=a.filter(x=>x.name==='Design test')[0];return P.sound.design.moments.filter(m=>/Helicopter/.test(m.label))[0].time}));ok(Math.abs(mt-3.1)<.01,'Edit moves the planned moment too ('+mt+')');
 // library tab and the design window
 await p.click('.tabs button:has-text("Library")');await p.waitForTimeout(600);
 ok(await p.locator('.dz-lib').count()===2,'library lists both designs');
@@ -163,17 +148,17 @@ const [dl]=await Promise.all([p.waitForEvent('download'),p.click('button:has-tex
 ok(/"designs"/.test(fs.readFileSync(dpath,'utf8')),'Save to a file gives the library as JSON');
 await p.setInputFiles('.card input[type=file]',dpath);await p.waitForTimeout(1000);ok(/loaded into the library/.test(await toasts()),'Load a file works (nothing newer, so nothing replaced)');
 // reload: everything kept; the deleted design's moment waits again
-await p.reload();await p.waitForTimeout(1500);await p.click('.side .stage:has-text("Sound")').catch(()=>{});await p.waitForTimeout(800);await p.click('.tabs button:has-text("Sound design")');await p.waitForTimeout(1500);
-const c3=await p.locator('.card').innerText();ok(/2 moments planned/.test(c3)&&/Waiting for its design "explosion-far-test"/.test(c3),'after reload: plan kept; the deleted design\'s moment waits for it');
+await p.reload();await p.waitForTimeout(1500);await p.click('.side .stage:has-text("Sound")').catch(()=>{});await p.waitForTimeout(800);await p.click('.toolbar .tabs button:has-text("Sound effects")');await p.locator('.sx-step').first().click();await p.waitForTimeout(1500);
+ok(await p.evaluate(()=>STORE.list().then(a=>{const S=a.filter(x=>x.name==='Design test')[0].sound;return S.design.moments.length===2&&S.cues.length===2&&S.cues.every(c=>c.pickName)})),'after reload: plan kept; a sound that is in the video stays when its design is deleted');
 ok(await p.evaluate(()=>{const m=document.querySelector('.main');return m.scrollHeight<=m.clientHeight+2}),'sound page fits the window');
 // a new video reuses the library
 await p.goto('http://localhost:8125/');await p.waitForTimeout(800);await p.click('.newcard');await p.fill('.modal input','Design test 2');await p.press('.modal input','Enter');await p.waitForTimeout(700);await p.click('text=Use Gilded');await p.waitForTimeout(600);await p.click('.tabs button:has-text("Voice & audio")');await p.waitForTimeout(300);
 await p.fill('textarea',fs.readFileSync(SP+'/script-long.txt','utf8'));await p.setInputFiles('.drop input[type=file]',SP+'/long.wav');await p.waitForTimeout(1200);await p.click('text=Listen and split into parts');await p.waitForSelector('.tl',{timeout:120000});
-await p.click('.side .stage:has-text("Sound")');await p.waitForTimeout(800);await p.click('.tabs button:has-text("Sound design")');await p.waitForTimeout(500);
-await p.click('button:has-text("Copy plan prompt N01")');await p.waitForTimeout(2500);ok(/- helicopter-bell-huey — Helicopter/.test(await p.evaluate(()=>navigator.clipboard.readText())),'a new video\'s plan prompt offers the library designs');
-await clear();await p.click('.card button:has-text("Paste reply")');await p.fill('.modal textarea',JSON.stringify({sounds:[{time:2,end:6,label:'Same helicopter',design:'helicopter-bell-huey',path:[[0,50,0]],space:'open'}],new_designs:[]}));await p.click('.modal .btn.primary');
-await p.waitForFunction(()=>[...document.querySelectorAll('.toast')].some(t=>/Built 1 sound/.test(t.innerText)),null,{timeout:30000}).catch(()=>{});
-ok(/every sound is already in the library/.test(await toasts())&&/Built 1 sound/.test(await toasts()),'a reused design is built at once, nothing new to design');
+await p.click('.side .stage:has-text("Sound")');await p.waitForTimeout(800);await p.click('.toolbar .tabs button:has-text("Sound effects")');await p.locator('.sx-step').first().click();await p.waitForTimeout(500);
+await p.locator('.sx-tile',{hasText:'Copy the prompt'}).click();await p.waitForTimeout(2500);ok(/- helicopter-bell-huey — Helicopter/.test(await p.evaluate(()=>navigator.clipboard.readText())),'a new video\'s plan prompt offers the library designs');
+await clear();await p.evaluate(t=>navigator.clipboard.writeText(t),JSON.stringify({sounds:[{time:2,end:6,label:'Same helicopter',design:'helicopter-bell-huey',path:[[0,50,0]],space:'open'}],new_designs:[]}));await p.locator('.sx-tile',{hasText:'Paste the reply'}).click();
+await p.waitForFunction(()=>[...document.querySelectorAll('.toast')].some(t=>/The plan is in/.test(t.innerText)),null,{timeout:30000}).catch(()=>{});
+await p.waitForTimeout(3000);ok(await p.evaluate(()=>STORE.list().then(a=>{const c=a.filter(x=>x.name==='Design test 2')[0].sound.cues;return c.length===1&&!!c[0].pickName})),'a sound of the library is used at once, nothing to make');
 // phone
 await p.setViewportSize({width:390,height:780});await p.waitForTimeout(400);await p.click('.tabs button:has-text("Library")');await p.waitForTimeout(500);await p.locator('.dz-lib').first().click();await p.waitForSelector('.dz');await p.waitForTimeout(1500);
 ok(await p.evaluate(()=>{const m=document.querySelector('.modal');return m.scrollWidth<=m.clientWidth+2&&document.documentElement.scrollWidth<=392}),'phone: design window has no sideways spill');

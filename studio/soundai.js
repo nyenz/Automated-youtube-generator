@@ -16,10 +16,10 @@
   A.setKey = function (k) { try { localStorage.setItem('studio.hfKey', String(k || '').trim()) } catch (e) { } };
   /* short words: these models want a picture of the sound, not orders */
   A.words = function (d) {
-    var step = /step/.test(d.id), loop = d.type === 'loop' && !/^app-/.test(d.id), s = String(d.sounds_like || d.name).split(/(?<=\.)\s+/)[0].slice(0, 230);
+    var step = /^app-step/.test(d.id), loop = d.type === 'loop' && !/^app-/.test(d.id), s = String(d.sounds_like || d.name).split(/(?<=\.)\s+/)[0].slice(0, 230);
     return (step ? 'Single ' + d.name.replace(/^Footsteps/, 'footsteps').toLowerCase().replace(/^(flat shoes|high heels|sneakers|boots|bare feet)/, 'footsteps in $1').replace('footsteps in bare feet', 'barefoot footsteps') + ', walking slowly, each step clearly separate. ' : d.name + '. ') + s + (loop ? ' Steady background ambience.' : ' Very close and dry, clean foley recording.') + ' No music, no voices.';
   };
-  A.seconds = function (d, m) { var s = /step/.test(d.id) ? 8 : d.type === 'loop' && !/^app-/.test(d.id) ? 20 : 6; return Math.min(s, m && m.max || 30) };
+  A.seconds = function (d, m) { var s = /^app-step/.test(d.id) ? 8 : d.type === 'loop' && !/^app-/.test(d.id) ? 20 : 6; return Math.min(s, m && m.max || 30) };
 
   /* ---------- on this computer ---------- */
   var W = null, STOP = null;
@@ -39,7 +39,7 @@
 
   /* ---------- online places (Gradio on Hugging Face) ---------- */
   function plain(m, t) {
-    t = String(t || ''); if (/quota/i.test(t)) return m.label + ': the free minutes are used up for now.' + (A.key() ? ' Try again later, or use another model.' : ' With your own free Hugging Face key (Settings, top right) you get more. Or use another model.');
+    t = String(t || ''); if (/quota/i.test(t)) return m.label + ': the free minutes are used up for now.' + (!m.key || A.key() ? ' Try again later, or use another model.' : ' With your own free Hugging Face key (Settings, top right) you get more. Or use another model.');
     if (/queue|busy|too many/i.test(t)) return m.label + ' is very busy. Try again in a few minutes, or use another model.'; return m.label + ' did not make a sound' + (t && t !== 'null' ? ': ' + t.slice(0, 160) : m.key && !A.key() ? '. It often needs a free Hugging Face key (Settings, top right).' : '.') + ' Try again, or use another model.';
   }
   async function online(m, o, on) {

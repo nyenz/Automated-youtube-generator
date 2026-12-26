@@ -48,11 +48,9 @@ ok(await p.evaluate(()=>['whoosh swish transition','impact hit boom cinematic','
 await p.click('.newcard');await p.fill('.modal input','Forge test');await p.press('.modal input','Enter');await p.waitForTimeout(700);await p.click('text=Use Gilded');await p.waitForTimeout(600);await p.click('.tabs button:has-text("Voice & audio")');await p.waitForTimeout(300);
 await p.fill('textarea',fs.readFileSync(SP+'/script-long.txt','utf8'));await p.setInputFiles('.drop input[type=file]',SP+'/long.wav');await p.waitForTimeout(1200);await p.click('text=Listen and split into parts');await p.waitForSelector('.tl',{timeout:120000});
 await p.click('.side .stage:has-text("Sound")');await p.waitForTimeout(800);
-await p.click('.tabs button:has-text("Sound effects")');await p.waitForTimeout(400);
-await p.click('button:has-text("Sonnet prompt")');await p.waitForTimeout(700);const sp=await p.evaluate(()=>navigator.clipboard.readText());
-ok(/made by code and always available/.test(sp)&&/explosion \(a real blast/.test(sp),'the Sonnet sound prompt lists the code sounds');
+await p.click('.toolbar .tabs button:has-text("Library")');await p.waitForTimeout(400);
 // the window on its own
-await p.click('button:has-text("Code sounds")');await p.waitForSelector('.fl');await p.waitForFunction(()=>/Passes all/.test(document.querySelector('.fl').innerText),null,{timeout:15000}).catch(()=>{});
+await p.click('button:has-text("Ready-made sounds")');await p.waitForSelector('.fl');await p.waitForFunction(()=>/Passes all/.test(document.querySelector('.fl').innerText),null,{timeout:15000}).catch(()=>{});
 ok(await p.locator('.fl-item').count()===eng.count,'the window lists every code sound');
 ok(/Passes all \d+ checks/.test(await p.locator('.fl').innerText()),'the checks show live: '+(await p.locator('.fl-status').innerText()));
 await p.click('.fl-item:has-text("Explosion")');await p.waitForFunction(()=>/Explosion/.test(document.querySelector('.fl-head h4').innerText)&&/Passes all/.test(document.querySelector('.fl-status').innerText),null,{timeout:15000}).catch(()=>{});
@@ -69,28 +67,18 @@ await p.click('.fl-head .btn.primary');ok(/Play/.test(await p.locator('.fl-head 
 const mb=await p.locator('.modal').boundingBox();ok(mb.y>=0&&mb.y+mb.height<=720,'the window fits 1366 x 720 ('+Math.round(mb.height)+' px)');
 await p.screenshot({path:SP+'/forge-1.png'});
 await p.keyboard.press('Escape');await p.waitForTimeout(300);ok(!(await p.locator('.fl').count()),'Escape closes the window');
-// shape a cue
-await p.click('button:has-text("Paste cues")');await p.fill('.modal textarea','{"cues":[{"time":4,"label":"House explodes","search":"distant explosion"}]}');await p.click('.modal .btn.primary');
-await p.waitForFunction(()=>[...document.querySelectorAll('.card .pitem')].some(r=>/Explosion \(made by code, take 1\)/.test(r.innerText)),null,{timeout:20000}).catch(()=>{});
-ok(/Explosion \(made by code, take 1\)/.test(await p.locator('.card .pitem',{hasText:'House explodes'}).innerText()),'a pasted cue gets a code-made explosion by itself');
-const before=await p.evaluate(()=>STORE.list().then(a=>{const P=a.filter(x=>x.name==='Forge test')[0];const c=P.sound.cues[0];return STORE.getBlob(P.id+':sfx:'+c.id).then(b=>({size:b.size,dist:c.code.p.distance}))}));
-ok(before.size>1000&&before.dist>=.7,'the sound is saved in the project as a WAV, and "distant" set Distance ('+before.dist+')');
-await p.locator('.card .pitem',{hasText:'House explodes'}).locator('button:has-text("Shape")').click();await p.waitForSelector('.fl');await p.waitForTimeout(1200);
-ok(/Shape the sound at 0:04/.test(await p.locator('.modal h3').innerText())&&/Explosion/.test(await p.locator('.fl-head h4').innerText()),'Shape opens the window on this cue\'s sound');
-ok(Math.abs(+(await p.locator('.fl-row input[type=range]').nth(1).inputValue())-before.dist)<.01,'the window starts from the cue\'s own settings');
-await p.locator('.fl-row input[type=range]').nth(0).fill('0.9');await p.click('button[aria-label="Next take"]');await p.waitForTimeout(1500);
-await p.click('.modal button:has-text("Use for this effect")');await p.waitForTimeout(1500);
-const after=await p.evaluate(()=>STORE.list().then(a=>{const P=a.filter(x=>x.name==='Forge test')[0];const c=P.sound.cues[0];return STORE.getBlob(P.id+':sfx:'+c.id).then(b=>({size:b.size,take:c.code.p.take,s:c.code.p.size,name:c.pickName}))}));
-ok(after.take===2&&Math.abs(after.s-.9)<.01&&after.size!==before.size&&/take 2/.test(await p.locator('.card .pitem',{hasText:'House explodes'}).innerText()),'Use for this effect keeps the new sound and its settings ('+after.name+')');
-// into the mix (the same path the MP4 uses)
-const mix=await p.evaluate(()=>STORE.list().then(a=>{const P=a.filter(x=>x.name==='Forge test')[0];const c=P.sound.cues[0];return STORE.getBlob(P.id+':sfx:'+c.id).then(blob=>SOUND.mix(P,8,{narr:null,music:null,sfx:{[c.id]:blob}})).then(buf=>{const d=buf.getChannelData(0);let pre=0,post=0;for(let i=0;i<4*48000;i++)pre=Math.max(pre,Math.abs(d[i]));for(let i=4*48000;i<d.length;i++)post=Math.max(post,Math.abs(d[i]));return {pre,post}})}));
-ok(mix.pre<.01&&mix.post>.1,'the code sound plays at its cue time in the mix (silent before 4 s, loud after)');
-ok(/take 2/.test(await p.locator('.card .pitem',{hasText:'House explodes'}).innerText()),'still there after the mix');
-await p.reload();await p.waitForTimeout(1200);await p.click('.side .stage:has-text("Sound")').catch(()=>{});await p.waitForTimeout(600);await p.click('.tabs button:has-text("Sound effects")').catch(()=>{});await p.waitForTimeout(400);
-ok(/Explosion \(made by code, take 2\)/.test(await p.locator('.card').innerText()),'kept after closing and opening the app');
-ok(await p.evaluate(()=>{const m=document.querySelector('.main');return m.scrollHeight<=m.clientHeight+2}),'sound page still fits the window');
+// shape one for a sound of the plan
+await p.click('.toolbar .tabs button:has-text("Sound effects")');await p.waitForTimeout(300);await p.evaluate(()=>navigator.clipboard.writeText('{"sounds":[{"time":4,"label":"House explodes","design":"explosion-house","tier":1,"path":[[0,3,0]],"space":"open"}],"new_designs":[{"id":"explosion-house","object":"A house explodes","search":"distant explosion"}]}'));await p.locator('.sx-tile',{hasText:'Paste the reply'}).click();await p.waitForTimeout(1200);
+await p.locator('.nextbar .btn').last().click();await p.waitForTimeout(400);await p.locator('.sx-card',{hasText:'ready-made'}).click();await p.waitForTimeout(500);await p.locator('.nextbar .btn').last().click();await p.waitForTimeout(400);await p.locator('.sx-go').click();await p.waitForTimeout(3000);
+ok(/Explosion \(made by code/.test(await p.locator('.sx-item').innerText()),'a planned explosion gets the ready-made explosion');
+await p.locator('.sx-item button:has-text("Change")').click();await p.waitForTimeout(300);await p.click('.chip:has-text("Shape a sound")');await p.waitForSelector('.fl');await p.waitForTimeout(1200);await p.locator('.fl-row input[type=range]').nth(0).fill('0.9');await p.click('button[aria-label="Next take"]');await p.waitForTimeout(1500);await p.click('.modal button:has-text("Use for this effect")');await p.waitForTimeout(2500);
+ok(/take 2/.test(await p.locator('.sx-item').innerText()),'Shape: the changed sound is used');
+const mix=await p.evaluate(()=>STORE.list().then(a=>{const P=a.filter(x=>x.name==='Forge test')[0];const c=P.sound.cues[0];return STORE.getBlob(P.id+':sfx:'+c.id).then(blob=>SOUND.mix(P,8,{narr:null,music:null,sfx:{[c.id]:blob}})).then(buf=>{const d=buf.getChannelData(0);let pre=0,post=0;for(let i=0;i<4*48000;i++)pre=Math.max(pre,Math.abs(d[i]));for(let i=4*48000;i<d.length;i++)post=Math.max(post,Math.abs(d[i]));return{pre,post}})}));
+ok(mix.pre<.01&&mix.post>.1,'it plays at its time in the mix (silent before 4 s, loud after)');
+ok(await p.evaluate(()=>{const m=document.querySelector('.main');return m.scrollHeight<=m.clientHeight+2}),'sound page fits the window');
+await p.click('.toolbar .tabs button:has-text("Library")');await p.waitForTimeout(300);
 // phone
-await p.setViewportSize({width:390,height:780});await p.waitForTimeout(400);await p.click('button:has-text("Code sounds")');await p.waitForSelector('.fl');await p.waitForTimeout(1200);
+await p.setViewportSize({width:390,height:780});await p.waitForTimeout(400);await p.click('button:has-text("Ready-made sounds")');await p.waitForSelector('.fl');await p.waitForTimeout(1200);
 ok(await p.evaluate(()=>{const m=document.querySelector('.modal');return m.scrollWidth<=m.clientWidth+2&&document.documentElement.scrollWidth<=392}),'phone: the window has no sideways spill');
 await p.screenshot({path:SP+'/forge-2-phone.png'});
 ok(!errs.length,'no page errors '+errs.join(' | '));

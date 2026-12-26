@@ -23,7 +23,7 @@ await p.click('.vid-btn');await p.waitForTimeout(300);
 if(!await p.evaluate(()=>STORE.list().then(a=>{const P=a.filter(x=>x.name==='Export test')[0];return !!JOBS.blocks(P).parts.length}))){await p.locator('.vid-row').first().locator('button:has-text("Make and download")').click();await p.waitForTimeout(400);
 ok(/not built yet: S01/.test((await p.locator('.toast').allInnerTexts()).join('|')),'missing parts: it says which part is missing');if(await p.locator('.veil').count())await p.click('.modal .x')}else{await p.click('.modal .x')}
 await useIt('scene-1');
-await p.click('.side .stage:has-text("Sound")');await p.waitForTimeout(600);await p.setInputFiles('.card input[type=file]',SP+'/a.wav');await p.waitForTimeout(1000);
+await p.click('.side .stage:has-text("Sound")');await p.waitForTimeout(600);await p.click('.toolbar .tabs button:has-text("Music")');await p.waitForTimeout(400);await p.setInputFiles('.card input[type=file]',SP+'/a.wav');await p.waitForTimeout(1000);
 // from Sound: the small copy, while moving to another stage
 await p.click('.vid-btn');await p.waitForTimeout(300);await p.screenshot({path:SP+'/vid1.png'});
 ok(await p.locator('.vid-row').count()===2&&/1080 x 1920/.test(await p.locator('.vid-row').nth(0).innerText())&&/720 x 1280/.test(await p.locator('.vid-row').nth(1).innerText()),'Sound: Download video offers full quality and a small copy');

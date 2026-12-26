@@ -43,8 +43,8 @@ ok(S2.sound.music&&S2.sound.musicVol===.5&&S2.sound.duckDb===-14,'the music and 
 ok(S2.sound.design&&S2.sound.design.moments.length===1&&Math.abs(S2.sound.design.moments[0].time-3.8)<.3,'the sound design moment moved too');
 const have=await p.evaluate(id=>Promise.all(['d','th','m'].map(k=>STORE.getBlob(id+':sfx:'+k))).then(a=>a.map(x=>!!x)).then(a=>STORE.getBlob(id+':music').then(m=>a.concat(!!m))),S.id);
 ok(have.join()==='true,true,false,true','the sound files are copied (not the one left out), and the music file');
-const line=await p.locator('.twin-line').innerText().catch(()=>'');
-ok(/2-for-1/.test(line)&&/2 sounds moved/.test(line)&&/1 left out/.test(line)&&/Copy again/.test(line),'the Sound page says where the sounds came from, with Copy again');
+const line=await p.locator('.titlebar').first().innerText().catch(()=>'');
+ok(/2 sounds came from/.test(line)&&/1 left out/.test(line)&&/Copy again/.test(line),'the Sound page says where the sounds came from, with Copy again');
 ok(/Undo/.test(await toasts()),'the copy can be undone');
 // stage 7: thumbnails and the upload package together; the workshop has no Upload tab
 await p.goto('http://localhost:8125/#'+S.id+'/thumbs');await p.waitForTimeout(1000);

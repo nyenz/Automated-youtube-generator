@@ -27,7 +27,7 @@ ok(L.peak<=.9,'peaks are caught (highest '+L.peak.toFixed(2)+')');
 ok(L.off,'with Even out off and Clean off the song is left as it is');
 // UI
 await p.goto('http://localhost:8125/#/'+pid+'/sound');await p.reload();await p.waitForTimeout(1500);
-await p.setInputFiles('.card input[type=file][accept="audio/*"]',SP+'/song.wav');await p.waitForTimeout(1500);
+await p.click('.toolbar .tabs button:has-text("Music")');await p.waitForTimeout(400);await p.setInputFiles('.card input[type=file][accept="audio/*"]',SP+'/song.wav');await p.waitForTimeout(1500);
 const card=await p.locator('.card').first().innerText();
 ok(/Stay down in pauses/.test(card)&&/Even out the song/.test(card)&&/Cut rumble and hiss/.test(card),'the card has Stay down in pauses, Even out the song, and Clean');
 ok(/Set as my defaults/.test(card)&&/Use my defaults/.test(card),'and Set as my defaults / Use my defaults');

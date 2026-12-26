@@ -54,7 +54,7 @@ ok(await p.evaluate(()=>STORE.list().then(a=>JOBS.list(a[0]).every(j=>JOBS.picke
 await p.evaluate(()=>document.querySelectorAll('.toasts').forEach(t=>t.remove()));
 const M=async n=>{await p.waitForTimeout(1200);const r=await p.evaluate(()=>{const m=document.querySelector('.main');return [m.scrollHeight,m.clientHeight]});ok(r[0]<=r[1]+2,'page fits 1366x720 without scrolling: '+n+' ('+r[0]+' / '+r[1]+')');await p.screenshot({path:SP+'/m-'+n+'.png'})};
 for(const [n,st] of [['style','Style'],['audio','Script'],['prompts','Prompts'],['results','Results'],['sound','Sound'],['export','Watch'],['thumbs','Thumbnails']]){await p.click('.side .stage:has-text("'+st+'")');await M(n)}
-await p.click('.side .stage:has-text("Sound")');await p.click('.tabs button:has-text("Sound effects")');await M('sound-sfx');
+await p.click('.side .stage:has-text("Sound")');await p.click('.toolbar .tabs button:has-text("Music")');await M('sound-music');
 await p.click('.side .stage:has-text("Script")');await p.click('.tabs button:has-text("Voice & audio")');await M('audio-inputs');
 await p.click('.side .stage:has-text("Results")');await p.click('.tabs button:has-text("All")');await p.locator('.jt-body .jt-row',{hasText:'Part 1'}).click();await M('result-scene');
 await p.click('.tabs button:has-text("Problems")').catch(()=>{});await M('result-probs');
@@ -64,6 +64,6 @@ await p.click('.side .stage:has-text("Thumbnails")');await p.waitForTimeout(500)
 await p.goto('http://localhost:8125/');await M('home');
 // phone: nothing may spill sideways
 const pid=await p.evaluate(()=>STORE.list().then(a=>a[0].id));await p.setViewportSize({width:390,height:844});
-for(const r of ['style','audio','prompts','pick','sound','thumbs','export','pick/scene-1']){await p.goto('http://localhost:8125/#/'+pid+'/'+r);await p.waitForTimeout(900);ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1&&[...document.querySelectorAll('.page *')].every(e=>e.getBoundingClientRect().right<=innerWidth+1||e.closest('.scrollbox,.scroller,.tabs,.side,.jt-body,.chips'))),'phone 390 px, nothing spills sideways: '+r)}
+for(const r of ['style','audio','prompts','pick','sound','thumbs','export','pick/scene-1']){await p.goto('http://localhost:8125/#/'+pid+'/'+r);await p.waitForTimeout(900);ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1&&[...document.querySelectorAll('.page *')].every(e=>e.getBoundingClientRect().right<=innerWidth+1||e.closest('.scrollbox,.sx-steps,.scroller,.tabs,.side,.jt-body,.chips'))),'phone 390 px, nothing spills sideways: '+r)}
 await p.screenshot({path:SP+'/m-phone.png'});
 console.log(R.join('\n'));await b.close();})();
