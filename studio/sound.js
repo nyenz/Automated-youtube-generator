@@ -150,16 +150,6 @@
   };
   /* Living Ink: what the film itself reports (steps, doors, chairs, cuts) */
   SD.filmNote = function (P) { var I = window.INK, S = SD.cfg(P); if (!I || !I.on(P) || !window.FOLEY || (S.design && S.design.foley && S.design.foley.on === false)) return ''; return window.FOLEY.tell(I.heard(P), I.shoes(P)) };
-  SD.cuePrompt = function (P) {
-    var plan = window.GK.plan(P), W = (P.timing && P.timing.words) || [];
-    return 'PROMPT S5 \u00B7 SOUND MOMENTS\nYou are the sound designer of a narrated YouTube video. Pick sound effects that make the story feel real. Sounds only where something physical happens or for a strong emotional beat. Never on every sentence, never under every word.\n' + SD.densityRule(P) + 'VARIETY: every sound different; never the same kind of sound twice in a row; at most 2 impacts and 3 whooshes in the whole video.\n\n' +
-      'Here are the parts, with what is seen and the word times (seconds of the narration):\n' +
-      plan.parts.map(function (p) {
-        var ws = W.filter(function (w) { return w[1] >= p.start && w[1] < p.end }).map(function (w) { return w[0] + '@' + w[1].toFixed(2) }).join(' ');
-        return 'PART ' + p.id + ' (' + p.start + ' to ' + p.end + ' s) ' + (p.place ? 'place: ' + p.place + '. ' : '') + (p.beats ? 'seen: ' + [].concat(p.beats).join(' / ') + '. ' : '') + '\nwords: ' + ws;
-      }).join('\n\n') +
-      '\n\n' + SD.filmNote(P) + 'These sounds are made by code and always available, so prefer their names as search words, plus words like big, small, distant, close, inside, sharp or muffled: ' + (window.FORGE ? window.FORGE.promptList() : '') + '.' + '\n\n' + window.JOBS.jsonRules() + '{"cues": [{"time": seconds, "tier": 1 or 2 or 3, "label": "what happens", "search": "2 to 4 words to search a sound library, e.g. ice crack", "volume": 0.2 to 1}]}';
-  };
   /* S6: real recorded sounds, found on the web by a model with web search, from many free libraries (not only one) */
   SD.SOURCES = [
     ['Pixabay Sound Effects', 'pixabay.com/sound-effects', 'Pixabay Content License: free, also for monetized videos, no credit needed'],
@@ -171,41 +161,27 @@
     ['Zapsplat', 'zapsplat.com', 'free account; the free licence needs a credit to zapsplat.com'],
     ['SoundBible', 'soundbible.com', 'only items marked Public Domain or CC BY'],
     ['Uppbeat (sound effects)', 'uppbeat.io/sfx', 'free plan; check the credit it asks for']];
-  SD.findPrompt = function (P) {
-    var S = SD.cfg(P), plan = window.GK.plan(P), W = (P.timing && P.timing.words) || [], dur = (P.timing && P.timing.duration) || 0;
-    var have = S.cues.filter(function (c) { return !c.off }).sort(function (a, b) { return a.t - b.t });
-    return 'PROMPT S6 · REAL SOUND EFFECTS FROM FREE LIBRARIES (use web search)\n' +
-      'You are the sound designer of a narrated ' + (P.format === 'long' ? 'long YouTube video' : 'YouTube Short') + ' (' + Math.round(dur) + ' s). Choose the sound moments AND find a real recorded sound for each one in free online sound libraries. Use your web search: open the library pages and check that each sound really exists, what it sounds like (its title, tags and description), its length and its licence.\n\n' +
-      'WHERE TO LOOK (search several, not only one; use the one with the best matching sound for each moment):\n' + SD.SOURCES.map(function (x, i) { return (i + 1) + '. ' + x[0] + ' (' + x[1] + '): ' + x[2] }).join('\n') + '\n' +
+  /* list: the sounds of the plan [{ id, name, like, uses: ['0:12 door opens'], loop }] */
+  SD.findPrompt = function (P, list) {
+    return 'PROMPT S6 \u00B7 REAL RECORDINGS FOR THE PLANNED SOUNDS (use web search)\nThe sounds of a narrated ' + (P.format === 'long' ? 'long YouTube video' : 'YouTube Short') + ' are already planned. Your job: find a real recording for EACH sound in the list, in free online sound libraries. Use your web search: open the library pages and check that each recording really exists, what it sounds like (title, tags, description), its length and its licence. Do not add sounds and do not leave any out.\n\n' +
+      'WHERE TO LOOK (search several; use the best matching recording for each sound):\n' + SD.SOURCES.map(function (x, i) { return (i + 1) + '. ' + x[0] + ' (' + x[1] + '): ' + x[2] }).join('\n') + '\n' +
       'NEVER use: anything "non-commercial" (NC), BBC Sound Effects (non-commercial licence), paid libraries, ripped movie or game sounds, or sounds with music or speech in them.\n\n' +
-      'WHAT A GOOD CHOICE IS\n' +
-      SD.filmNote(P) + '- Sounds only where something physical happens in the picture (a door, ice cracking, a heartbeat monitor, footsteps in snow, a car, wind, water) or for a few strong emotional beats. Not on every sentence.\n- ' + SD.densityRule(P) +
-      '- VARIETY: no two moments use the same kind of sound unless the same thing happens again. Do not fall back on generic boom, bang, impact or whoosh; name the real thing (e.g. "wooden door creak, slow", "boots crunching on snow", "hospital heart monitor beeping"). At most 2 impacts and 3 whooshes in the whole video.\n' +
-      '- Match the place and the distance: inside or outside, near or far, big or small.\n' +
-      '- Short and clean: prefer single sounds of 0.3 to 6 s; ambiences (wind, room tone, crowd) may be 10 to 30 s.\n' +
-      '- If the page shows where the useful part is (from the waveform or the description), give cut_start and cut_end in seconds; otherwise 0 and the full length.\n\n' +
-      (have.length ? 'MOMENTS ALREADY PLANNED (keep the good ones and give them real sounds; change or drop the ones that do not fit):\n' + have.map(function (c) { return '- ' + c.t.toFixed(2) + ' s: ' + c.label + ' (' + c.query + ')' }).join('\n') + '\n\n' : '') +
-      'THE VIDEO (parts, what is seen, and the narration with each word’s time in seconds):\n' +
-      plan.parts.map(function (p) {
-        var ws = W.filter(function (w) { return w[1] >= p.start && w[1] < p.end }).map(function (w) { return w[0] + '@' + w[1].toFixed(2) }).join(' ');
-        return 'PART ' + p.id + ' (' + p.start + ' to ' + p.end + ' s) ' + (p.place ? 'place: ' + p.place + '. ' : '') + (p.beats ? 'seen: ' + [].concat(p.beats).join(' / ') + '. ' : '') + '\nwords: ' + ws;
-      }).join('\n\n') +
-      '\n\nANSWER with ONE ```json block and nothing else:\n' +
-      '{"sounds": [{"time": seconds in the video (on the word where it happens), "label": "what happens, in a few words", "search": "2 to 4 plain sound words", "volume": 0.2 to 1, "tier": 1 or 2 or 3, ' +
-      '"options": [{"source": "library name", "title": "the sound’s exact title on the page", "url": "the direct page of that one sound", "license": "its licence", "credit": "the credit line to put in the description, or empty if none is needed", "length": seconds, "cut_start": seconds, "cut_end": seconds}]}]}\n' +
-      'Give 2 or 3 options per moment, from different libraries when you can, best first. Include a Freesound option (CC0 or CC BY) whenever a good one exists: the app downloads Freesound sounds by itself; the others are downloaded by hand. Every url must be a real page you opened, never a guess. Never the same sound for two moments.';
+      'WHAT A GOOD CHOICE IS\n- The real thing, exactly as described: material, size, speed, number, place. Not a generic boom, bang or whoosh.\n- Recorded close and clean, with little echo: the app adds the distance and the room.\n- One event: 0.3 to 6 s. "keeps going" sounds: 10 to 30 s, steady.\n- Never the same recording for two sounds.\n- If the page shows where the useful part is, give cut_start and cut_end in seconds; otherwise 0 and the full length.\n\n' +
+      'THE SOUNDS\n' + list.map(function (x, i) { return (i + 1) + '. id "' + x.id + '" \u2014 ' + x.name + (x.loop ? ' (keeps going)' : ' (one event)') + (x.like ? '. ' + x.like : '') + (x.uses && x.uses.length ? '. Used at: ' + x.uses.slice(0, 4).join('; ') : '') }).join('\n') +
+      '\n\nANSWER with ONE ```json block and nothing else:\n{"reply": "REAL SOUNDS", "found": [{"id": "the id from the list, exactly", ' +
+      '"options": [{"source": "library name", "title": "the exact title on the page", "url": "the direct page of that one sound", "license": "its licence", "credit": "the credit line for the description, or empty if none is needed", "length": seconds, "cut_start": seconds, "cut_end": seconds}]}]}\n' +
+      'Give 2 or 3 options for each sound, from different libraries when you can, best first. Include a Freesound option (CC0 or CC BY) whenever a good one exists: the app downloads Freesound by itself, the others are downloaded by hand. Every url must be a real page you opened, never a guess.';
   };
   SD.parseFind = function (text) {
     text = String(text || ''); var m = /```(?:json)?\s*([\s\S]*?)```/.exec(text), src = m ? m[1] : text, a = src.indexOf('{'), b = src.lastIndexOf('}'), j = null;
     try { j = JSON.parse(src.slice(a, b + 1)) } catch (e) { return null }
-    var list = j && (j.sounds || j.cues); if (!Array.isArray(list)) return null;
+    var list = j && (j.found || (Array.isArray(j.sounds) && j.sounds.some(function (x) { return x && x.options }) ? j.sounds : null)); if (!Array.isArray(list)) return null;
     function num(x, d) { x = +x; return isFinite(x) ? x : d }
-    return list.filter(function (c) { return c && isFinite(+c.time) }).map(function (c) {
-      var opts = (Array.isArray(c.options) ? c.options : []).filter(function (o) { return o && /^https?:\/\//.test(String(o.url || '')) && !/non.?commercial|\bNC\b|BY-NC/i.test(String(o.license || '')) && !/bbcrewind|sound-effects\.bbcrewind/i.test(String(o.url)) }).slice(0, 4).map(function (o) {
+    return list.filter(function (c) { return c && c.id }).map(function (c) {
+      return { id: String(c.id), opts: (Array.isArray(c.options) ? c.options : []).filter(function (o) { return o && /^https?:\/\//.test(String(o.url || '')) && !/non.?commercial|\bNC\b|BY-NC/i.test(String(o.license || '')) && !/bbcrewind/i.test(String(o.url)) }).slice(0, 4).map(function (o) {
         var cs = Math.max(0, num(o.cut_start, 0)), ce = num(o.cut_end, 0);
         return { source: String(o.source || '').slice(0, 60), title: String(o.title || 'sound').slice(0, 120), url: String(o.url).slice(0, 500), license: String(o.license || '').slice(0, 120), credit: String(o.credit || '').trim().slice(0, 200), len: num(o.length, 0), cut: ce > cs + .05 ? { a: cs, b: ce } : null };
-      });
-      return { t: Math.max(0, +c.time), tier: +c.tier ? Math.max(1, Math.min(3, Math.round(+c.tier))) : null, label: String(c.label || c.search || 'sound').slice(0, 80), query: String(c.search || c.label || '').slice(0, 60), vol: Math.max(.05, Math.min(1, +c.volume || .6)), from: 'web', opts: opts };
+      }) };
     });
   };
   /* credit lines for the description: only sounds in use that need one, each once */
@@ -215,13 +191,6 @@
     if (S.music && S.music.credit) out.unshift(S.music.credit);
     return out;
   };
-  SD.parseCues = function (text) {
-    text = String(text || ''); var a = text.indexOf('{'), b = text.lastIndexOf('}'), j = null;
-    try { j = JSON.parse(text.slice(a, b + 1)) } catch (e) { }
-    var list = j && (j.cues || j.sounds); if (!Array.isArray(list)) return null;
-    return list.filter(function (c) { return c && isFinite(+c.time) && (c.search || c.label) }).map(function (c) { return { t: +c.time, tier: +c.tier ? Math.max(1, Math.min(3, Math.round(+c.tier))) : null, label: String(c.label || c.search), query: String(c.search || c.label), vol: Math.max(.05, Math.min(1, +c.volume || .6)), from: 'sonnet' } });
-  };
-
   /* ---------- finding a sound ---------- */
   function tokens(s) { return String(s || '').toLowerCase().replace(/\.[a-z0-9]+$/, '').split(/[^a-z0-9]+/).filter(function (w) { return w.length > 2 }) }
   SD.indexFolder = function (dir) {
@@ -243,9 +212,9 @@
       .filter(function (x) { return x.s > 0 }).sort(function (a, b) { return b.s - a.s }).slice(0, 8).map(function (x) { return { kind: 'folder', name: x.f.name, path: x.f.path, h: x.f.h, file: x.f.file } });
   };
   var BLOCKED = 'This browser blocked the connection to Freesound. In Brave: click the lion icon in the address bar and turn Shields off for this app, then try again. Also check the internet connection.';
-  SD.freesound = function (query, key) {
+  SD.freesound = function (query, key, long) {
     var k = key || SD.fsKey(); if (!k) return Promise.resolve([]);
-    var u = 'https://freesound.org/apiv2/search/text/?query=' + encodeURIComponent(query) + '&filter=' + encodeURIComponent('license:"Creative Commons 0" duration:[0.2 TO 12]') + '&fields=id,name,previews,duration,username&sort=score&page_size=8&token=' + encodeURIComponent(k);
+    var u = 'https://freesound.org/apiv2/search/text/?query=' + encodeURIComponent(query) + '&filter=' + encodeURIComponent('license:"Creative Commons 0" duration:[' + (long ? '8 TO 60' : '0.2 TO 12') + ']') + '&fields=id,name,previews,duration,username&sort=score&page_size=8&token=' + encodeURIComponent(k);
     return fetch(u).catch(function () { throw new Error(BLOCKED) }).then(function (r) {
       if (r.status === 401 || r.status === 403) throw new Error('Freesound did not accept the key (error ' + r.status + '). Open Settings and paste the "Client secret/Api key" from freesound.org/apiv2/apply.');
       if (r.status === 429) throw new Error('Freesound says too many searches for now (error 429). Wait a minute and try again.');
@@ -407,7 +376,7 @@
   /* ---------- sound tiers: 1 must-have, 2 background of the scene, 3 extra detail. Few/Low = tier 1, Some/Mid = up to 2, Many/High = up to 3 ---------- */
   SD.TIERMAX = { few: 1, some: 2, many: 3, low: 1, mid: 2, high: 3 };
   SD.tierMax = function (S, c) { var k = c && c.from === 'design' ? (S.design && S.design.count) || 'mid' : S.density || 'few'; return SD.TIERMAX[k] || 3 };
-  SD.cueActive = function (S, c) { return !c.off && (+c.tier || 1) <= SD.tierMax(S, c) };
+  SD.cueActive = function (S, c) { return !c.off && !c.skip && (+c.tier || 1) <= SD.tierMax(S, c) };
   /* ---------- even out the effects: every sound brought to the same loudness for its kind (one-shot or ambience), peaks kept safe ---------- */
   var NORM = {};
   SD.cueNorm = function (c, b) {
@@ -422,15 +391,53 @@
     if (pk * g > .95) g = .95 / Math.max(pk, 1e-6);
     NORM[k] = g; return g;
   };
-  /* ---------- emphasis: what matters is heard first. Tier 1 full, tier 2 5 dB lower, tier 3 9 dB lower, the main sound of a scene 3 dB higher.
-     A long background sound also steps back 5 dB while a tier 1 sound plays, and comes back slowly ---------- */
-  SD.TIERDB = { 1: 0, 2: -5, 3: -9 };
+  /* ---------- NORMAL LOUDNESS: every effect is measured the way ears hear it and set to one level under the voice of THIS video.
+     So no effect is very loud while another one next to it is very soft. What matters is only a little stronger (1.5 to 2.5 dB between the tiers),
+     long backgrounds sit lower and step back 3 dB while a tier 1 sound plays. The volumes a chat writes in a plan are not used ---------- */
+  SD.TIERDB = { 1: 0, 2: -1.5, 3: -2.5 }; SD.UNDER = 5; SD.BACK = 11;
+  function biq(b0, b1, b2, a1, a2) { var x1 = 0, x2 = 0, y1 = 0, y2 = 0; return function (x) { var y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = x; y2 = y1; y1 = y; return y } }
+  function kfilter(sr) { // the ear's curve (ITU BS.1770)
+    var K = Math.tan(Math.PI * 1681.974 / sr), Q = .70718, V = Math.pow(10, 3.99984 / 20), Vb = Math.pow(V, .49967), a0 = 1 + K / Q + K * K, f = biq((V + Vb * K / Q + K * K) / a0, 2 * (K * K - V) / a0, (V - Vb * K / Q + K * K) / a0, 2 * (K * K - 1) / a0, (1 - K / Q + K * K) / a0);
+    var K2 = Math.tan(Math.PI * 38.1355 / sr), Q2 = .50033, d = 1 + K2 / Q2 + K2 * K2, g = biq(1, -2, 1, 2 * (K2 * K2 - 1) / d, (1 - K2 / Q2 + K2 * K2) / d); return function (x) { return g(f(x)) } }
+  /* how loud a piece sounds, in dB. Short: its loudest 0.4 s. Long: the parts that really sound (silence between steps does not count) */
+  SD.loud = function (b, from, len) {
+    var sr = b.sampleRate, i0 = Math.floor((from || 0) * sr), i1 = Math.min(b.length, i0 + Math.floor((len == null ? b.duration : len) * sr)), bl = Math.round(sr * .05), n = Math.max(1, Math.ceil((i1 - i0) / bl)), E = new Float64Array(n), pk = 0;
+    for (var c = 0; c < b.numberOfChannels; c++) { var d = b.getChannelData(c), k = kfilter(sr); for (var i = i0; i < i1; i++) { var v = d[i], y = k(v); if (v > pk) pk = v; else if (-v > pk) pk = -v; E[Math.floor((i - i0) / bl)] += y * y } }
+    var W = Math.min(8, Math.max(4, n)), win = [], sum = 0, mx = 0; for (i = 0; i < n; i++) { sum += E[i]; if (i >= W) sum -= E[i - W]; if (i >= W - 1 || i === n - 1) { var m = Math.max(0, sum) / (W * bl); win.push(m); if (m > mx) mx = m } }
+    if (!(mx > 1e-10)) return { db: -90, pk: pk }; var use = mx; if (n > 80) { var g = win.filter(function (x) { return x > mx * .063 }); use = g.reduce(function (x, y) { return x + y }, 0) / g.length } return { db: -.691 + 10 * Math.log10(use), pk: pk };
+  };
+  var VL = new WeakMap(), READY = new WeakMap();
+  SD.voiceLevel = function (S, buf) { if (!buf) return -20; var v = VL.get(buf); if (v == null) { v = SD.loud(buf).db; VL.set(buf, v) } return Math.max(-34, Math.min(-10, (v < -60 ? -20 : v) + 20 * Math.log10(Math.max(.05, S.narrVol == null ? 1 : +S.narrVol)))) };
+  SD.isBack = function (c, len) { return !/^app-/.test(c.dmom || '') && (((+c.tier || 1) > 1 && len > 4) || (len > 3 && /ambien|wind|rain|room tone|crowd|murmur|traffic|forest|night|ocean|river|birds?\b/i.test((c.label || '') + ' ' + (c.query || ''))) || len > 12) };
+  SD.trim = function (c) { var t = +c.trim || 0; if (c.from !== 'design' && c.vol) t += Math.max(-4, Math.min(4, 20 * Math.log10(c.vol / .6))); return Math.max(-12, Math.min(9, t)) };
+  function limit(D, lim, sr) { var N = D[0].length, la = Math.round(sr * .003), rel = 1 - Math.exp(-1 / (sr * .09)), att = 1 - Math.exp(-1 / (sr * .0008)), g = 1, i, c; for (i = 0; i < N; i++) { var p = 0, j = Math.min(N - 1, i + la); for (c = 0; c < D.length; c++) p = Math.max(p, Math.abs(D[c][i]), Math.abs(D[c][j])); var need = p > lim ? lim / p : 1; g += (need - g) * (need < g ? att : rel); for (c = 0; c < D.length; c++) { var v = D[c][i] * g; D[c][i] = v > lim ? lim : v < -lim ? -lim : v } } }
+  /* the sound at its place in the mix: gently evened inside (long ones), brought to the level, peaks caught */
+  SD.level = function (b, sp, want, even) {
+    var sr = b.sampleRate, L = SD.loud(b, sp.a, sp.len), out = new AudioBuffer({ numberOfChannels: b.numberOfChannels, length: b.length, sampleRate: sr }), D = [], c, i; for (c = 0; c < b.numberOfChannels; c++) { out.copyToChannel(b.getChannelData(c), c); D.push(out.getChannelData(c)) } if (L.db < -80) return { buf: out, db: -90 };
+    if (even && sp.len > 3) { var bl = Math.round(sr * .1), n = Math.ceil(b.length / bl), G = new Float32Array(n + 1), e = []; for (i = 0; i < n; i++) { var s = 0; for (c = 0; c < D.length; c++) for (var j = i * bl; j < Math.min(b.length, (i + 1) * bl); j += 3) s += D[c][j] * D[c][j]; e.push(s) } var top = Math.max.apply(null, e), sm = 0;
+      for (i = 0; i < n; i++) { var w = 0, k = 0; for (j = Math.max(0, i - 6); j <= Math.min(n - 1, i + 6); j++) { w += e[j]; k++ } w /= k; var ref = 0; /* loud parts come down, soft parts come up, at most 6 dB, silence stays silence */ var q = w > top * 3e-4 ? 10 * Math.log10(w / (top * .3)) : 0; ref = Math.max(-6, Math.min(6, -q * .5)); sm += (ref - sm) * .25; G[i] = Math.pow(10, sm / 20) } G[n] = G[n - 1];
+      for (c = 0; c < D.length; c++) for (i = 0; i < b.length; i++) { var p = i / bl, p0 = p | 0; D[c][i] *= G[p0] + (G[p0 + 1] - G[p0]) * (p - p0) } L = SD.loud(out, sp.a, sp.len) }
+    for (var r = 0; r < 3; r++) { var up = Math.pow(10, Math.max(-40, Math.min(r ? 6 : 34, want - L.db)) / 20); for (c = 0; c < D.length; c++) for (i = 0; i < b.length; i++) D[c][i] *= up; if (L.pk * up > .7) limit(D, .7, sr); L = SD.loud(out, sp.a, sp.len); if (Math.abs(want - L.db) < .5) break }
+    return { buf: out, db: L.db };
+  };
+  SD.place = function (S, c, b, V) {
+    var sp = cueSpan(c, b), back = SD.isBack(c, sp.len), want = V - (back ? SD.BACK : SD.UNDER) + (back ? 0 : SD.TIERDB[+c.tier || 1] || 0) + (SD.isMain(S, c) ? 1.5 : 0) + SD.trim(c), k = [sp.a.toFixed(2), sp.len.toFixed(2), want.toFixed(1)].join('|'), m = READY.get(b); if (!m) READY.set(b, m = {});
+    if (!m[k]) { Object.keys(m).slice(0, -2).forEach(function (x) { delete m[x] }); m[k] = SD.level(b, sp, want, true) } return { buf: m[k].buf, db: m[k].db, back: back };
+  };
+  /* done in small pieces, so the page stays alive while many effects are measured */
+  SD.warm = function (S, bufs, V) { var i = 0; function go() { var t = Date.now(); while (i < S.cues.length && Date.now() - t < 40) { var c = S.cues[i], b = bufs[2 + i]; i++; if (b && SD.cueActive(S, c)) SD.place(S, c, b, V) } return i < S.cues.length ? new Promise(function (ok) { setTimeout(ok, 0) }).then(go) : bufs } return Promise.resolve().then(go) };
+  SD.fxGain = function (S) { return Math.max(0, +S.sfxVol) / .8 };
+  /* what the loudness step shows: how far under the voice every effect that plays really is */
+  SD.levels = function (P, blobs) {
+    var S = SD.cfg(P), on = S.cues.filter(function (c) { return SD.cueActive(S, c) && blobs.sfx && blobs.sfx[c.id] });
+    return (blobs.narr ? SD.decode(P.id + ':narr', blobs.narr) : Promise.resolve(null)).then(function (n) { var V = SD.voiceLevel(S, n), out = [], f = 20 * Math.log10(Math.max(.01, SD.fxGain(S))); return on.reduce(function (p, c) { return p.then(function () { return SD.decode(P.id + ':sfx:' + c.id + ':' + (c.pickKey || ''), blobs.sfx[c.id]).then(function (b) { var x = SD.place(S, c, b, V); out.push({ c: c, under: x.db + f - V, back: x.back, silent: x.db < -60 }) }).catch(function () { out.push({ c: c, silent: true }) }) }) }, Promise.resolve()).then(function () { return { voice: V, list: out } }) });
+  };
   SD.isMain = function (S, c) { return !!(c.star || (c.dmom && ((S.design && S.design.moments) || []).some(function (m) { return m.key === c.dmom && m.star }))) };
-  SD.emphasis = function (S, c) { return S.sfxLevel === false ? 1 : Math.pow(10, ((SD.TIERDB[+c.tier || 1] || 0) + (SD.isMain(S, c) ? 3 : 0)) / 20) };
+  SD.emphasis = function (S, c) { return S.sfxLevel === false ? 1 : Math.pow(10, ((SD.TIERDB[+c.tier || 1] || 0) + (SD.isMain(S, c) ? 1.5 : 0)) / 20) };
   SD.dips = function (S, bufs) { if (S.sfxLevel === false) return []; var L = []; S.cues.forEach(function (c, i) { var b = bufs[2 + i]; if (!b || (+c.tier || 1) !== 1 || !SD.cueActive(S, c)) return; var sp = cueSpan(c, b); if (sp.len > 6 && !(c.dmom && /^app-/.test(c.dmom))) return; L.push([c.t, c.t + sp.len]) }); L.sort(function (a, b) { return a[0] - b[0] }); return L.reduce(function (o, x) { var l = o[o.length - 1]; if (l && x[0] <= l[1] + .6) l[1] = Math.max(l[1], x[1]); else o.push(x.slice()); return o }, []) };
   function playCue(ctx, c, b, gain, when, skip, srcs, dips) {
     var sp = cueSpan(c, b), s = ctx.createBufferSource(), g = ctx.createGain(), out = ctx.destination; s.buffer = b; s.connect(g);
-    if (dips && dips.length && sp.len > 2.5 && ((+c.tier || 1) > 1 || sp.len > 6 && !/^app-/.test(c.dmom || ''))) { var dg = ctx.createGain(), t0v = c.t + skip; dg.gain.setValueAtTime(1, when); dips.forEach(function (d) { if (d[1] <= t0v || d[0] >= c.t + sp.len) return; dg.gain.setTargetAtTime(.56, Math.max(when, when + d[0] - t0v - .1), .06); dg.gain.setTargetAtTime(1, when + d[1] - t0v, .35) }); dg.connect(out); out = dg }
+    if (dips && dips.length && sp.len > 2.5 && ((+c.tier || 1) > 1 || sp.len > 6 && !/^app-/.test(c.dmom || ''))) { var dg = ctx.createGain(), t0v = c.t + skip; dg.gain.setValueAtTime(1, when); dips.forEach(function (d) { if (d[1] <= t0v || d[0] >= c.t + sp.len) return; dg.gain.setTargetAtTime(.71, Math.max(when, when + d[0] - t0v - .1), .06); dg.gain.setTargetAtTime(1, when + d[1] - t0v, .35) }); dg.connect(out); out = dg }
     g.connect(out);
     var t = when, fi = c.cut && c.cut.fi || 0, fo = c.cut && c.cut.fo != null ? c.cut.fo : (c.cut ? .03 : 0), left = sp.len - skip; if (left <= 0) return;
     g.gain.setValueAtTime(fi && !skip ? 0 : gain, t); if (fi && !skip) g.gain.linearRampToValueAtTime(gain, t + Math.min(fi, left));
@@ -440,14 +447,14 @@
   SD.cueSpan = cueSpan;
   /* the whole soundtrack as one buffer (for the MP4); blobs: { narr, music, sfx: {cueId: blob} } */
   SD.mix = function (P, dur, blobs) {
-    var S = SD.cfg(P);
+    var S = SD.cfg(P), NV = null;
     return Promise.all([blobs.narr ? SD.decode(P.id + ':narr', blobs.narr) : null, blobs.music ? musicBuf(P, blobs.music) : null].concat(S.cues.map(function (c) { var b = blobs.sfx && blobs.sfx[c.id]; return b ? SD.decode(P.id + ':sfx:' + c.id + ':' + (c.pickKey || ''), b) : null })))
-      .then(function (bufs) {
+      .then(function (bufs) { return SD.warm(S, bufs, SD.voiceLevel(S, NV || bufs[0])) }).then(function (bufs) {
         var off = new OfflineAudioContext(2, Math.ceil(dur * 48000), 48000);
         if (bufs[0]) { var n = off.createBufferSource(), ng = off.createGain(); ng.gain.value = S.narrVol; n.buffer = bufs[0]; n.connect(ng); ng.connect(off.destination); n.start(0) }
         if (bufs[1]) { var mg = off.createGain(); mg.connect(off.destination); applyMusicGain(mg, P, dur, 0, 0); scheduleMusic(off, bufs[1], mg, S, dur, 0, 0, null) }
-        var dipL = SD.dips(S, bufs);
-        S.cues.forEach(function (c, i) { var b = bufs[2 + i]; if (!b || !SD.cueActive(S, c)) return; playCue(off, c, b, (c.vol || .6) * S.sfxVol * (S.sfxLevel !== false ? SD.cueNorm(c, b) : 1) * SD.emphasis(S, c), Math.max(0, c.t), 0, null, dipL) });
+        var dipL = SD.dips(S, bufs), Vo = SD.voiceLevel(S, NV || bufs[0]);
+        S.cues.forEach(function (c, i) { var b = bufs[2 + i]; if (!b || !SD.cueActive(S, c)) return; playCue(off, c, SD.place(S, c, b, Vo).buf, SD.fxGain(S), Math.max(0, c.t), 0, null, dipL) });
         return off.startRendering();
       }).then(function (buf) { return SD.loudness(buf, -14, -1) });
   };
@@ -455,17 +462,17 @@
   var LIVE = null;
   SD.play = function (P, t0, dur, blobs, layers) {
     SD.stop();
-    var L = layers || { voice: true, music: true, sfx: true }; blobs = { narr: L.voice ? blobs.narr : null, music: L.music ? blobs.music : null, sfx: L.sfx ? blobs.sfx : {} };
+    var L = layers || { voice: true, music: true, sfx: true }, NV = null, nb = blobs.narr; blobs = { narr: L.voice ? blobs.narr : null, music: L.music ? blobs.music : null, sfx: L.sfx ? blobs.sfx : {} };
     var S = SD.cfg(P), ctx = new (window.AudioContext || window.webkitAudioContext)(), live = { ctx: ctx, srcs: [], t0: t0, base: 0 };
     LIVE = live;
-    return Promise.all([blobs.narr ? SD.decode(P.id + ':narr', blobs.narr) : null, blobs.music ? musicBuf(P, blobs.music) : null].concat(S.cues.map(function (c) { var b = blobs.sfx && blobs.sfx[c.id]; return b ? SD.decode(P.id + ':sfx:' + c.id + ':' + (c.pickKey || ''), b) : null })))
-      .then(function (bufs) {
+    return (nb ? SD.decode(P.id + ':narr', nb).then(function (b) { NV = b }).catch(function () { }) : Promise.resolve()).then(function () { return Promise.all([blobs.narr ? SD.decode(P.id + ':narr', blobs.narr) : null, blobs.music ? musicBuf(P, blobs.music) : null].concat(S.cues.map(function (c) { var b = blobs.sfx && blobs.sfx[c.id]; return b ? SD.decode(P.id + ':sfx:' + c.id + ':' + (c.pickKey || ''), b) : null }))) })
+      .then(function (bufs) { return SD.warm(S, bufs, SD.voiceLevel(S, NV || bufs[0])) }).then(function (bufs) {
         if (LIVE !== live) return live;
         var base = ctx.currentTime + .08; live.base = base;
         if (bufs[0]) { var n = ctx.createBufferSource(), ng = ctx.createGain(); ng.gain.value = S.narrVol; n.buffer = bufs[0]; n.connect(ng); ng.connect(ctx.destination); n.start(base, t0); live.srcs.push(n) }
         if (bufs[1]) { var mg = ctx.createGain(); mg.connect(ctx.destination); applyMusicGain(mg, P, dur, t0, base); scheduleMusic(ctx, bufs[1], mg, S, dur, t0, base, live.srcs) }
-        var dipL = SD.dips(S, bufs);
-        S.cues.forEach(function (c, i) { var b = bufs[2 + i]; if (!b || !SD.cueActive(S, c)) return; var sp = cueSpan(c, b); if (c.t + sp.len < t0) return; playCue(ctx, c, b, (c.vol || .6) * S.sfxVol * (S.sfxLevel !== false ? SD.cueNorm(c, b) : 1) * SD.emphasis(S, c), base + Math.max(0, c.t - t0), Math.max(0, t0 - c.t), live.srcs, dipL) });
+        var dipL = SD.dips(S, bufs), Vo = SD.voiceLevel(S, NV || bufs[0]);
+        S.cues.forEach(function (c, i) { var b = bufs[2 + i]; if (!b || !SD.cueActive(S, c)) return; var sp = cueSpan(c, b); if (c.t + sp.len < t0) return; playCue(ctx, c, SD.place(S, c, b, Vo).buf, SD.fxGain(S), base + Math.max(0, c.t - t0), Math.max(0, t0 - c.t), live.srcs, dipL) });
         return live;
       });
   };
@@ -480,6 +487,8 @@
     return SD.decode(key, blob).then(function (b) { var ctx = new (window.AudioContext || window.webkitAudioContext)(), s = ctx.createBufferSource(), g = ctx.createGain(); g.gain.value = vol == null ? .8 : vol; s.buffer = b; s.connect(g); g.connect(ctx.destination);
       var me = { ctx: ctx, s: s }; ONE = me; s.start(0, from || 0, len || undefined); s.onended = function () { if (ONE === me) ONE = null; shut(ctx) }; return me });
   };
+  SD.hear = function (buf) { SD.stopOne(); var b = SD.level(buf, { a: 0, len: buf.duration }, -18, false).buf, ctx = new (window.AudioContext || window.webkitAudioContext)(), s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); var me = { ctx: ctx, s: s }; ONE = me; return new Promise(function (ok) { s.onended = function () { var on = ONE === me; if (on) ONE = null; shut(ctx); ok(on) }; s.start(0) }) };
+  SD.hearBlob = function (blob) { return SD.decode('hear' + Math.random(), blob).then(SD.hear) };
   /* a gentle gain so the mix sits near the target loudness without clipping */
   SD.loudness = function (buf, target, ceil) {
     var ch = [], n = buf.length, sum = 0, cnt = 0, pk = 0; for (var c = 0; c < buf.numberOfChannels; c++) ch.push(buf.getChannelData(c));

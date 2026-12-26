@@ -72,12 +72,12 @@ for(let i=1;i<=parts.length;i++){await p.click('.side .stage:has-text("Pick the 
 ok(await p.evaluate(()=>STORE.list().then(a=>JOBS.list(a[0]).every(j=>JOBS.picked(j)))),'every job picked');
 // sound
 await p.click('.side .stage:has-text("Sound")');await p.waitForTimeout(700);
-await p.click('.tabs button:has-text("Sound effects")');await p.waitForTimeout(4000);const nc=await p.locator('.card .pitem').count();ok(nc>0,'opening Sound finds the moments by itself, no button ('+nc+')');
-await p.click('.tabs button:has-text("Background music")');await p.waitForTimeout(400);await p.setInputFiles('.card input[type=file]',SP+'/a.wav');await p.waitForTimeout(1200);ok((await p.locator('.drop .big').first().innerText()).includes('a.wav'),'music added');
-await p.locator('.range').first().fill('0.5');await p.waitForTimeout(300);
-await p.click('text=Play the mix');await p.waitForTimeout(1500);const mt=await p.locator('.panel .mono').first().innerText();ok(!/^0:00.0/.test(mt),'mix plays ('+mt+')');
-await p.click('.panel button:has-text("Pause")');await p.waitForTimeout(300);ok(await p.locator('text=Play the mix').count()===1,'mix pauses');
-await p.click('.tabs button:has-text("Sound effects")');await p.waitForTimeout(400);await p.waitForTimeout(4000);const rowsS=await p.locator('.card .pitem').allInnerTexts();ok(rowsS.length>0&&rowsS.every(r=>/made by code/.test(r)),'no folder and no key: every effect moment gets a code-made sound by itself ('+rowsS.length+')');
+const steps=await p.locator('.sx-step').count();ok(steps===5,'Sound opens on the five steps');await p.click('button:has-text("Plan from the scenes")');await p.waitForFunction(()=>/found in the built|Nothing new|No scenes/.test(document.querySelector('.toasts').innerText),null,{timeout:40000}).catch(()=>{});await p.waitForTimeout(800);console.log('TOAST',await p.locator('.toasts').innerText());await shot('8a-plan');const nc=await p.locator('.sx-listcard .sx-row').count();ok(nc>0,'without a chat: the built scenes give a plan ('+nc+' moments)');
+await p.click('.toolbar .tabs button:has-text("Music")');await p.waitForTimeout(400);await p.setInputFiles('.card input[type=file]',SP+'/a.wav');await p.waitForTimeout(1200);ok((await p.locator('.drop .big').first().innerText()).includes('a.wav'),'music added');
+await p.locator('.card .range').first().fill('0.5');await p.waitForTimeout(300);
+await p.click('.sndbar .btn.primary');await p.waitForTimeout(1500);const mt=await p.locator('.sndbar .mono').first().innerText();ok(!/^0:00.0/.test(mt),'mix plays ('+mt+')');
+await p.click('.sndbar button:has-text("Pause")');await p.waitForTimeout(300);ok(/Play/.test(await p.locator('.sndbar .btn.primary').innerText()),'mix pauses');
+await p.click('.toolbar .tabs button:has-text("Sound effects")');await p.waitForTimeout(400);await p.locator('.nextbar .btn').last().click();await p.waitForTimeout(400);await p.locator('.sx-card',{hasText:'Code, ready-made'}).click();await p.waitForTimeout(1200);await shot('8b-how');await p.locator('.nextbar .btn').last().click();await p.waitForTimeout(500);await p.locator('.sx-go').click();await p.waitForTimeout(5000);ok(await p.locator('.sx-item .t-ok:text-is("made")').count()===await p.locator('.sx-item').count(),'and every one gets a ready-made sound in one press');
 await shot('8-sound');
 // thumbnails
 await p.click('.side .stage:has-text("Thumbnails")');await p.waitForTimeout(600);

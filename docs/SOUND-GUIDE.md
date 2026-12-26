@@ -1,5 +1,7 @@
 # Sound guide: sound effects made by code
 
+> **The page changed on 2026-12-26. Part H says how the Sound page works now.** Where an older part names a tab, a button or prompt S5, Part H wins. The rules for the sounds themselves are unchanged.
+
 This guide is the rulebook for every sound effect the app makes with code (`studio/forge.js`, called FORGE).
 No recorded files are used. Every new sound and every change must follow it.
 
@@ -311,3 +313,28 @@ the overlap and 6 s after. Ducking under speech, fade in and fade out work on to
 - Short words work best: what, how, on what, close and dry, no music, no voices (`SOUNDAI.words`). The app cuts, times, places and puts it in the room.
 - The service worker keeps the model when the app is updated (`nyenz-models-v1`).
 - Test: `tools/studio-check/soundai.js [model folder]`; with `- live` it asks the real online places.
+
+## Part H · The Sound page: one road with five steps (2026-12-26)
+
+Why it was rebuilt: there were two pages (Sound design, Sound effects), each with its own plan, its own amount, its own prompts and its own copy buttons. The same sound could come in twice, and nobody could see what to press next. Now there is one plan and one road (`studio/soundui.js`).
+
+1. **Plan.** Choose Low, Medium or High, copy prompt N01, paste the reply. The plan says WHAT happens and WHEN, never how it is made. The whole plan is kept (`design.moments`); the amount only decides which moments play (`active()`), so it can change at any time.
+2. **Choose methods.** Code by a chat, ready-made code, real recordings, own files, five AI makers, another AI. One or several (`design.methods`).
+3. **Make.** Every method has its own page, because each works differently: code = groups with one prompt at a time (copy, paste, next); AI and ready-made = one button for all; real = Freesound by itself or prompt S6 through a chat; own files = drop them in.
+4. **Compare and pick.** A table: sounds down, methods across. Play, use, use for all, mix two, or a different choice for each moment (`design.waysM`).
+5. **Loudness.** Every effect at one normal level.
+
+### Rules for whoever changes this page
+- **One plan.** Never add a second way to plan that writes somewhere else. New ways to plan end in `design.moments` + `design.needs`.
+- **A sound needs no code design to exist.** `designOf(id)` gives a name, a kind and words for a planned sound, so recordings and AI work without step "code".
+- **A new method** = one entry in `M` (soundui.js), one in `TAKES.WAYS` and `TAKES.ORDER`, and a branch in `makeOne`. Steps 4 and 5 then work by themselves.
+- **One red button at a time**: the next thing to press. After Copy, Paste becomes red.
+- **A failure is said on the row of that sound**, in plain words. An AI maker that fails three times in a row is stopped, the rest is marked "Not tried".
+- **Replacing always has Undo.** Effects from before the five steps stay under "Earlier effects" and keep playing.
+
+### Loudness: mistakes and cures
+- Mistake: the plan's own volumes (0.3 to 1) plus 5 and 9 dB between tiers plus 3 dB for the main sound made effects up to 20 dB apart. Cure: the plan's volume is not used; tiers are 0, -1.5 and -2.5 dB, the main sound +1.5.
+- Mistake: a plain average made a soft click and a deep boom "equal" on paper but not to the ear. Cure: `SD.loud` measures with the ear's curve (ITU BS.1770) and ignores the silence between steps.
+- Mistake: a sharp peak (a knock) kept the whole sound soft. Cure: `SD.level` catches the peak and lifts the rest.
+- The level follows the voice of the video: effects 5 dB under it, long backgrounds 11 dB under it.
+- Check: `tools/studio-check/soundflow.js` measures the finished sounds and fails when they are more than 4 dB apart.
