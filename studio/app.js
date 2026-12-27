@@ -481,7 +481,7 @@
   var SCRIPTBP = null;
   function loadBps() { return S.setting('scriptBlueprints').then(function (a) { SCRIPTBP = Array.isArray(a) ? a : []; return SCRIPTBP }).catch(function () { SCRIPTBP = []; return [] }) }
   function allBps() { return window.SCRIPTW.BLUEPRINTS.concat(SCRIPTBP || []) }
-  function curBp() { var w = wcfg(), l = allBps(); return l.filter(function (b) { return b.id === w.bp })[0] || l[0] }
+  function curBp() { var w = wcfg(), l = allBps(); var id = w.bp || ((P.script || '').trim() ? 'nyenz5' : 'chain'); return l.filter(function (b) { return b.id === id })[0] || l[0] }      // new videos start with the Problem Chain; a script that is there keeps its shape
   function blueprintModal() {
     var Wr = window.SCRIPTW, refs = h('textarea', { class: 'area', style: { minHeight: '80px' }, placeholder: 'Links to 1 to 5 reference shorts, or their transcripts and notes. Several videos of the same kind give a better blueprint.' }), rep = h('textarea', { class: 'area', style: { minHeight: '90px' }, placeholder: 'Paste the whole reply (it ends with a json code block).' });
     var mine = h('div', { class: 'stack', style: { gap: '6px' } });
@@ -526,21 +526,6 @@
     return h('div', { style: { marginTop: '12px' } }, h('span', { class: 'label', style: { margin: '0 0 6px' } }, (t.format === 'long' ? 'Long' : 'Short') + ' video'),
       h('div', { class: 'row', style: { gap: '10px' } }, seg(L.map(function (p) { return { id: p.id, label: p.label } }).concat([{ id: 'custom', label: 'Custom' }]), mode, function (id) { var p = L.filter(function (x) { return x.id === id })[0]; if (p) { tw.words = p.words; tw.lenMode = 'preset' } else tw.lenMode = 'custom'; S.put(t).then(render) }),
         mode === 'custom' ? h('span', { class: 'row wr-time', style: { gap: '6px' } }, mIn, h('span', { class: 'muted' }, 'min'), sIn, h('span', { class: 'muted' }, 'sec')) : null), note);
-  }
-  /* Both: write the pair's script here too (same story; it is cut from or grown out of this one) */
-  function pairWrite(t, topicDone, pick, bp) {
-    var Wr = window.SCRIPTW, w = P.write || {}, tw = t.write = t.write || {}, Other = t.format === 'long' ? 'Long' : 'Short';
-    var area = h('textarea', { class: 'area', style: { minHeight: '100px' }, placeholder: 'Paste the whole reply for the ' + Other.toLowerCase() + ' script here.' }, tw.reply || '');
-    var st = h('div', { class: 'muted', style: { fontSize: '12.5px', marginTop: '8px' } });
-    var use = h('button', { class: 'btn primary', onclick: useIt }, icon('check'), 'Use as the ' + Other.toLowerCase() + ' script');
-    function paint() { var txt = Wr.clean(area.value), n = Wr.words(txt).length; use.disabled = !n; if (!n) { st.textContent = t.script && t.script.trim() ? 'The ' + Other.toLowerCase() + ' video has a script (' + Wr.words(t.script).length + ' words).' : ''; st.className = 'muted'; return } var r = Wr.check(txt, tw.words || Wr.defaultWords(t.format), { blueprint: bp, plan: Wr.plan(area.value) }); st.textContent = (r.bad ? r.bad + ' to fix' : r.warn ? 'Good · ' + r.warn + ' to look at' : 'Follows the guide') + ' · ' + r.words + ' words · about ' + Wr.fmt(r.secs) + '.'; st.className = r.bad ? 't-bad' : r.warn ? 't-warn' : 't-ok' }
-    var t0 = 0; area.addEventListener('input', function () { tw.reply = area.value; clearTimeout(t0); t0 = setTimeout(function () { paint(); S.put(t) }, 300) });
-    function useIt() { var txt = Wr.clean(area.value); if (!Wr.words(txt).length) return; (t.script && t.script.trim() && t.script.trim() !== txt ? S.snapshot(t, 'Before a new script').catch(function () { }) : Promise.resolve()).then(function () { if (t.timing && (t.script || '').trim() !== txt) { t.timing = null; t.cuts = [] } t.script = txt; tw.reply = area.value; return S.put(t) }).then(function () { render(); toast('The ' + Other.toLowerCase() + ' script is in "' + t.name + '". Make its voice, then drop its audio on the Voice & audio tab.', 'ok', 9000) }) }
-    paint();
-    return h('div', { class: 'wr-pair' },
-      h('div', { class: 'row', style: { gap: '10px', marginBottom: '8px' } }, h('span', { class: 'label', style: { margin: 0 } }, Other + ' script'), h('div', { class: 'grow' }),
-        h('button', { class: 'btn', onclick: function () { if (!topicDone) { toast('Choose the story in step 3 first.', 'warn'); return } if (!(P.script || '').trim()) { toast('Use the ' + (P.format === 'long' ? 'long' : 'short') + ' script first; the ' + Other.toLowerCase() + ' one is made from it.', 'warn'); return } copyText(Wr.prompt({ words: tw.words || Wr.defaultWords(t.format), story: Wr.storyFor(w.story, pick), blueprint: bp, format: t.format, twin: { format: P.format, script: P.script, names: t.shared && t.shared.names } }), 'The ' + Other.toLowerCase() + ' script prompt (W01) is copied', 'Paste it into the same chat, then paste the reply below.') } }, icon('copy'), 'Copy W01 · ' + Other)),
-      area, st, h('div', { class: 'row', style: { gap: '8px', marginTop: '8px' } }, use, h('button', { class: 'btn', onclick: function () { area.value = ''; tw.reply = ''; S.put(t); paint() } }, 'Clear')));
   }
   function writePane() {
     var Wr = window.SCRIPTW, w = wcfg(), checkBox = h('div', { class: 'stack', style: { gap: '6px' } });
@@ -592,46 +577,79 @@
         mode === 'custom' && lenDone ? h('span', { class: 'row wr-time', style: { gap: '6px' } }, mIn, h('span', { class: 'muted' }, 'min'), sIn, h('span', { class: 'muted' }, 'sec')) : null), lenNote, both ? pairLength(tw0) : null);
     var beatBox = h('div'); function paintBeats() { var st = Wr.stepTimes(bp, w.words); beatBox.replaceChildren(h('div', { class: 'fl-cap', style: { marginTop: '14px' } }, 'The ' + st.length + (five ? ' beats' : ' steps') + ' for ' + Wr.fmt(Wr.secs(w.words)) + (bp.peak_placement ? ' · peak at ' + Wr.fmt(bp.peak_placement.target_pct / 100 * Wr.secs(w.words)) : '')), h('div', { class: 'stack', style: { gap: '6px' } }, st.map(function (b) { return h('div', { class: 'glass' }, h('div', { class: 'row', style: { gap: '8px' } }, h('span', { class: 'mono', style: { color: 'var(--gold)' } }, b.from + '–' + b.to), h('b', null, b.name), h('span', { class: 'muted mono', style: { marginLeft: 'auto', fontSize: '11.5px' } }, '~' + b.words + ' words · ' + b.intensity + '/10')), h('div', { class: 'muted', style: { fontSize: '12.5px', marginTop: '3px' } }, b.what)) }))) }
     function paintLen() { paintBeats(); var p = L.filter(function (x) { return x.words === w.words })[0]; lenNote.className = 'muted'; lenNote.style.fontSize = '12px'; lenNote.textContent = w.words + ' words ≈ ' + Wr.fmt(Wr.secs(w.words)) + ' with your voice (162 words a minute)' + (p && w.lenMode !== 'custom' ? ' · ' + p.use : '') + '.' }
-    /* step 4 · write */
-    var reply = h('textarea', { class: 'area', style: { minHeight: '120px' }, placeholder: 'Paste the whole reply here. The app takes the script out of it and checks it against the guide.' }, w.reply || '');
-    var t0 = 0; reply.addEventListener('input', function () { w.reply = reply.value; save(); clearTimeout(t0); t0 = setTimeout(paintChecks, 150) });
-    var useBtn = h('button', { class: 'btn primary', onclick: useIt }, icon('check'), 'Use this script'), status = h('div', { class: 'muted', style: { fontSize: '12.5px', marginTop: '8px' } });
+    /* step 4 · write: one prompt, one paste, one button, also when the video is a long and short pair. */
+    var K = both ? ['long', 'short'] : [P.format], WR = {}, NOW = {}, box, t0 = 0; function vid(k) { return k === P.format ? P : tw0 }
+    K.forEach(function (k) { WR[k] = k === P.format ? w : tw0.write || (tw0.write = {}) });
+    function need(k) { return WR[k].words || Wr.defaultWords(k) }      // asked each time: the length can change while this page is open
+    function cap(k) { return k === 'long' ? 'Long' : 'Short' }
+    function packAll(o) { return K.filter(function (k) { return o[k] }).map(function (k) { return Wr.pack(o[k].plan, o[k].body, both ? k : '') }).join('\n') }
+    function readBox(t) { var o = {}; if (both) { var q = Wr.split(t, need('long'), need('short')); K.forEach(function (k) { if (q[k]) o[k] = { plan: q[k].plan, body: q[k].body } }) } else { var L = Wr.read(t), x = L.filter(function (y) { return y.k === P.format })[0] || L[0]; if (x) o[P.format] = { plan: x.plan, body: x.body } } return o }
+    function startText() { if (both ? w.bothText : w.reply) return both ? w.bothText : w.reply; if (!both) return ''; var o = {}; K.forEach(function (k) { var L = Wr.read(WR[k].reply || ''); if (L.length) o[k] = { plan: L[0].plan, body: L[0].body } }); return packAll(o) }
+    function keepBox() { if (both) w.bothText = box.value; else w.reply = box.value; save() }
+    box = h('textarea', { class: 'area', style: { minHeight: '120px' }, 'aria-label': 'The reply', placeholder: 'Paste the whole reply here, copied any way you like. The app takes the script' + (both ? 's' : '') + ' out of it.' }, startText());
+    var lines = h('div', { class: 'stack', style: { gap: '4px', marginTop: '8px', fontSize: '12.5px' }, 'aria-live': 'polite' }), useBtn = h('button', { class: 'btn primary', onclick: useIt }, icon('check'), h('span', null, 'Use this script')), fixBtn = h('button', { class: 'btn', title: 'Asks the chat to change only the places that need it', onclick: copyFix }, icon('copy'), h('span', null, 'Copy the fix'));
+    box.addEventListener('input', function () { clearTimeout(t0); keepBox(); t0 = setTimeout(paintChecks, 150) });
+    box.addEventListener('paste', function (e) { var t = e.clipboardData && e.clipboardData.getData('text') || ''; if (Wr.words(t).length > 60 || Wr.parseFix(t)) { e.preventDefault(); take(t) } });
+    /* a pasted reply: both scripts, one of them (the other stays), or the fixed sentences */
+    function take(t) {
+      if (/PROMPT W0[12]\b/.test(t.slice(0, 300))) { toast('This is the prompt, not the reply. In the chat, copy the reply first.', 'warn', 8000); return }
+      var was = box.value, had = readBox(was), F = Wr.parseFix(t), msg, kind = 'ok';
+      if (F && F.length) {
+        if (!K.some(function (k) { return had[k] })) { toast('These are fixed sentences, but there is no script here to put them in.', 'warn', 8000); return }
+        var n = 0, miss = []; F.forEach(function (x) { var KK = x.k && had[x.k] ? [x.k] : K.filter(function (k) { return had[k] }), ok = false; KK.forEach(function (k) { if (ok) return; var r = Wr.applyFix(clean(had[k]).body, [x]); if (r.n) { had[k] = { plan: had[k].plan, body: r.text }; ok = true } }); if (ok) n++; else miss.push(x.old) });
+        box.value = packAll(had); msg = n ? plural(n, 'place') + ' fixed.' : 'Nothing was changed.'; if (miss.length) { kind = 'warn'; msg += ' ' + plural(miss.length, 'old sentence') + ' could not be found: "' + miss[0].slice(0, 70) + '"' }
+      } else {
+        var neu = readBox(t); if (!K.some(function (k) { return neu[k] })) { toast('No script was found in what you pasted.', 'warn', 8000); return }
+        var got = K.filter(function (k) { return neu[k] }), kept = K.filter(function (k) { return !neu[k] && had[k] }); kept.forEach(function (k) { neu[k] = had[k] }); box.value = kept.length ? packAll(neu) : t; msg = both ? got.map(cap).join(' and ') + ' script' + (got.length > 1 ? 's' : '') + ' in.' + (kept.length ? ' The ' + kept[0] + ' one stays.' : '') : 'The script is in.';
+      }
+      keepBox(); paintChecks(); toast(msg, kind, 8000, was.trim() ? { label: 'Undo', do: function () { box.value = was; keepBox(); paintChecks() } } : null);
+    }
+    function pasteIt() { if (!navigator.clipboard || !navigator.clipboard.readText) { box.focus(); toast('Press Ctrl and V in the box.', 'info'); return } navigator.clipboard.readText().then(function (t) { if (!t.trim()) toast('The clipboard is empty. Copy the whole reply in the chat first.', 'warn'); else take(t) }, function () { box.focus(); toast('Press Ctrl and V in the box.', 'info') }) }
+    function clean(x) { return w.noTidy ? { body: x.body, done: [] } : (function (q) { return { body: q.text, done: q.done } })(Wr.tidy(x.body)) }
+    function look() { var o = readBox(box.value); NOW = {}; K.forEach(function (k) { if (!o[k]) return; var c = clean(o[k]); if (!Wr.words(c.body).length) return; NOW[k] = { plan: o[k].plan, body: c.body, done: c.done, r: Wr.check(c.body, need(k), { blueprint: bp, plan: o[k].plan ? Wr.plan(o[k].plan) : null }) } }); return NOW }
+    function copyW(k) {
+      if (!topicDone) { toast('Choose the story in step 3 first.', 'warn'); return } if (!w.bp) { w.bp = bp.id; save() } var o = { words: need(k || K[0]), story: Wr.storyFor(w.story, pick), blueprint: bp, format: k || K[0] };
+      if (k) { var other = k === 'long' ? 'short' : 'long', os = NOW[other] ? NOW[other].body : vid(other).script; o.twin = { format: other, script: os || '', names: P.shared && P.shared.names } } else if (both) o.also = { words: need('short'), format: 'short' }; else { var tw = twinOf(P); if (tw && (tw.script || '').trim()) o.twin = { format: tw.format, script: tw.script, names: P.shared && P.shared.names } }
+      copyText(Wr.prompt(o), k ? 'The prompt for the ' + k + ' script is copied' : both ? 'The prompt for both scripts is copied' : 'The script prompt (W01) is copied', 'Paste it into the same chat, with web search on. Then paste the reply here.');
+    }
+    function copyFix() { look(); var parts = K.filter(function (k) { return NOW[k] && NOW[k].r.fixes.length }).map(function (k) { return { k: both ? k : '', text: NOW[k].body, want: need(k), lines: NOW[k].r.fixes } }); if (parts.length) copyText(Wr.fixPrompt(parts), 'The fix prompt (W02) is copied', 'Paste it into the same chat, then paste the reply here. The app puts the new sentences in.') }
+    var SHOW = K[0];
     function paintChecks() {
-      var txt = Wr.clean(reply.value); useBtn.disabled = !Wr.words(txt).length;
-      if (!Wr.words(txt).length) { status.textContent = ''; checkBox.replaceChildren(h('div', { class: 'muted', style: { fontSize: '12.5px' } }, 'Paste a reply to check it against the guide.')); return }
-      var r = Wr.check(txt, w.words, { blueprint: bp, plan: Wr.plan(reply.value) });
-      status.textContent = (r.bad ? r.bad + ' to fix' + (r.warn ? ', ' + r.warn + ' to look at' : '') : r.warn ? 'Good · ' + r.warn + ' to look at' : 'Follows the guide') + ' · ' + r.words + ' words · about ' + Wr.fmt(r.secs) + '. Details on the right.'; status.className = r.bad ? 't-bad' : r.warn ? 't-warn' : 't-ok'; status.style.fontSize = '12.5px'; status.style.marginTop = '8px';
-      checkBox.replaceChildren.apply(checkBox, [h('div', { class: 'glass' }, h('b', { class: r.bad ? 't-bad' : r.warn ? 't-warn' : 't-ok' }, r.bad ? r.bad + ' to fix' + (r.warn ? ', ' + r.warn + ' to look at' : '') : r.warn ? 'Good · ' + r.warn + ' to look at' : 'Follows the guide'), h('div', { class: 'muted mono', style: { fontSize: '12px', marginTop: '3px' } }, r.words + ' words · about ' + Wr.fmt(r.secs) + ' of speech'))
-        ].concat(r.lines.map(function (l) { return h('div', { class: 'wr-check ' + (l.level === 'ok' ? 't-ok' : l.level === 'warn' ? 't-warn' : 't-bad') }, h('span', null, (l.level === 'ok' ? 'PASS ' : l.level === 'warn' ? 'LOOK ' : 'FIX ') + l.label), h('span', { class: 'mono' }, l.val)) })));
+      look(); var any = Wr.words(box.value).length, have = K.filter(function (k) { return NOW[k] }), nf = 0, tidy = []; have.forEach(function (k) { nf += NOW[k].r.fixes.length; tidy = tidy.concat(NOW[k].done) });
+      useBtn.disabled = !have.length; useBtn.lastChild.textContent = !both ? 'Use this script' : have.length === 1 ? 'Use the ' + have[0] + ' script' : 'Use both scripts'; fixBtn.style.display = nf ? '' : 'none'; fixBtn.lastChild.textContent = 'Copy the fix (' + nf + ')';
+      lines.replaceChildren.apply(lines, K.map(function (k) {
+        var x = NOW[k], c = Wr.words(vid(k).script || '').length, N = both ? cap(k) + ': ' : ''; if (!x) return both ? h('div', { class: 'row', style: { gap: '8px' } }, h('span', { class: any ? 't-warn' : 'muted' }, N + (c ? 'has a script (' + c + ' words)' : any ? 'not in this reply' : 'no script yet')), any && !c ? h('button', { class: 'btn small', onclick: function () { copyW(k) } }, icon('copy'), 'Copy the prompt for the ' + k + ' one') : null) : null;
+        return h('div', { class: x.r.bad ? 't-bad' : x.r.fixes.length ? 't-warn' : 't-ok' }, N + x.r.words + ' words, about ' + Wr.fmt(x.r.secs) + ' · ' + (x.r.bad ? x.r.bad + ' to fix' + (x.r.fixes.length > x.r.bad ? ', ' + (x.r.fixes.length - x.r.bad) + ' could be better' : '') : x.r.fixes.length ? 'can be used, ' + x.r.fixes.length + ' could be better' : 'follows the guide') + '. Details on the right.');
+      }).filter(Boolean).concat(tidy.length || (w.noTidy && any) ? [h('div', { class: 'row muted', style: { gap: '8px' } }, h('span', { title: tidy.join('\n') }, w.noTidy ? 'Small fixes by the app are off.' : 'The app put ' + plural(tidy.length, 'small thing') + ' right: ' + tidy.slice(0, 3).join(', ') + (tidy.length > 3 ? '…' : '')), h('button', { class: 'btn small', onclick: function () { w.noTidy = !w.noTidy; save(); paintChecks() } }, w.noTidy ? 'Turn on' : 'Undo'))] : []));
+      if (!NOW[SHOW]) SHOW = have[0] || K[0]; var y = NOW[SHOW], r = y && y.r;
+      if (!y) { checkBox.replaceChildren(h('div', { class: 'muted', style: { fontSize: '12.5px' } }, 'Paste a reply to check it against the guide.')); return }
+      function line(l) { return h('div', { class: 'wr-check ' + (l.level === 'ok' ? 't-ok' : l.level === 'warn' ? 't-warn' : 't-bad') }, h('span', null, (l.level === 'ok' ? 'PASS ' : l.level === 'warn' ? 'LOOK ' : 'FIX ') + l.label), h('span', { class: 'mono' }, l.val)) }
+      var bad = r.lines.filter(function (l) { return l.level !== 'ok' }).sort(function (a, b) { return (a.level === 'bad' ? 0 : 1) - (b.level === 'bad' ? 0 : 1) }), good = r.lines.filter(function (l) { return l.level === 'ok' }), T = r.pace.secs || 1;
+      checkBox.replaceChildren.apply(checkBox, [have.length > 1 ? seg(have.map(function (k) { return { id: k, label: cap(k) + ' script' } }), SHOW, function (k) { SHOW = k; paintChecks() }) : null,
+        h('div', { class: 'glass' }, h('b', { class: r.bad ? 't-bad' : r.warn ? 't-warn' : 't-ok' }, r.bad ? r.bad + ' to fix' + (r.warn ? ', ' + r.warn + ' to look at' : '') : r.warn ? 'Good · ' + r.warn + ' to look at' : 'Follows the guide'), h('div', { class: 'muted mono', style: { fontSize: '12px', marginTop: '3px' } }, r.words + ' words · about ' + Wr.fmt(r.secs) + ' of speech')),
+        h('div', { class: 'glass wr-pace' }, h('b', null, 'Where it gets slow'), h('div', { class: 'wr-strip', role: 'img', 'aria-label': 'The script from start to end; amber parts have no turn for a long time' }, r.pace.gaps.map(function (g) { return h('i', { class: g.s > r.limit ? 'slow' : '', style: { width: (100 * g.s / T) + '%' }, title: Wr.fmt(g.from) + ' to ' + Wr.fmt(g.to) + (g.s > r.limit ? ': no turn for ' + Math.round(g.s) + ' s' : '') }) })), h('div', { class: 'row mono wr-ends' }, h('span', null, '0:00'), h('span', null, Wr.fmt(T))), (function (S) { return S.length ? S.sort(function (a, b) { return b.s - a.s }).slice(0, 3).map(function (g) { return h('div', { class: 't-warn' }, Wr.fmt(g.from) + ' to ' + Wr.fmt(g.to) + ', from "' + g.text.slice(0, 60) + '"') }) : h('div', { class: 't-ok' }, 'No slow part: something turns all the time.') })(r.pace.gaps.filter(function (g) { return g.s > r.limit })))
+      ].filter(Boolean).concat(bad.map(line), [h('button', { class: 'btn small', 'aria-expanded': String(!!w.showOk), style: { alignSelf: 'flex-start' }, onclick: function () { w.showOk = !w.showOk; save(); paintChecks() } }, (w.showOk ? 'Hide the ' : 'Show the ') + good.length + ' passed')], w.showOk ? good.map(line) : []));
     }
     function useIt() {
-      var txt = Wr.clean(reply.value); if (!Wr.words(txt).length) { reply.classList.add('field-bad'); toast('Paste the reply first.', 'warn'); return }
-      var r = Wr.check(txt, w.words, { blueprint: bp, plan: Wr.plan(reply.value) });
+      look(); var have = K.filter(function (k) { return NOW[k] }), bad = []; if (!have.length) { box.classList.add('field-bad'); toast('Paste the reply first.', 'warn'); return }
+      have.forEach(function (k) { NOW[k].r.lines.forEach(function (l) { if (l.level === 'bad') bad.push((both ? cap(k) + ' · ' : '') + l.label + ': ' + l.val) }) });
       function put() {
-        (P.script && P.script.trim() && P.script.trim() !== txt ? S.snapshot(P, 'Before a new script').catch(function () { }) : Promise.resolve()).then(function () {
-          P.script = txt; return save(true);
-        }).then(function () { AUDIOTAB = 'inputs'; render(); toast('The script is in the Script box. Make the voice from it, then drop the audio here.', 'ok', 9000) });
+        have.reduce(function (p, k) { return p.then(function () { var v = vid(k), txt = NOW[k].body, old = (v.script || '').trim(); return (old && old !== txt ? S.snapshot(v, 'Before a new script').catch(function () { }) : Promise.resolve()).then(function () { WR[k].reply = Wr.pack(NOW[k].plan, txt); delete WR[k].fromAudio; if (!w.bp) w.bp = bp.id; if (v !== P && v.timing && old !== txt) { v.timing = null; v.cuts = [] } v.script = txt; return v === P ? save(true) : S.put(v) }) }) }, Promise.resolve()).then(function () {
+          var all = K.every(function (k) { return (vid(k).script || '').trim() }); if (all) AUDIOTAB = 'inputs'; render();
+          toast(!both ? 'The script is in the Script box. Make the voice from it, then drop the audio here.' : have.length === 2 ? 'Both scripts are in. Make a voice for each one, then drop the audio here (Long and Short are at the top).' : 'The ' + have[0] + ' script is in' + (all ? '. Make its voice, then drop the audio here.' : '. The ' + (have[0] === 'long' ? 'short' : 'long') + ' one is still missing.'), 'ok', 10000);
+        }, function (e) { toast('The script could not be saved: ' + (e && e.message || e), 'bad', 10000) });
       }
-      if (r.bad) { modal({ title: 'The script has ' + r.bad + ' thing' + (r.bad > 1 ? 's' : '') + ' to fix', body: h('div', { class: 'stack', style: { gap: '6px' } }, r.lines.filter(function (l) { return l.level === 'bad' }).map(function (l) { return h('div', { class: 't-bad', style: { fontSize: '13px' } }, l.label + ': ' + l.val) }), h('p', { class: 'muted', style: { fontSize: '12.5px' } }, 'Best: ask the model to fix these and paste the new reply. Or use it as it is.')), actions: [{ label: 'Use it anyway', do: put }] }); return }
-      put();
+      if (!bad.length) return put();
+      modal({ title: 'The script has ' + bad.length + ' thing' + (bad.length > 1 ? 's' : '') + ' to fix', body: h('div', { class: 'stack', style: { gap: '6px' } }, bad.map(function (x) { return h('div', { class: 't-bad', style: { fontSize: '13px' } }, x) }), h('p', { class: 'muted', style: { fontSize: '12.5px' } }, 'Best: press "Copy the fix", paste it in the chat, and paste the reply here. Or use it as it is.')), actions: [{ label: 'Copy the fix', do: copyFix }, { label: 'Use it anyway', primary: true, do: put }] });
     }
-    var s4 = h('div', { class: 'fieldgroup wr-step' + (topicDone ? '' : ' wr-wait') }, stepHead(4, 'Write the script', !!(P.script && P.script.trim() && ((w.reply && Wr.clean(w.reply).trim() === P.script.trim()) || w.fromAudio))),
+    var BPN = { chain: 'Problem Chain', nyenz5: '5 beats', rescue8: 'Broken-rule rescue' };
+    var s4 = h('div', { class: 'fieldgroup wr-step' + (topicDone ? '' : ' wr-wait') }, stepHead(4, both ? 'Write both scripts' : 'Write the script', K.every(function (k) { return (vid(k).script || '').trim() })),
       w.fromAudio ? h('div', { class: 'wr-from-audio', style: { marginBottom: '8px' } }, icon('wave'), h('span', null, 'The script now follows your audio (the audio wins). A new reply here would replace it.')) : null,
-      h('div', { class: 'row', style: { gap: '10px', marginBottom: '8px' } },
-        h('button', { class: 'btn primary', onclick: function () { if (!topicDone) { toast('Choose the story in step 3 first.', 'warn'); return } var tw = twinOf(P); copyText(Wr.prompt({ words: w.words, story: Wr.storyFor(w.story, pick), blueprint: bp, format: P.format, twin: tw && (tw.script || '').trim() ? { format: tw.format, script: tw.script, names: P.shared && P.shared.names } : null }), 'The script prompt (W01) is copied', 'Paste it into the same Opus chat (web search on), then paste the reply below.') } }, icon('copy'), 'Copy script prompt W01'),
-        h('span', { class: 'muted', style: { fontSize: '12px' } }, topicDone ? 'Paste it into the same Opus chat.' : 'Choose the story in step 3 first.')),
-      both ? h('span', { class: 'label', style: { margin: '4px 0 6px' } }, (long ? 'Long' : 'Short') + ' script') : null,
-      reply, status, h('div', { class: 'row', style: { gap: '8px', marginTop: '8px' } }, useBtn, h('button', { class: 'btn', onclick: function () { reply.value = ''; w.reply = ''; save(); paintChecks() } }, 'Clear')),
-      both ? pairWrite(tw0, topicDone, pick, bp) : null);
-    /* more options (most people never need them) */
-    var moreOpen = !!w.moreOpen, moreBody = h('div', { style: { display: moreOpen ? '' : 'none', marginTop: '10px' } },
-      h('span', { class: 'label' }, 'Story shape'), h('div', { class: 'row', style: { gap: '10px' } },
-        seg(allBps().map(function (b) { return { id: b.id, label: b.id === 'nyenz5' ? '5 beats (true stories)' : b.id === 'rescue8' ? '8 steps (broken-rule rescue)' : b.blueprint_name } }), bp.id, function (id) { w.bp = id; save(); render() }),
-        h('button', { class: 'btn small', title: 'Make a blueprint from reference shorts, or manage yours', onclick: blueprintModal }, icon('plus'), 'Blueprints')),
-      h('div', { class: 'muted', style: { fontSize: '12px', marginTop: '6px' } }, bp.archetype_summary));
-    var moreHead = h('div', { class: 'collapse-head' + (moreOpen ? ' open' : '') }, icon('chev', 'chev'), h('b', null, 'More options'), h('span', { class: 'muted' }, 'Story shape: ' + (five ? '5 beats (default)' : bp.blueprint_name)));
-    moreHead.addEventListener('click', function () { w.moreOpen = !w.moreOpen; save(); render() });
-    var left = h('div', { class: 'card' }, s1, s3, s2, s4, h('div', { class: 'fieldgroup' }, moreHead, moreBody));
+      h('span', { class: 'label', style: { margin: '0 0 6px' } }, 'How the story is told'), h('div', { class: 'row', style: { gap: '10px' } }, seg(allBps().slice().sort(function (a, b) { return (a.id === 'chain' ? 0 : 1) - (b.id === 'chain' ? 0 : 1) }).map(function (b) { return { id: b.id, label: BPN[b.id] || b.blueprint_name } }), bp.id, function (id) { w.bp = id; save(true); render() }), h('button', { class: 'btn small', title: 'Make a story shape from reference shorts, or manage yours', onclick: blueprintModal }, icon('plus'), 'Blueprints')),
+      h('div', { class: 'muted', style: { fontSize: '12px', margin: '6px 0 12px' } }, bp.archetype_summary),
+      h('div', { class: 'row', style: { gap: '8px', marginBottom: '8px' } }, h('button', { class: 'btn primary', onclick: function () { copyW() } }, icon('copy'), both ? 'Copy the prompt for both' : 'Copy script prompt W01'), h('button', { class: 'btn', onclick: pasteIt }, icon('paste'), 'Paste the reply'), h('span', { class: 'muted', style: { fontSize: '12px' } }, !topicDone ? 'Choose the story in step 3 first.' : both ? 'One prompt, one reply, two scripts.' : 'Paste it into the same chat.')),
+      box, lines, h('div', { class: 'row', style: { gap: '8px', marginTop: '8px' } }, useBtn, fixBtn, h('button', { class: 'btn', onclick: function () { var was = box.value; box.value = ''; keepBox(); paintChecks(); if (was.trim()) toast('The reply was cleared.', 'info', 8000, { label: 'Undo', do: function () { box.value = was; keepBox(); paintChecks() } }) } }, 'Clear')));
+    var left = h('div', { class: 'card' }, s1, s3, s2, s4);
     var right = h('div', { class: 'panel' }, h('h2', null, 'Guide checks'), h('p', { class: 'sub' }, 'The NYENZ LEARN guide, the story shape and the Zack D. Films lessons, checked on the pasted script.'), checkBox, beatBox);
     paintLen(); paintChecks();
     left.classList.add('scrollbox'); right.classList.add('scrollbox');
