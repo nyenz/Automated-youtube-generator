@@ -770,7 +770,7 @@ table.sheet td > div + div { margin-top: 3px; }
 .wr-twin svg { width: 14px; height: 14px; color: var(--gold); }
 
 /* both versions + audio wins */
-.wr-pair { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.wr-pace { display: flex; flex-direction: column; gap: 5px; font-size: 12px; } .wr-strip { display: flex; gap: 2px; height: 12px; } .wr-strip i { display: block; min-width: 1px; border-radius: 3px; background: rgba(111,211,155,.45); } .wr-strip i.slow { background: var(--warn); } .wr-ends { justify-content: space-between; font-size: 11px; color: var(--ink-3); }
 .wr-from-audio { display: flex; align-items: flex-start; gap: 8px; margin-top: 8px; padding: 8px 10px; border-radius: 8px; border-left: 3px solid var(--gold, var(--accent)); background: rgba(255,255,255,.04); font-size: 12.5px; line-height: 1.5; animation: tabin .3s ease-out both; }
 .wr-from-audio .ic { width: 16px; height: 16px; flex: none; color: var(--gold, var(--accent)); margin-top: 1px; }
 

@@ -240,3 +240,13 @@ Free voice tools often spoil after a few minutes of text: the voice drifts, mumb
 - **Analogies:** they are woven into the sentence ("like a dying phone"), never announced ("Think of…", "Imagine…").
 - **W01:** it includes the rule word for word, in strict form.
 - **New FIX check, "No clichés or meta-commentary":** it catches "this isn't a movie", "this actually happened", "here's the twist / hidden …", "remember this name", "think of a…", "imagine", "did you know", "fun fact", "let that sink in", "buckle up", "historians", "according to" and "scholars say".
+
+
+## The script page since 2026-12-27: copy once, paste once, done
+1. **Problem Chain** (`chain` in `SCRIPTW.BLUEPRINTS`) is the first way of telling a story, and the one new videos start with. A mission in the first sentence; every fix works and causes the next problem; the one big, human answer stays hidden until the end. It came from comparing a cold-survival video with our bunker script: 11 against 0.5 "you" in 100 words, 5 against 1 "but" or "so", and one stretch of 115 s with no turn. The other shapes also got the KEEP THEM WATCHING rules.
+2. **One prompt for the long and the short script.** One code block: `=== PLAN ===`, `=== LONG SCRIPT ===`, `=== PLAN ===`, `=== SHORT SCRIPT ===`. One that is missing can be asked for alone; a pasted reply never throws the other one away.
+3. **Any way of copying works** (`SCRIPTW.read`). Mistake before: a reply selected with the mouse left the plan inside the script. Ten ways are in the test.
+4. **The app puts small things right** (`SCRIPTW.tidy`): numbers, signs and years in words, tags out. It says what it changed, with Undo. **Copy the fix** (W02) asks the chat for only the bad sentences; `applyFix` puts them in place and says which ones it could not find.
+5. **Where it gets slow** (`SCRIPTW.pace`): the time between two turns. Mistake before: the word "historian" alone was called a cliche, also for a person in the story. Now only "historians say" and "according to" them.
+
+Red means it must be fixed. Amber never stops anybody.
