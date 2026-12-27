@@ -1055,3 +1055,35 @@ table.sheet td > div + div { margin-top: 3px; }
 .sx-meter { position: relative; width: clamp(110px, 22vw, 280px); height: 10px; border-radius: 5px; background: rgba(255,255,255,.07); overflow: hidden; flex: none; } .sx-meter i { position: absolute; inset: 0 auto 0 0; border-radius: 5px; background: linear-gradient(90deg, rgba(111,211,155,.35), var(--ok)); transition: width .3s var(--ease); } .sx-meter u { position: absolute; left: 85.7%; top: 0; bottom: 0; width: 2px; background: var(--ink); opacity: .55; text-decoration: none; }
 @media (max-width: 1200px) { .sndbar .mono { display: none; } }
 @media (max-width: 900px) { .sx-two, .sx-duo, .sx-code.cm-wrap { grid-template-columns: 1fr; } .sndbar { flex: 1 1 100%; flex-wrap: wrap; } .sndbar .btn, .sndbar .chip { height: 36px; } .sx-body, .sx-listcard, .sx-listcard > .sx-list, .sx-make > :last-child { min-height: 0; flex: none; overflow: visible; } .sx-listcard > .sx-table { flex: none; } .sx-row { flex-wrap: wrap; } .sx-row > .sx-nm { flex: 1 1 60%; } .sx-more { padding-left: 6px; } .sx-play, .sx-use, .sx .btn.small { min-height: 38px; } .sx-play { width: 38px; } .sx-amt { grid-template-columns: 1fr; } .sx-cols, .sx-grp:last-child .sx-cards { grid-template-columns: 1fr; } }
+
+/* ---------- one project, two videos ---------- */
+.vtag { display: inline-block; min-width: 42px; margin-right: 8px; padding: 1px 0; text-align: center; font: 700 10.5px/1.6 var(--f-sans); letter-spacing: .04em; border-radius: 5px; color: var(--ink-2); background: var(--third); border: 1px solid var(--line-2); vertical-align: 1px; }
+.vtag.short { color: var(--gold); border-color: rgba(217,180,90,.4); }
+.vlines { display: grid; gap: 5px; margin-top: 8px; }
+.vline { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; border-radius: 8px; font-size: 12px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); transition: background var(--t, .2s), border-color var(--t, .2s); }
+.vline:hover { background: rgba(255,255,255,.09); border-color: rgba(255,255,255,.18); }
+.vline:focus-visible { box-shadow: 0 0 0 3px rgba(200,32,43,.18); border-color: var(--accent); }
+.vline .vtag { margin: 0; flex: none; }
+.vline .mono { font-size: 11.5px; flex: none; }
+.vline .vf { margin-left: auto; text-align: right; }
+.pairstrip { display: flex; align-items: stretch; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; padding: 7px; border-radius: 12px; background: var(--third); border: 1px solid var(--line); box-shadow: inset 0 1px 0 rgba(255,255,255,.05); flex: none; }
+.ps-v { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 12px; padding: 7px 12px; border-radius: 9px; border: 1px solid transparent; transition: background var(--t, .2s), border-color var(--t, .2s); min-height: 40px; }
+.ps-v:hover { background: rgba(255,255,255,.05); }
+.ps-v:focus-visible { box-shadow: 0 0 0 3px rgba(200,32,43,.18); }
+.ps-v.on { background: var(--field); border-color: var(--accent); cursor: default; }
+.ps-v > b { font-size: 13.5px; }
+.ps-l { display: flex; flex-wrap: wrap; gap: 3px 12px; font-size: 12px; }
+.ps-i { display: inline-flex; align-items: center; gap: 5px; color: var(--ink-3); }
+.ps-i.ok { color: var(--ink-2); } .ps-i.warn { color: var(--warn); }
+.ps-i .ic { width: 13px; height: 13px; color: var(--ok); }
+.ps-i i { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid currentColor; box-sizing: border-box; }
+.ps-i.warn i { background: currentColor; }
+.ps-r { display: flex; align-items: center; gap: 10px; flex: 1 1 260px; justify-content: flex-end; min-width: 0; flex-wrap: wrap; padding: 0 4px; }
+.ps-r .seg button { height: 28px; padding: 0 11px; font-size: 12px; }
+.ps-say { font-size: 12px; }
+.ink-vh { display: flex; align-items: baseline; gap: 10px; padding: 4px 2px; font-size: 14px; }
+.ink-vh b { font: 600 18px/1.3 var(--f-display); }
+.ink-rt .ink-sh { color: var(--gold); }
+@media (max-width: 760px) { .ps-v { width: 100%; } .ps-r { justify-content: flex-start; padding: 4px; } }
+@media (min-width: 1000px) { .cols.even { grid-template-columns: 1fr 1fr; } }
+.vline .vf { white-space: nowrap; }

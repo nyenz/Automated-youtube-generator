@@ -140,7 +140,7 @@
     sideEl.innerHTML = '';
     if (!P) {
       sideEl.appendChild(h('div', { class: 'cap' }, 'Home'));
-      sideEl.appendChild(h('div', { class: 'stage on' }, h('span', { class: 'n' }, icon('wave')), h('span', { class: 'l' }, h('span', { class: 't' }, 'Your videos'), h('span', { class: 's' }, ALL.filter(function (p) { return !p.trashed }).length + ' saved'))));
+      sideEl.appendChild(h('div', { class: 'stage on' }, h('span', { class: 'n' }, icon('wave')), h('span', { class: 'l' }, h('span', { class: 't' }, 'Your videos'), h('span', { class: 's' }, (function () { var L = ALL.filter(function (p) { return !p.trashed }), n = projects(L).length; return n === L.length ? n + ' saved' : plural(n, 'project') + ', ' + plural(L.length, 'video') })()))));
       sideEl.appendChild(h('div', { class: 'foot' }, h('div', null, 'Old app: ', h('a', { href: 'legacy.html', style: { color: 'var(--gold)' } }, 'open it here')), h('div', { class: 'mono', style: { marginTop: '6px', fontSize: '10.5px' } }, 'Version ' + (window.APP_VERSION || ''))));
       return;
     }
@@ -150,16 +150,16 @@
       sideEl.appendChild(h('div', { class: 'stage' + (s.id === STAGE ? ' on' : '') + (s.locked ? ' locked' : '') + (done ? ' done' : ''), title: s.locked ? 'Coming next' : '', onclick: function () { if (!s.locked) go(P.id + '/' + s.id) } },
         h('span', { class: 'n' }, s.locked ? icon('lock') : done ? icon('check') : String(i + 1)), h('span', { class: 'l' }, h('span', { class: 't' }, nm.t), h('span', { class: 's' }, s.locked ? 'Coming next' : s.id === 'style' && done ? window.styleById(P.style).name + ' · done' : s.id === 'audio' && !done && (P.script || '').trim() ? (P.audio ? 'Ready to listen' : 'Script ready · add the voice') : nm.s))));
     });
-    sideEl.appendChild(h('div', { class: 'foot' }, h('div', null, 'Style: ', h('b', null, window.styleById(P.style).name)), h('div', null, P.format === 'long' ? 'Long video, 16:9' : 'Short, 9:16'), twinOf(P) ? h('div', null, 'Twin: ', h('b', null, twinOf(P).name)) : null));
+    sideEl.appendChild(h('div', { class: 'foot' }, h('div', null, 'Style: ', h('b', null, window.styleById(P.style).name)), h('div', null, pairOf() ? 'A long video and a short' : P.format === 'long' ? 'Long video, 16:9' : 'Short, 9:16'), twinOf(P) && !pairOf() ? h('div', null, 'Twin: ', h('b', null, twinOf(P).name)) : null));
   }
   function inkOn() { return !!(window.INK && window.INK.on(P)) }
   /* what the Living Ink pages borrow from the app */
-  var UI = { h: h, icon: function (n) { return icon(n) }, toast: function () { return toast.apply(null, arguments) }, modal: function (o) { return modal(o) }, tabs: function () { return tabs.apply(null, arguments) }, copyText: function () { return copyText.apply(null, arguments) }, fmtN: function (n) { return fmtN(n) }, fmtT: function (t) { return fmtT(t) }, save: function (n) { return save(n) }, render: function () { render() }, go: function (p) { go(p) }, current: function () { return P ? P.id : null }, twin: function () { return twinOf(P) }, parts: function () { return AU.plan(P).parts }, pageHead: function () { return pageHead.apply(null, arguments) }, nextBar: function (a, b) { return nextBar(a, b) } };
+  var UI = { h: h, icon: function (n) { return icon(n) }, toast: function () { return toast.apply(null, arguments) }, modal: function (o) { return modal(o) }, tabs: function () { return tabs.apply(null, arguments) }, copyText: function () { return copyText.apply(null, arguments) }, fmtN: function (n) { return fmtN(n) }, fmtT: function (t) { return fmtT(t) }, save: function (n) { return save(n) }, render: function () { render() }, go: function (p) { go(p) }, current: function () { return P ? P.id : null }, twin: function () { return twinOf(P) }, pair: function () { return pairOf() }, parts: function () { return AU.plan(P).parts }, pageHead: function () { return pageHead.apply(null, arguments) }, nextBar: function (a, b) { return nextBar(a, b) } };
   function stageDone(id) {
     if (id === 'style') return !!P.styleChosen;
     if (id === 'audio') return !!(P.timing && P.timing.words && P.timing.words.length);
-    var L = P.jobs ? window.JOBS.list(P) : [];
-    if (inkOn() && (id === 'prompts' || id === 'pick')) return window.INK.ready(P);
+    var L = [], two = id === 'prompts' || id === 'pick' ? both() : [P]; if (two.every(function (p) { return p.jobs && window.JOBS.list(p).length > 1 })) two.forEach(function (p) { L = L.concat(window.JOBS.list(p)) });
+    if (inkOn() && (id === 'prompts' || id === 'pick')) return both().every(function (p) { return split(p) && window.INK.ready(p) });
     if (id === 'prompts') return L.length > 1 && L.every(function (j) { return j.A || j.B });
     if (id === 'pick') return L.length > 1 && L.every(function (j) { return window.JOBS.picked(j) });
     if (id === 'sound') return !!(P.sound && (P.sound.music || (P.sound.cues || []).length));
@@ -169,11 +169,12 @@
   }
   function crumb() {
     var c = document.getElementById('crumb'); c.innerHTML = '';
-    if (P) c.appendChild(h('span', null, h('a', { onclick: function () { go('') } }, 'Your videos'), '  /  ', h('b', { title: 'Rename', onclick: function () { rename(P) } }, P.name)));
+    if (P) c.appendChild(h('span', null, h('a', { onclick: function () { go('') } }, 'Your videos'), '  /  ', h('b', { title: 'Rename', onclick: function () { rename(P) } }, twinOf(P) ? baseName(P) : P.name), twinOf(P) ? h('span', { class: 'muted' }, '  ' + VN(P)) : null));
   }
 
   /* ================= routing ================= */
   function go(path) { if (location.hash.slice(2) === path) route(); else location.hash = '#/' + path }
+  function setP(p) { flushSave(); closeMaster(); SD.stop(); UNDO = []; CURKEY = ''; P = p; SELPART = 0; SELWORD = -1; AUDIOTAB = p.timing ? 'parts' : 'inputs'; PREVIEW = p.style; loadAudio(); refreshShared(); loadVideos(p.id) }
   function route() {
     stopAudio(); SD.stop(); WATCH.on = false; SPLAY.on = false;
     var parts = location.hash.replace(/^#\/?/, '').split('/');
@@ -184,7 +185,7 @@
     var load = have ? Promise.resolve(have) : S.get(id);
     load.then(function (p) {
       if (!p) { toast('That video was not found. It may have been deleted.', 'warn'); go(''); return }
-      if (!P || P.id !== p.id) { closeMaster(); SD.stop(); UNDO = []; CURKEY = ''; P = p; SELPART = 0; SELWORD = -1; AUDIOTAB = p.timing ? 'parts' : 'inputs'; PREVIEW = p.style; loadAudio(); refreshShared(); loadVideos(p.id) }
+      if (!P || P.id !== p.id) setP(p);
       STAGE = STAGES.some(function (s) { return s.id === stage && !s.locked }) ? stage : 'style';
       if (PICKVIEW && !(p.jobs && p.jobs[PICKVIEW])) PICKVIEW = null;
       render();
@@ -212,24 +213,32 @@
     var pg = h('div', { class: 'page' },
       h('div', { class: 'titlebar' }, h('div', null, h('h1', null, 'Your videos'), h('p', null, 'Every video keeps its style, script, audio and parts. Nothing is lost.')), h('div', { class: 'grow' }),
         h('button', { class: 'btn primary', onclick: newVideo }, icon('plus'), 'New video')),
-      tabs([{ id: 'videos', label: 'Videos', count: live.length }, { id: 'trash', label: 'Trash', count: bin.length }], HOMETAB, function (t) { HOMETAB = t; render() }));
+      tabs([{ id: 'videos', label: projects(live).length === live.length ? 'Videos' : 'Projects', count: projects(live).length }, { id: 'trash', label: 'Trash', count: bin.length }], HOMETAB, function (t) { HOMETAB = t; render() }));
     var grid = h('div', { class: 'grid tabpane' });
     if (HOMETAB === 'videos') grid.appendChild(h('div', { class: 'newcard', onclick: newVideo }, h('div', null, h('div', { class: 'plus' }, icon('plus')), h('div', { style: { fontWeight: 600 } }, 'New video'), h('div', { class: 'muted', style: { fontSize: '12px' } }, 'Pick a style, add the script and audio'))));
-    list.forEach(function (p, i) {
-      var sty = window.styleById(p.style), T = p.timing, parts = T ? AU.parts(T.words, p.cuts || [], T.duration).length : 0;
-      var more = h('button', { class: 'btn small', 'aria-label': 'More', onclick: function (e) { e.stopPropagation(); menu(more, HOMETAB === 'trash' ? [
+    var trash = HOMETAB === 'trash';
+    function openV(p) { go(p.id + '/' + (p.styleChosen ? 'audio' : 'style')) }
+    function bin1(v, what) { v.forEach(function (p) { p.trashed = true }); Promise.all(v.map(function (p) { return S.put(p) })).then(function () { toast('"' + what + '" moved to Trash. You can restore it there.', 'warn', 8000, { label: 'Undo', do: function () { v.forEach(function (p) { p.trashed = false }); Promise.all(v.map(function (p) { return S.put(p) })).then(render) } }); render() }) }
+    (trash ? list.map(function (p) { return [p] }) : projects(list)).forEach(function (v, i) {
+      var last = v.slice().sort(function (a, b) { return (b.updated || 0) - (a.updated || 0) })[0], p = last, pair = v.length === 2, sty = window.styleById(p.style), T = p.timing, parts = T ? AU.parts(T.words, p.cuts || [], T.duration).length : 0, nm = pair ? baseName(p) : p.name;
+      var more = h('button', { class: 'btn small', 'aria-label': 'More', onclick: function (e) { e.stopPropagation(); menu(more, trash ? [
         { label: 'Restore', icon: 'undo', do: function () { p.trashed = false; S.put(p).then(function () { toast('"' + p.name + '" is back in your videos.', 'ok'); render() }) } },
-        '-', { label: 'Delete for good', icon: 'trash', danger: true, do: function () { forever(p) } }] : [
-        { label: 'Open', icon: 'chev', do: function () { go(p.id + '/' + (p.styleChosen ? 'audio' : 'style')) } },
+        '-', { label: 'Delete for good', icon: 'trash', danger: true, do: function () { forever(p) } }] : pair ? [
+        { label: 'Open the long version', icon: 'chev', do: function () { openV(v[0]) } }, { label: 'Open the short version', icon: 'chev', do: function () { openV(v[1]) } },
+        { label: 'Rename', icon: 'copy', do: function () { rename(p) } },
+        '-', { label: 'Move only the long to trash', icon: 'trash', do: function () { bin1([v[0]], nm + ' (long)') } }, { label: 'Move only the short to trash', icon: 'trash', do: function () { bin1([v[1]], nm + ' (short)') } },
+        { label: 'Move the whole project to trash', icon: 'trash', danger: true, do: function () { bin1(v, nm) } }] : [
+        { label: 'Open', icon: 'chev', do: function () { openV(p) } },
         { label: 'Rename', icon: 'copy', do: function () { rename(p) } },
         { label: 'Duplicate', icon: 'copy', do: function () { duplicate(p) } },
-        { label: twinOf(p) ? 'Open the ' + (p.format === 'long' ? 'short' : 'long') + ' version' : 'Make the ' + (p.format === 'long' ? 'short' : 'long') + ' version', icon: 'plus', do: function () { makeTwin(p) } },
-        '-', { label: 'Move to trash', icon: 'trash', danger: true, do: function () { p.trashed = true; S.put(p).then(function () { toast('"' + p.name + '" moved to Trash. You can restore it there.', 'warn'); render() }) } }]) } }, icon('more'));
-      grid.appendChild(h('div', { class: 'vcard', style: { animationDelay: (i * 40) + 'ms' }, onclick: function () { if (HOMETAB !== 'trash') go(p.id + '/' + (p.styleChosen ? 'audio' : 'style')) } },
+        { label: 'Make the ' + (p.format === 'long' ? 'short' : 'long') + ' version', icon: 'plus', do: function () { makeTwin(p) } },
+        '-', { label: 'Move to trash', icon: 'trash', danger: true, do: function () { bin1([p], p.name) } }]) } }, icon('more'));
+      grid.appendChild(h('div', { class: 'vcard' + (pair ? ' pair' : ''), style: { animationDelay: (i * 40) + 'ms' }, onclick: function () { if (!trash) openV(p) } },
         h('div', { class: 'thumb' }, art(sty.art)), h('div', { class: 'more' }, more),
-        h('div', { class: 'body' }, h('div', { class: 'name' }, p.name),
-          h('div', { class: 'meta' }, h('span', null, sty.name), h('span', null, p.format === 'long' ? 'Long 16:9' : 'Short 9:16'), T ? h('span', { class: 'mono' }, fmtLen(T.duration)) : null, parts ? h('span', null, parts + ' parts') : null),
-          h('div', { class: 'meta' }, h('span', null, 'Opened ' + ago(p.updated || p.created))))));
+        h('div', { class: 'body' }, h('div', { class: 'name' }, nm),
+          pair ? h('div', { class: 'vlines' }, v.map(function (x) { var f = howFar(x); return h('button', { class: 'vline', title: 'Open the ' + x.format + ' version', onclick: function (e) { e.stopPropagation(); openV(x) } }, vtag(x), h('span', { class: 'mono' }, x.timing ? fmtLen(x.timing.duration) : ''), h('span', { class: f[1] + ' vf' }, f[0])) }))
+            : h('div', { class: 'meta' }, h('span', null, sty.name), h('span', null, p.format === 'long' ? 'Long 16:9' : 'Short 9:16'), T ? h('span', { class: 'mono' }, fmtLen(T.duration)) : null, parts ? h('span', null, parts + ' parts') : null),
+          h('div', { class: 'meta' }, pair ? h('span', null, sty.name) : null, h('span', null, 'Opened ' + ago(p.updated || p.created))))));
     });
     if (!list.length && HOMETAB === 'trash') grid.appendChild(h('div', { class: 'empty' }, 'Trash is empty.'));
     pg.appendChild(grid);
@@ -247,9 +256,34 @@
     inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') inp.closest('.modal').querySelector('.btn.primary').click() });
   }
   function rename(p) {
-    var inp = h('input', { class: 'input', value: p.name, maxlength: 80 });
-    modal({ title: 'Rename video', body: h('div', null, h('label', { class: 'label' }, 'Name'), inp), actions: [{ label: 'Save', primary: true, do: function () { var n = inp.value.trim(); if (!n) return false; p.name = n; S.put(p).then(function () { toast('Renamed to "' + n + '".', 'ok'); render() }) } }] });
+    var t = twinOf(p), inp = h('input', { class: 'input', value: t ? baseName(p) : p.name, maxlength: 80 }), w = [p, t].map(function (x) { return x && x.write }).filter(function (x) { return x && x.sugs && x.sugs[x.pick] && x.sugs[x.pick].title })[0], title = w && String(w.sugs[w.pick].title).slice(0, 80);
+    modal({ title: t ? 'Rename project' : 'Rename video', body: h('div', null, h('label', { class: 'label' }, 'Name'), inp, title && title !== inp.value ? h('div', { class: 'row', style: { marginTop: '10px', gap: '8px' } }, h('span', { class: 'muted', style: { fontSize: '12px' } }, 'The title of the story:'), h('button', { class: 'btn small', onclick: function () { inp.value = title; inp.focus() } }, title)) : null, t ? h('div', { class: 'muted', style: { fontSize: '12px', marginTop: '8px' } }, 'The long and the short both get this name.') : null),
+      actions: [{ label: 'Save', primary: true, do: function () { var n = inp.value.trim(); if (!n) return false; if (t) n = n.replace(/ · (Short|Long)$/, ''); (t ? [p, t] : [p]).forEach(function (x) { newName(x, n + (t && / · (Short|Long)$/.test(x.name) ? ' · ' + VN(x) : '')) }); Promise.all((t ? [p, t] : [p]).map(function (x) { return S.put(x) })).then(function () { toast('Renamed to "' + n + '".', 'ok'); render() }) } }] });
   }
+  /* ================= one project, two videos: the long and the short of one story =================
+     The story, the voice and the drawings are made once for both. From Sound on, the page shows how far each one is, and you do one, the other, or both. */
+  function pairOf(p) { p = p || P; return p && p.both ? twinOf(p) : null }
+  function split(p) { return !!(p && p.timing && p.timing.words && p.timing.words.length) }
+  /* both videos, the long one first; only this one when there is no pair (or the other one is not split into parts yet) */
+  function both(ready) { var t = pairOf(); if (!t || (ready && !split(t))) return [P]; return [P, t].sort(function (a, b) { return a.format === 'long' ? -1 : b.format === 'long' ? 1 : 0 }) }
+  /* do something quickly as if the other video was open (no waiting inside) */
+  function asP(p, fn) { var o = P; P = p; try { return fn() } finally { P = o } }
+  asP.P = function () { return P };
+  /* the other video becomes the open one, without leaving the page */
+  function use(p) { if (!p || !P || P.id === p.id) return; flushSave(); setP(p); try { history.replaceState(null, '', '#/' + p.id + '/' + STAGE) } catch (e) { } }
+  function owned(el, p) { el.addEventListener('click', function () { use(p) }, true); return el }
+  function VN(p) { return p.format === 'long' ? 'Long' : 'Short' }
+  function baseName(p) { return String(p && p.name || '').replace(/ · (Short|Long)$/, '') }
+  function vtag(p) { return h('span', { class: 'vtag ' + p.format }, VN(p)) }
+  function projects(list) { var seen = {}, out = []; list.forEach(function (p) { if (seen[p.id]) return; var t = twinOf(p), v = t && !seen[t.id] && twinOf(t) === p ? [p, t] : [p]; v.forEach(function (x) { seen[x.id] = 1 }); out.push(v.sort(function (a, b) { return a.format === 'long' ? -1 : b.format === 'long' ? 1 : 0 })) }); return out }
+  /* how far a video is, in a few words */
+  function howFar(p) {
+    if (p.youtube && p.youtube.id) return ['On YouTube', 't-ok']; if (p.exported) return ['MP4 made', 't-ok'];
+    if (!split(p)) return p.audio ? ['Voice is in, not split yet', 't-warn'] : (p.script || '').trim() ? ['Script ready, no voice yet', 't-warn'] : ['No script yet', 'muted'];
+    var n = AU.parts(p.timing.words, p.cuts || [], p.timing.duration).length, m = p.style === 'ink' ? Object.keys((p.ink && p.ink.scenes) || {}).filter(function (k) { return p.ink.scenes[k] && p.ink.scenes[k].length && +k <= n }).length : Object.keys(p.jobs || {}).filter(function (k) { return p.jobs[k].kind === 'scene' && J.picked(p.jobs[k]) }).length;
+    return m >= n ? ['Pictures ready', 't-ok'] : [m ? m + ' of ' + plural(n, 'part') + ' drawn' : plural(n, 'part') + ', not drawn', 'muted'];
+  }
+
   /* ================= twin versions: the same story as a long video and a short, sharing people and assets ================= */
   function twinOf(p) { return p && p.shared && p.shared.from ? ALL.filter(function (x) { return x.id === p.shared.from && !x.trashed })[0] || null : null }
   function ownShare(src) {
@@ -273,7 +307,8 @@
   /* make the twin without leaving this page (returns it; an existing twin is returned as it is) */
   /* a pair must be one long and one short; a mix-up (both the same) is put right from the names */
   function fixPair(p) {
-    var t = twinOf(p); if (!t || t.format !== p.format) return false;
+    var t = twinOf(p); if (!t) return false;
+    if (t.format !== p.format) { [p, t].forEach(function (x) { var o = x === p ? t : p, m = / · (Short|Long)$/.exec(x.name); if (m && m[1].toLowerCase() !== x.format && baseName(o) === baseName(x)) { var b = baseName(x); newName(x, b + (/ · (Short|Long)$/.test(o.name) ? ' · ' + VN(x) : '')); newName(o, b + ' · ' + VN(o)); S.put(x); S.put(o) } }); return false }
     var mine = / · Short$/.test(p.name) ? 'short' : / · Long$/.test(p.name) ? 'long' : / · Short$/.test(t.name) ? 'long' : / · Long$/.test(t.name) ? 'short' : null;
     if (!mine) return false;
     var fix = mine === p.format ? t : p; fix.format = fix.format === 'long' ? 'short' : 'long';
@@ -782,11 +817,11 @@
     var left = h('div', { class: 'card' },
       h('div', { class: 'fieldgroup' }, h('span', { class: 'label' }, 'Format'),
         formatSeg(),
-        h('div', { class: 'muted', style: { fontSize: '12px', marginTop: '8px' } }, P.both && twinOf(P) ? 'This is the ' + (P.format === 'long' ? 'long' : 'short') + ' one. Put the ' + (P.format === 'long' ? 'short' : 'long') + ' script and audio in the box at the bottom.' : P.format === 'long' ? 'Wide 16:9 for YouTube.' : 'Vertical 9:16 for Shorts and TikTok.')),
+        h('div', { class: 'muted', style: { fontSize: '12px', marginTop: '8px' } }, P.both && twinOf(P) ? 'This is the ' + (P.format === 'long' ? 'long' : 'short') + ' one. Put the ' + (P.format === 'long' ? 'short' : 'long') + ' script and audio in the box beside it.' : P.format === 'long' ? 'Wide 16:9 for YouTube.' : 'Vertical 9:16 for Shorts and TikTok.')),
       h('div', { class: 'fieldgroup' }, h('div', { class: 'row', style: { gap: '8px', marginBottom: '6px' } }, h('span', { class: 'label', style: { margin: 0 } }, (P.format === 'long' ? 'Long' : 'Short') + ' script'), h('div', { class: 'grow' }), (function () { var tf = h('input', { type: 'file', accept: '.txt,text/plain', class: 'hidden-file', 'aria-label': 'Load the script from a file' }); tf.addEventListener('change', function () { var f = tf.files[0]; if (!f) return; f.text().then(function (v) { area.value = v; area.dispatchEvent(new Event('input')) }) }); return h('span', null, h('button', { class: 'btn small', onclick: function () { tf.click() } }, icon('folder'), 'Load .txt'), tf) })()), area, counts, (P.write && P.write.fromAudio) ? h('div', { class: 'wr-from-audio' }, icon('wave'), h('span', null, P.write.fromAudio.empty ? 'Written from your audio.' : 'Taken from your audio: the old script matched only ' + Math.round(P.write.fromAudio.fit * 100) + '%, so what you said wins. The old one is in Versions.')) : null),
       voicePartsBox(P.script || ''),
       h('div', { class: 'fieldgroup' }, h('span', { class: 'label' }, (P.format === 'long' ? 'Long' : 'Short') + ' narration audio'), drop, line, partsBox()),
-      twinUploadBox(),
+      pairOf() ? null : twinUploadBox(),
       h('div', { style: { marginTop: '16px' } }, go1, prog));
     var right = h('div', { class: 'panel' }, h('h2', null, 'What the app does'), h('p', { class: 'sub' }, 'You only paste and drop. The rest is automatic.'),
       h('div', { class: 'stack', style: { gap: '8px' } }, [
@@ -802,8 +837,9 @@
       if (tb && !tb.audio) { if (P.twinOpen === false) { P.twinOpen = true; render() } var bx = mainEl.querySelector('.twin-box'); if (bx) { bx.scrollIntoView({ block: 'center', behavior: 'smooth' }); bx.classList.remove('field-bad'); void bx.offsetWidth; bx.classList.add('field-bad') } toast('Add the ' + (tb.format === 'long' ? 'long' : 'short') + ' audio too. In Both, the two go through together.', 'warn', 7000); return }
       analyse();
     }
+    if (pairOf()) right = h('div', { class: 'stack' }, h('div', { class: 'card' }, twinUploadBox()), right);
     left.classList.add('scrollbox'); right.classList.add('scrollbox');
-    return h('div', { class: 'cols fitcols tabpane' }, left, right);
+    return h('div', { class: 'cols fitcols tabpane' + (pairOf() ? ' even' : '') }, left, right);
   }
 
   function takeAudio(f) {
@@ -1008,9 +1044,28 @@
     if (P.timing && P.timing.words && P.timing.words.length) return null;
     return h('div', { class: 'card locked-page' }, h('h2', null, 'Finish Script & audio first'), h('p', { class: 'muted' }, 'This stage uses the parts and word times from stage 2.'), h('button', { class: 'btn primary', onclick: function () { go(P.id + '/audio') } }, 'Go to Script & audio'));
   }
+  /* the last pages: how far each video is, and what to do for one or for both */
+  var LATE = { sound: 1, export: 1, thumbs: 1 };
+  function playing(p) { return ((p.sound && p.sound.cues) || []).filter(function (c) { return !c.skip && !c.off && (c.pickName || c.from !== 'design') }).length }
+  function isFresh(p) { return !p.exportKey || sameVideo(p, p.exportKey) }
+  function lateState(p) {
+    var n = playing(p), th = ((p.thumbs && p.thumbs.concepts) || []).filter(function (c) { return c.has }).length, drawn = p.style === 'ink' ? split(p) && window.INK.ready(p) : split(p) && GK.plan(p).parts.every(function (q) { return J.blocks(p).parts.some(function (b) { return b.id === q.id }) });
+    return [!drawn ? { id: 'pics', t: 'Pictures not finished', k: 'warn' } : null,
+      { id: 'sound', t: n || (p.sound && p.sound.music) ? [n ? plural(n, 'sound') : '', p.sound && p.sound.music ? 'music' : ''].filter(Boolean).join(' + ') : 'Sound', say: 'Sound: not made yet', k: n || (p.sound && p.sound.music) ? 'ok' : '' },
+      { id: 'export', t: p.exported && !isFresh(p) ? 'MP4 is old' : 'MP4', say: !p.exported ? 'MP4: not made yet' : isFresh(p) ? 'MP4: made' : 'You changed the video after the last MP4', k: !p.exported ? '' : isFresh(p) ? 'ok' : 'warn' },
+      { id: 'thumbs', t: 'Thumbnail', say: th ? plural(th, 'thumbnail') + ' added' : 'Thumbnail: not made yet', k: th ? 'ok' : '' },
+      { id: 'thumbs', t: 'YouTube', say: p.youtube && p.youtube.id ? 'On YouTube' : 'YouTube: not sent yet', k: p.youtube && p.youtube.id ? 'ok' : '' }].filter(Boolean);
+  }
+  function pairStrip(right) {
+    var V = both(); if (V.length < 2) return null;
+    return h('div', { class: 'pairstrip', role: 'group', 'aria-label': 'Both videos' }, V.map(function (p) {
+      var on = p.id === P.id; return h('button', { class: 'ps-v' + (on ? ' on' : ''), 'aria-pressed': String(on), title: on ? 'You are working on this one' : 'Work on the ' + p.format + ' video', onclick: function () { if (!on) go(p.id + '/' + STAGE) } },
+        h('b', null, VN(p)), h('span', { class: 'ps-l' }, split(p) ? lateState(p).map(function (x) { return h('span', { class: 'ps-i ' + x.k, title: x.say || x.t }, x.k === 'ok' ? icon('check') : h('i'), x.t) }) : h('span', { class: 'ps-i warn' }, h('i'), 'Not split into parts yet')));
+    }), right ? h('div', { class: 'ps-r' }, right) : null);
+  }
   /* Both: one switch in every page head to jump to the same stage of the other video, with how far each one is */
   function pairBar() {
-    var t = P && P.both ? twinOf(P) : null; if (!t) return null;
+    var t = P && P.both ? twinOf(P) : null; if (!t || LATE[STAGE] || (split(P) && split(t) && (STAGE === 'prompts' || STAGE === 'pick'))) return null;
     function state(p) { return !p.audio ? 'no audio yet' : !(p.timing && p.timing.words && p.timing.words.length) ? 'audio in, not split' : plural((p.cuts || []).length + 1, 'part') }
     var two = [P, t].sort(function (a, b) { return a.format === 'long' ? -1 : b.format === 'long' ? 1 : 0 });
     return h('div', { class: 'pairbar', role: 'group', 'aria-label': 'Both versions' }, two.map(function (p) {
@@ -1204,25 +1259,27 @@
     }, function () { pasteBox(job, pasteVersion(job), { onSaved: onSaved }) });
   }
   function copyModePage() {
-    var L = J.list(P), mode = J.mode(P), T = jobTabs('copy', L, 'To do'), list = T.list;
-    var sel = list.filter(function (j) { return j.id === P.copySel })[0] || list.filter(function (j) { return !J.picked(j) && !J.blockedBy(P, j) })[0] || list[0];
-    function pick(j) { P.copySel = j.id; save(); render() }
-    function nextAfter(j) { var i = list.indexOf(j); for (var k = 1; k <= list.length; k++) { var x = list[(i + k) % list.length]; if (!J.picked(x) && !J.blockedBy(P, x)) return x } return null }
+    var V = both(true), L = allJobs(V), mode = J.mode(P), T = jobTabs('copy', L, 'To do'), list = T.list, own = function (j) { return ownerOf(V, j) }, stop = function (j) { return asP(own(j), function () { return blockedBy(j) }) };
+    var sel = list.filter(function (j) { return j.id === P.copySel && own(j) === P })[0] || list.filter(function (j) { return !J.picked(j) && !stop(j) })[0] || list[0];
+    if (sel && own(sel) !== P) use(own(sel));
+    function pick(j) { use(own(j)); P.copySel = j.id; save(); render() }
+    function tagOf(j) { return (V.length > 1 ? VN(own(j)) + ' ' : '') + J.tag(own(j), j) }
+    function nextAfter(j) { var i = list.indexOf(j); for (var k = 1; k <= list.length; k++) { var x = list[(i + k) % list.length]; if (!J.picked(x) && !stop(x)) return x } return null }
     function saved(j) { if (mode === 'two' && !(j.A && j.B)) { render(); toast('Version A is in. Copy the prompt into a second chat for B.', 'ok', 6000); return } var n = nextAfter(j);
-      if (!n) { ensureJobs(); n = J.list(P).filter(function (x) { return x !== j && !J.picked(x) && !J.blockedBy(P, x) })[0]; if (n) JTAB.copy = J.group(n) || 'todo' }
-      if (n) { P.copySel = n.id; save(true); render(); toast(J.tag(P, j) + ' is done. Next up: ' + J.tag(P, n) + ' · ' + n.title + '.', 'ok', 5000) } else { save(true); render(); toast('Every prompt has a reply. Well done. Next: ' + stageNames().t + '.', 'ok', 6000) } }
+      if (!n) { bothJobs(); n = allJobs(V).filter(function (x) { return x !== j && !J.picked(x) && !stop(x) })[0]; if (n) JTAB.copy = J.group(n) || 'todo' }
+      if (n) { var was = tagOf(j); use(own(n)); P.copySel = n.id; save(true); render(); toast(was + ' is done. Next up: ' + tagOf(n) + ' · ' + n.title + '.', 'ok', 5000) } else { save(true); render(); toast('Every prompt has a reply. Well done. Next: ' + stageNames().t + '.', 'ok', 6000) } }
     var done = L.filter(function (j) { return J.picked(j) }).length;
     var pg = h('div', { class: 'page fit copymode' }, pageHead(3, 'Prompts · copy mode', done + ' of ' + L.length + ' done. Copy, paste the reply, and it moves on by itself.', copyModeBtn()));
     pg.appendChild(h('div', { class: 'toolbar' }, T.el));
     var queue = h('div', { class: 'cm-queue scrollbox', 'data-keep': 'cm-q-' + T.cur }, list.length ? list.map(function (j) {
-      var st = J.state(j, P);
-      return h('button', { class: 'cm-item ' + st.key + (sel && j.id === sel.id ? ' cm-cur' : ''), style: { borderLeftColor: BORDER[st.key] || 'var(--line-2)' }, onclick: function () { pick(j) } },
-        h('span', { class: 'num' }, J.tag(P, j)), h('span', { class: 'cm-t' }, h('b', null, j.title), h('span', { class: st.cls }, st.text)), copiedOpen(j) ? h('span', { class: 'cm-dot', title: 'Copied, waiting for its reply' }) : null);
+      var st = J.state(j, own(j));
+      return h('button', { class: 'cm-item ' + st.key + (sel && j === sel ? ' cm-cur' : ''), style: { borderLeftColor: BORDER[st.key] || 'var(--line-2)' }, onclick: function () { pick(j) } },
+        h('span', { class: 'num' }, J.tag(own(j), j)), h('span', { class: 'cm-t' }, h('b', null, V.length > 1 ? vtag(own(j)) : null, j.title), h('span', { class: st.cls }, st.text)), copiedOpen(j) ? h('span', { class: 'cm-dot', title: 'Copied, waiting for its reply' }) : null);
     }) : h('div', { class: 'muted', style: { padding: '14px' } }, 'Nothing here.'));
     queue.addEventListener('scroll', function () { SCROLLS['cm-q-' + T.cur] = queue.scrollTop });
     var right = h('div', { class: 'cm-right' });
     if (sel) {
-      var st = J.state(sel, P), tag = J.tag(P, sel), block = J.blockedBy(P, sel), open = copiedOpen(sel), has = sel.A || sel.B, i = list.indexOf(sel);
+      var st = J.state(sel, P), tag = J.tag(P, sel), block = blockedBy(sel), open = copiedOpen(sel), has = sel.A || sel.B, i = list.indexOf(sel);
       var fixS = block ? null : fixSource(sel);
       var prompt = block ? '' : fixS ? REPLY.fixPrompt(P, sel, fixS.problems, fixS.v, fixS.raw) : J.prompt(P, sel, mode);
       var steps = block ? h('div', { class: 'cm-block muted' }, block) : h('div', { class: 'cm-steps' },
@@ -1288,19 +1345,26 @@
     return h('div', { class: 'jtable fill ' + cls },
       h('div', { class: 'jt-row jt-head' }, head.map(function (x) { return h('div', null, x) })), body);
   }
+  /* the prompts of both videos in one list. Order: the long plan and its drawings, then the short plan (it uses them), then every scene */
+  function bothJobs() { var V = both(true); V.forEach(function (p) { asP(p, ensureJobs) }); return V }
+  function ownerOf(V, j) { return V.filter(function (p) { return p.jobs && p.jobs[j.id] === j })[0] || P }
+  function allJobs(V) { if (V.length < 2) return J.list(P); var a = J.list(V[0]), b = J.list(V[1]), sc = function (j) { return j.kind === 'scene' }, no = function (j) { return j.kind !== 'scene' }; return a.filter(no).concat(b.filter(no), a.filter(sc), b.filter(sc)) }
+  function blockedBy(job) {
+    var b = J.blockedBy(P, job), t; if (b || job.kind !== 'plan' || P.format !== 'short' || J.picked(job) || !(t = pairOf()) || !split(t) || !t.jobs) return b;
+    if (!J.picked(t.jobs.plan)) return 'The long plan comes first: the short uses its people and things.';
+    var n = J.list(t).filter(function (j) { return J.group(j) === 'make' && !J.picked(j) }).length; return n ? 'First finish the people and things of the long video (' + n + ' left). The short uses them.' : null;
+  }
   function promptsPage() {
     if (inkOn()) { var nt0 = needTiming(); return nt0 ? h('div', { class: 'page' }, pageHead(3, 'The film form', 'The model fills in a form; the app draws the film.'), nt0) : window.INKUI.formPage(UI, P) }
     var nt = needTiming(); if (nt) return h('div', { class: 'page' }, pageHead(3, 'Prompts', 'Numbered prompts for Sonnet.'), nt);
-    ensureJobs();
-    if (COPYMODE) return copyModePage();
-    var mode = J.mode(P), single = mode === 'single', L = J.list(P), done = L.filter(function (j) { return J.picked(j) }).length;
+    var V = bothJobs(); if (COPYMODE) return copyModePage();
+    var mode = J.mode(P), single = mode === 'single', L = allJobs(V), done = L.filter(function (j) { return J.picked(j) }).length;
     var MODES = [{ id: 'single', label: 'One prompt' }, { id: 'two', label: 'Compare: two chats' }, { id: 'one', label: 'Compare: one chat' }];
     var pg = h('div', { class: 'page fit' }, pageHead(3, 'Prompts', 'Copy a numbered prompt, paste it in a new Sonnet chat with the project file, paste the reply back.',
-      J.embed() ? h('span', { class: 'chip', title: 'Every Copy prompt already holds the whole project file. Nothing to attach.' }, h('b', null, J.stamp(P)), h('span', null, 'file inside each prompt')) : h('button', { class: 'btn', onclick: fileForModel, title: 'Attach this file in every Sonnet chat. Its number changes when a plan, asset or person is picked.' }, icon('download'), 'Project file ' + J.stamp(P))));
+      J.embed() ? h('span', { class: 'chip', title: 'Every Copy prompt already holds the whole project file. Nothing to attach.' }, h('b', null, J.stamp(P)), h('span', null, 'file inside each prompt')) : V.map(function (p) { return owned(h('button', { class: 'btn', onclick: fileForModel, title: 'Attach this file in every Sonnet chat. Its number changes when a plan, asset or person is picked.' }, icon('download'), (V.length > 1 ? VN(p) + ' file ' : 'Project file ') + J.stamp(p)), p) })));
     pg.appendChild(h('div', { class: 'stats compact' }, stat(String(L.length), 'Prompts'), stat(String(done), 'Done', done === L.length ? 'ok' : ''), stat(String(L.length - done), 'To do or fix', L.length - done ? 'warn' : ''), stat(single ? '1 prompt' : '2 versions', 'Per job')));
-    var tbo = P.both ? twinOf(P) : null;
-    if (tbo) { var shN = (P.shared && P.shared.assets || []).length + (P.shared && P.shared.cast || []).length;
-      pg.appendChild(h('div', { class: 'wr-from-audio', style: { margin: '0 0 10px' } }, icon('copy'), h('span', null, P.format === 'long' ? 'Both: do this long video first. Every person and asset drawn here is reused by the short one, so it only gets prompts for what is new.' : 'Both: ' + (shN ? shN + ' drawings come from the long video, ready to use. ' : 'Do the long video first; its drawings come here by themselves. ') + 'These prompts are only for what is new in the short one.'))) }
+    if (V.length > 1) pg.appendChild(h('div', { class: 'wr-from-audio', style: { margin: '0 0 10px' } }, icon('copy'), h('span', null, 'One list for both videos. People and things are drawn once, for the long; the short only asks for what is new.')));
+    else if (pairOf()) pg.appendChild(h('div', { class: 'warnline' }, 'The ' + pairOf().format + ' video is not split into parts yet, so this list is only for the ' + P.format + ' one.'));
     var how = single ? '1. Press Copy prompt on a row. 2. Open a NEW Sonnet chat, attach the project file (the F-number must match) and paste. 3. Copy Sonnet’s reply (it is only code) and press Paste reply. The app checks it and uses it. If something is wrong you get a report with a message to send back.'
       : mode === 'two' ? '1. Copy the prompt. 2. Do it in two new Sonnet chats with the project file. 3. Paste each reply as A and B. Then compare them in stage 4.'
       : '1. Copy the prompt (it asks for two versions). 2. Open a new Sonnet chat with the project file and paste. 3. Paste the whole reply. The app splits it into A and B. Then compare them in stage 4.';
@@ -1312,7 +1376,7 @@
     pg.appendChild(h('div', { class: 'toolbar' }, T.el, h('div', { class: 'grow' }), copyModeBtn(), howBtn, modeBtn));
     pg.appendChild(howBox);
     pg.appendChild(h('div', { class: 'muted note-line' }, groupNote(T.cur)));
-    var rows = T.list.map(jobRow);
+    var rows = T.list.map(function (j) { var p = ownerOf(V, j); return owned(asP(p, function () { return jobRow(j) }), p) });
     var empty = T.cur === 'make' && J.picked(P.jobs.plan) ? 'Nothing new to make: every planned person and asset is already in the library.' : T.cur === 'todo' ? 'Nothing to do here: every prompt has a reply in use.' : 'These prompts appear when the plan is done.';
     pg.appendChild(jobTable('prompts', ['No.', 'Prompt', 'Status', 'Reply', ''], rows, empty, T.cur));
     pg.appendChild(nextBar({ label: 'Script & audio', go: 'audio' }, { label: 'Next: ' + stageNames().t, go: 'pick' }));
@@ -1331,7 +1395,7 @@
     return job.items ? job.items.map(function (x) { return x.name + (x.level ? ' (' + ['', 'simple', 'medium', 'hard'][x.level] + ')' : '') }).join(', ') : 'Places, people, assets and beats for all parts';
   }
   function jobRow(job) {
-    var mode = J.mode(P), single = mode === 'single', st = J.state(job, P), block = J.blockedBy(P, job), tag = J.tag(P, job);
+    var mode = J.mode(P), single = mode === 'single', st = J.state(job, P), block = blockedBy(job), tag = J.tag(P, job);
     var fail = job.fail && (!job.A || job.fail.at > job.A.at) ? job.fail : null;
     var hasProblems = ['A', 'B'].some(function (v) { return job[v] && job[v].check && (job[v].check.problems || []).length }) || !!fail;
     var hasErrors = !!fail || ['A', 'B'].some(function (v) { return job[v] && job[v].check && REPLY.counts(job[v].check.problems || []).errors });
@@ -1347,7 +1411,7 @@
     var lastC = (P.copyLog || [])[0];
     return h('div', { class: 'jt-row job ' + st.key + (lastC && lastC.id === job.id ? ' lastcopy' : ''), style: { borderLeftColor: BORDER[st.key] || 'var(--line-2)' } },
       h('div', null, h('span', { class: 'num' }, tag)),
-      h('div', { class: 'jt-name' }, h('b', null, job.title), h('span', { class: 'muted' }, jobDetail(job))),
+      h('div', { class: 'jt-name' }, h('b', null, pairOf() ? vtag(P) : null, job.title), h('span', { class: 'muted' }, jobDetail(job))),
       h('div', null, h('span', { class: st.cls }, st.text), copyStamp(job)),
       h('div', { class: 'jt-reply' }, single ? verInfo(job, 'A') : [verInfo(job, 'A'), verInfo(job, 'B')], fail ? h('span', { class: 't-bad' }, 'Last paste NOT saved · ' + plural(REPLY.counts(fail.problems || []).errors || 1, 'problem')) : null,
         hasProblems ? h('button', { class: 'linkbtn' + (hasErrors ? '' : ' soft'), onclick: function () { detailsModal(job) } }, hasErrors ? 'See problems' : 'See notes') : null),
@@ -1368,7 +1432,7 @@
   }
   function openResult(j, from) { PICKBACK = from || 'list'; go(P.id + '/pick/' + encodeURIComponent(j.id)) }
   function resultsList() {
-    var single = J.mode(P) === 'single', nm = stageNames().t, L = J.list(P), any = L.some(function (j) { return j.A || j.B });
+    var V = bothJobs(), single = J.mode(P) === 'single', nm = stageNames().t, L = allJobs(V), any = L.some(function (j) { return j.A || j.B });
     var pg = h('div', { class: 'page fit' }, pageHead(4, nm, single ? 'Every reply, numbered like its prompt. Open one to see its pictures, its checks and what to fix.' : 'The app runs both versions, then the critic compares them. You can always overrule it.',
       single ? null : h('button', { class: 'btn', onclick: judgeAll, disabled: CR.mode() === 'gemini' && CR.ready() ? null : true, title: 'Gemini judges every job that has both versions' }, icon('spark'), 'Judge all with Gemini')));
     if (!any) { pg.appendChild(h('div', { class: 'card empty' }, 'No replies yet. Paste replies in Prompts first.', h('div', { style: { marginTop: '12px' } }, h('button', { class: 'btn primary', onclick: function () { go(P.id + '/prompts') } }, 'Go to Prompts')))); pg.appendChild(nextBar({ label: 'Prompts', go: 'prompts' }, { label: 'Next: Sound', go: 'sound' })); return pg }
@@ -1381,15 +1445,15 @@
     }
     pg.appendChild(bar);
     pg.appendChild(h('div', { class: 'muted note-line' }, 'Click a row to open that result on its own page.'));
-    var rows = T.list.map(function (j) {
+    var rows = T.list.map(function (j) { var p = ownerOf(V, j); return owned(asP(p, function () {
       var st = J.state(j, P), has = j.A || j.B;
       return h('div', { class: 'jt-row job ' + st.key + (has ? ' click' : ' idle'), style: { borderLeftColor: BORDER[st.key] || 'var(--line-2)' }, onclick: function () { if (has) openResult(j, 'list') } },
         h('div', null, h('span', { class: 'num' }, J.tag(P, j))),
-        h('div', { class: 'jt-name' }, h('b', null, j.title), h('span', { class: 'muted' }, jobDetail(j))),
+        h('div', { class: 'jt-name' }, h('b', null, V.length > 1 ? vtag(P) : null, j.title), h('span', { class: 'muted' }, jobDetail(j))),
         h('div', null, h('span', { class: st.cls }, st.text + (j.critic ? ' · critic: ' + j.critic.winner : ''))),
         h('div', { class: 'jt-reply' }, has ? (single ? verInfo(j, 'A') : [verInfo(j, 'A'), verInfo(j, 'B')]) : h('span', { class: 'muted' }, 'No reply yet')),
         h('div', { class: 'jt-acts' }, has ? h('button', { class: 'btn small', onclick: function (e) { e.stopPropagation(); openResult(j, 'list') } }, icon('play'), 'Preview') : h('button', { class: 'btn small', onclick: function (e) { e.stopPropagation(); go(P.id + '/prompts') } }, 'Go to prompt')));
-    });
+    }), p) });
     pg.appendChild(jobTable('results', ['No.', 'Result', 'Status', 'Reply', ''], rows, 'Nothing here: every result in this list is in use.', T.cur));
     pg.appendChild(nextBar({ label: 'Prompts', go: 'prompts' }, { label: 'Next: Sound', go: 'sound' }));
     return pg;
@@ -1646,20 +1710,20 @@
 
   /* ================= stage 5: sound ================= */
   var SFXFILES = null;
-  function soundBlobs() {
-    var Sx = SD.cfg(P), keys = Sx.cues.map(function (c) { return c.id });
+  function soundBlobs(p0) {
+    var P = p0 && p0.id ? p0 : asP.P(), Sx = SD.cfg(P), keys = Sx.cues.map(function (c) { return c.id });
     return Promise.all([S.getBlob(P.id + ':audio'), Sx.music ? S.getBlob(P.id + ':music') : null].concat(keys.map(function (k) { return S.getBlob(P.id + ':sfx:' + k) })))
       .then(function (r) { var sfx = {}; keys.forEach(function (k, i) { if (r[2 + i]) sfx[k] = r[2 + i] }); return { narr: r[0], music: r[1], sfx: sfx } });
   }
-  function totalDur() { return (P.timing && P.timing.duration) || (P.audio && P.audio.duration) || 0 }
+  function totalDur(p0) { var P = p0 && p0.id ? p0 : asP.P(); return (P.timing && P.timing.duration) || (P.audio && P.audio.duration) || 0 }
   var SPLAY = { on: false, raf: 0 };
   function soundPage() {
     var nt = needTiming(); if (nt) return h('div', { class: 'page' }, pageHead(5, 'Sound', 'Music and sound effects.'), nt);
     var tw = twinOf(P), twHas = tw && tw.timing && tw.sound && ((tw.sound.cues || []).length || tw.sound.music || (tw.sound.design && (tw.sound.design.moments || []).length));
     var mine = P.sound && ((P.sound.cues || []).some(function (c) { return !/^app-/.test(c.dmom || '') }) || P.sound.music || (P.sound.design && (P.sound.design.moments || []).some(function (m) { return m.by !== 'app' })));
-    if (twHas && !mine && !P.soundTwinAsked) { P.soundTwinAsked = true; twinSounds(tw, true) } else setTimeout(foleySync, 60);
+    var lk = linkOf(); if (lk === 'both' && P.format === 'short') { if (LIBLIST !== null) setTimeout(function () { bringSounds().then(foleySync) }, 40) } else if (twHas && !mine && !P.soundTwinAsked) { P.soundTwinAsked = true; twinSounds(tw, true) } else setTimeout(foleySync, 60);
     var Sx = SD.cfg(P);
-    var pg = h('div', { class: 'page fit sndpage' }, pageHead(5, 'Sound', twHas && Sx.twinFrom ? plural(Sx.twinFrom.kept, 'sound') + ' came from ' + tw.name + (Sx.twinFrom.dropped ? ', ' + Sx.twinFrom.dropped + ' left out (not said here)' : '') + '.' : 'Sound effects and music. Optional.', twHas ? h('button', { class: 'btn', title: Sx.twinFrom ? 'Copied from ' + tw.name + '. Copy the music and sounds again (yours are kept in History)' : 'Copy the music and sounds of ' + tw.name + ', moved onto this version\u2019s words', onclick: function () { twinSounds(tw, false) } }, icon('copy'), Sx.twinFrom ? 'Copy again' : 'Use the ' + tw.format + ' version\u2019s sounds') : null, videoBtn()), videoLine());
+    var pg = h('div', { class: 'page fit sndpage' }, pageHead(5, 'Sound', lk ? soundSay(lk) : twHas && Sx.twinFrom ? plural(Sx.twinFrom.kept, 'sound') + ' came from ' + tw.name + (Sx.twinFrom.dropped ? ', ' + Sx.twinFrom.dropped + ' left out (not said here)' : '') + '.' : 'Sound effects and music. Optional.', twHas && lk !== 'both' ? h('button', { class: 'btn', title: Sx.twinFrom ? 'Copied from ' + tw.name + '. Copy the music and sounds again (yours are kept in History)' : 'Copy the music and sounds of ' + tw.name + ', moved onto this version\u2019s words', onclick: function () { twinSounds(tw, false) } }, icon('copy'), Sx.twinFrom ? 'Copy again' : 'Use the ' + tw.format + ' version\u2019s sounds') : null, videoBtn()), videoLine(), pairStrip(soundLink(lk)));
     var mfile = h('input', { type: 'file', accept: 'audio/*', class: 'hidden-file' });
     mfile.addEventListener('change', function () { var f = mfile.files[0]; if (!f) return; S.putBlob(P.id + ':music', f).then(function () { SD.forget(P.id + ':music'); Sx.music = { name: f.name, size: f.size }; save(true).then(render); toast('Music added: ' + f.name + '.', 'ok') }) });
     function slider(label, key, min, max, step, fmt) {
@@ -1826,6 +1890,59 @@
   }
   /* put every planned moment whose design is in the library on the timeline (only what changed is built again) */
   /* 2-for-1: bring the other version's music, effects, designs and settings here, moved onto this version's words */
+  /* ---------- the same sounds in both videos: planned and made once, in the long. The short brings over what fits its words.
+     What was changed in the short stays: only what the short left as it was follows the long ---------- */
+  var SHARE_NOT = { cues: 1, design: 1, listen: 1, twinFrom: 1 }, DES_NOT = { step: 1, makeTab: 1, copied: 1, planCopied: 1, realCopied: 1, picked: 1, leveled: 1, foley: 1, at: 1, realAt: 1, moments: 1 };
+  function eq(a, b) { return JSON.stringify(a === undefined ? null : a) === JSON.stringify(b === undefined ? null : b) }
+  function plain(x) { return !!x && typeof x === 'object' && !Array.isArray(x) }
+  function merge3(base, mine, theirs) {
+    if (eq(mine, base)) return theirs; if (eq(theirs, base)) return mine; if (!plain(mine) || !plain(theirs)) return mine; var o = {}, b = plain(base) ? base : {};
+    Object.keys(Object.assign({}, mine, theirs)).forEach(function (k) { var v = merge3(b[k], mine[k], theirs[k]); if (v !== undefined) o[k] = v }); return o;
+  }
+  function planOf(p) { return p && p.sound && (p.sound.music || (p.sound.cues || []).some(function (c) { return c.from !== 'design' }) || (p.sound.design && (p.sound.design.moments || []).some(function (m) { return m.by !== 'app' }))) }
+  /* both = the short follows the long; own = each on its own. A short that already had its own sounds is never changed by itself */
+  function linkOf() { var V = both(true); if (V.length < 2) return null; var s = V[1]; return s.soundLink || (planOf(s) && !s.soundSync ? 'own' : 'both') }
+  function pack(x) { /* what is shared, as one flat object with names, so three versions can be compared */
+    var o = {}, D = x.design || {}; Object.keys(x).forEach(function (k) { if (!SHARE_NOT[k]) o[k] = x[k] }); o.d = {}; Object.keys(D).forEach(function (k) { if (!DES_NOT[k]) o.d[k] = D[k] });
+    o.m = {}; (D.moments || []).forEach(function (m) { if (m.by !== 'app') o.m[m.key] = m }); o.old = {}; o.cue = {}; (x.cues || []).forEach(function (c) { if (c.from !== 'design') o.old[c.id] = c; else if (o.m[c.dmom]) o.cue[c.dmom] = { vol: c.vol, off: !!c.off, seed: c.seed || 1 } }); return JSON.parse(JSON.stringify(o));
+  }
+  function srcKey(l, s) { return SFXD.hash(JSON.stringify([pack(l.sound || {}), l.timing.words.length, l.timing.duration, s.timing.words.length, s.timing.duration])).toString(36) }
+  function bringSounds() {
+    var V = both(true); if (V.length < 2 || P !== V[1] || linkOf() !== 'both' || DSN.busy || !planOf(V[0])) return Promise.resolve(0);
+    var l = V[0], pid = P.id, key = srcKey(l, P); if (P.soundSync && P.soundSync.key === key) return Promise.resolve(0);
+    var r = SD.mapTwin(l, P), Sx = SD.cfg(P), Dz = dcfg(Sx), theirs = pack(r.sound), mine = pack(Sx), base = P.soundSync ? P.soundSync.base : mine, first = !P.soundSync, now, blobs = [];
+    /* the long's own settings of each placed sound */
+    (l.sound.cues || []).forEach(function (c) { if (c.from === 'design' && theirs.m[c.dmom]) theirs.cue[c.dmom] = { vol: c.vol, off: !!c.off, seed: c.seed || 1 } });
+    now = merge3(base, mine, theirs); if (!planOf(P) && first) now = theirs;
+    if (now.music && !eq(now.music, mine.music) && eq(now.music, theirs.music)) blobs.push(':music'); Object.keys(now.old).forEach(function (id) { if (!mine.old[id]) blobs.push(':sfx:' + id) });
+    return Promise.all(blobs.map(function (k) { return S.getBlob(l.id + k).then(function (b) { if (b) SD.forget(pid + k); return b ? S.putBlob(pid + k, b) : null }) })).then(function () {
+      if (!P || P.id !== pid) return 0;
+      Object.keys(now).forEach(function (k) { if (['d', 'm', 'old', 'cue'].indexOf(k) < 0) Sx[k] = now[k] }); Object.keys(now.d).forEach(function (k) { Dz[k] = now.d[k] });
+      Dz.moments = Dz.moments.filter(function (m) { return m.by === 'app' }).concat(Object.keys(now.m).map(function (k) { return now.m[k] })).sort(function (a, b) { return a.time - b.time }); Dz.at = Dz.at || Date.now();
+      Sx.cues = Sx.cues.filter(function (c) { return c.from === 'design' && (/^app-/.test(c.dmom || '') || now.m[c.dmom]) }).concat(Object.keys(now.old).map(function (k) { return now.old[k] }));
+      Object.keys(now.m).forEach(function (k) { var w = now.cue[k], c = Sx.cues.filter(function (x) { return x.dmom === k })[0]; if (!w) return; if (!c) { c = { id: newCueId(), t: now.m[k].time, label: now.m[k].label, query: now.m[k].design, from: 'design', dmom: k }; Sx.cues.push(c) } if (w.vol != null) c.vol = w.vol; c.off = !!w.off; c.seed = w.seed || 1 });
+      P.soundSync = { key: key, base: theirs, at: Date.now(), kept: Object.keys(theirs.m).length + Object.keys(theirs.old).length, left: r.dropped.length }; Sx.twinFrom = { id: l.id, name: l.name, at: Date.now(), kept: r.kept, dropped: r.dropped.length };
+      return placeDesigns(false, true).then(function () { return save(true) }).then(function () { if (P && P.id === pid && LATE[STAGE]) render(); return 1 });
+    }).catch(function (e) { toast('The sounds of the long video could not be brought over: ' + (e && e.message || e), 'bad', 9000); return 0 });
+  }
+  function soundSay(lk) {
+    var V = both(true), l = V[0], s = V[1], onShort = P === s; if (lk !== 'both') return 'Music and sound effects. Each video has its own.';
+    if (!planOf(l)) return onShort ? 'Plan and make the sounds once, in the long video.' : 'Plan and make the sounds here once. The short gets them too.'; if (onShort) return 'These come from the long. What you change here stays only in the short.';
+    var ms = ((l.sound.design && l.sound.design.moments) || []).filter(function (m) { return m.by !== 'app' }), fit = ms.filter(function (m) { return SD.twinTime(l.timing.words, s.timing.words, m.time, m.what || m.name || m.key) != null }).length;
+    return ms.length ? 'Made once for both: ' + fit + ' of ' + plural(ms.length, 'moment') + ' also happen in the short.' : 'Made once for both: the short gets the same music and sounds.';
+  }
+  function soundLink(lk) {
+    var V = both(true); if (V.length < 2) return null; var l = V[0], s = V[1], btn = null;
+    if (lk === 'both' && P === s && !planOf(l)) btn = h('button', { class: 'btn small primary', onclick: function () { go(l.id + '/sound') } }, 'Open the long');
+    return [h('div', { class: 'ps-seg' }, seg([{ id: 'both', label: 'Same sounds in both' }, { id: 'own', label: 'Each its own' }], lk, function (v) { if (v === lk) return; setLink(v) })), btn];
+    function setLink(v) {
+      var was = JSON.stringify([s.soundLink || null, s.sound || null, s.soundSync || null]), run = function () {
+        s.soundLink = v; if (v === 'both' && planOf(l)) { s.soundSync = null; if (s.sound) { s.sound.music = null; s.sound.cues = (s.sound.cues || []).filter(function (c) { return /^app-/.test(c.dmom || '') }); if (s.sound.design) s.sound.design.moments = (s.sound.design.moments || []).filter(function (m) { return m.by === 'app' }) } }
+        return S.put(s).then(function () { render(); toast(v === 'both' ? 'The short now uses the sounds of the long video.' : 'Each video now has its own sounds. Nothing was removed.', 'ok', 9000, { label: 'Undo', do: function () { var o = JSON.parse(was); s.soundLink = o[0] || undefined; if (o[1]) s.sound = o[1]; s.soundSync = o[2]; S.put(s).then(render) } }) }) };
+      if (v !== 'both' || !planOf(s) || !planOf(l)) return run();
+      modal({ title: 'Use the long video\u2019s sounds in the short?', body: h('p', { class: 'muted', style: { fontSize: '13px' } }, 'The short has its own ' + plural(playing(s), 'sound') + ' now. They are put away in Earlier versions, and Undo brings them back.'), actions: [{ label: 'Keep its own', do: function () { } }, { label: 'Use the long\u2019s', primary: true, do: function () { S.snapshot(s, 'Before the sounds of the long video').catch(function () { }).then(run) } }] });
+    }
+  }
   function twinSounds(tw, auto) {
     var r = SD.mapTwin(tw, P), pid = P.id, before = P.sound ? JSON.parse(JSON.stringify(P.sound)) : null;
     if (P.sound && ((P.sound.cues || []).length || P.sound.music)) S.snapshot(P, 'Before copying sounds from ' + tw.name);
@@ -1901,11 +2018,11 @@
   var FOLEYJOB = null;
   function foleyGone(c) { var Dz = dcfg(SD.cfg(P)); if (!c.dmom || !/^app-/.test(c.dmom)) return; Dz.foley = Dz.foley || { on: true }; (Dz.foley.gone = Dz.foley.gone || {})[c.dmom] = 1; Dz.moments = Dz.moments.filter(function (m) { return m.key !== c.dmom }) }
   function foleySync(force) {
-    if (!P || !inkOn() || !window.FOLEY || !window.INK.ready(P) || FOLEYJOB || DSN.busy || VJOB) return;
+    force = force === true; if (!P || !inkOn() || !window.FOLEY || !window.INK.ready(P) || FOLEYJOB || DSN.busy || VJOB) return;
     var Dz = dcfg(SD.cfg(P)), pr = P, pid = P.id, f = Dz.foley = Dz.foley || { on: true }, key = window.INK.soundKey(P);
     if (f.on === false) return; if (!force && f.key === key && window.INK.heard(P)) return; if (!force && f.err && f.key === key) return;
     FOLEYJOB = { pid: pid };
-    window.INK.sounds(pr).then(function (v) {
+    return window.INK.sounds(pr).then(function (v) {
       FOLEYJOB = null; if (!P || P.id !== pid) return; Dz = dcfg(SD.cfg(P)); f = Dz.foley = Dz.foley || { on: true }; if (force) f.gone = {};
       var n = {}; v.events.forEach(function (e) { n[e.kind] = (n[e.kind] || 0) + 1 }); var same = f.key === key && !force; f.key = key; f.n = n; delete f.err;
       if (same) { render(); return }
@@ -2335,6 +2452,7 @@
       cs.length ? howBtn : null,
       h('button', { class: 'btn', onclick: function () { copyText(thumbPrompt(), 'Thumbnail prompt T is copied', 'Paste it in a new Sonnet chat (no file needed).') } }, icon('copy'), 'Copy prompt for Sonnet'),
       h('button', { class: 'btn' + (cs.length ? '' : ' primary'), onclick: pasteDesigns }, icon('paste'), cs.length ? 'Replace designs' : 'Paste designs'), videoBtn()), videoLine());
+    var ps = pairStrip(pairOf() ? [h('button', { class: 'btn primary', disabled: YTBUSY ? true : null, onclick: bothUploads }, icon('upload'), 'Upload both'), YTBUSY ? h('span', { class: 'muted ps-up' }, YTBUSY.msg) : null] : null); if (ps) pg.appendChild(ps);
     pg.appendChild(howBox);
     var upCol = h('div', { class: 'scrollbox up-col', 'data-keep': 'thumbs-up' }, uploadCards(render));
     if (!cs.length) { pg.appendChild(h('div', { class: 'cols fill fitcols' }, h('div', { class: 'card empty' }, 'No thumbnail designs yet. Copy the prompt for Sonnet, then paste its reply.'), upCol)); pg.appendChild(nextBar({ label: 'Watch & improve', go: 'export' }, null)); return pg }
@@ -2511,6 +2629,44 @@
       y.live && y.live.privacy === 'private' && !y.live.publishAt ? h('button', { class: 'btn small', disabled: Y.ready() ? null : true, onclick: function () { Y.goPublic(y.id).then(function () { y.privacy = 'public'; return ytCheck(p) }).then(function () { toast('It is public now.', 'ok'); repaint() }, function (e) { toast('Could not make it public: ' + e.message, 'bad', 9000) }) } }, 'Go public') : null);
     return h('div', { class: 'yt-report' }, head, list, links, Y.ready() ? null : h('div', { class: 'muted', style: { fontSize: '11.5px', marginTop: '6px' } }, 'Connect again to check or retry (the sign-in lasts about an hour).'));
   }
+  function ytSend(pr, v, opt, when, stat, onUp) {
+    var Y = window.YOUTUBE, ch = Y.channel(), UP = pr.uploadPack, title = UP.titles[UP.best - 1].title, privacy = when ? 'private' : opt.privacy, plan0 = ytPlan(pr, opt), upped = false;
+    var meta = Y.meta({ title: title, description: ytDescription(pr, null), tags: UP.tags, categoryId: Y.category(UP.category), privacy: privacy, publishAt: when && when.date, synthetic: opt.synthetic });
+    return Y.upload(v, meta, function (f) { stat('Uploading the video: ' + Math.round(f * 100) + '%', f) }).then(function (r) {
+      upped = true; pr.youtube = { id: r.id, at: Date.now(), privacy: when ? 'scheduled' : privacy, publishAt: when ? when.date.toISOString() : null, title: title, channel: ch.title, steps: plan0 };
+      ytStep(pr, 'video', 'ok', 'Uploaded (' + (v.size / 1048576).toFixed(1) + ' MB).'); S.put(pr); YTBUSY = null; if (onUp) onUp();
+      return ytFinish(pr, opt, function (m) { stat(m, 1) });
+    }).then(function () {
+      var nb = pr.youtube.steps.filter(function (x) { return x.state === 'bad' }).length;
+      return { bad: nb, text: 'Uploaded to ' + ch.title + (when ? ', goes public ' + when.label : ' as ' + privacy) + '.' + (nb ? ' ' + plural(nb, 'step') + ' did not work: see the list and press Retry.' : ' Every step worked. YouTube is processing it; the list shows when it is ready.') };
+    }, function (e) { throw new Error((upped ? 'Something went wrong after the upload: ' : 'Upload failed: ') + e.message + (upped ? ' The video is on YouTube; see the list below.' : ' Nothing was published.')) });
+  }
+  function ytOpt(p) { var UP = p.uploadPack || {}, o = p.ytOpt = p.ytOpt || { privacy: 'private', thumb: 0, synthetic: false }; if (o.captions == null) o.captions = true; if (o.comment == null) o.comment = true; if (o.next == null) o.next = true; if (o.playlist == null) o.playlist = UP.playlist || window.YOUTUBE.playlistName() || ''; return o }
+  /* is this video ready to go up? says what is missing */
+  function ytCan(p) {
+    var UP = p.uploadPack, o = ytOpt(p), th = ((p.thumbs && p.thumbs.concepts) || []).filter(function (c) { return c.has }); if (!th.some(function (c) { return c.n === o.thumb })) o.thumb = th.length ? th[0].n : 0;
+    return S.getBlob(p.id + ':video').then(function (v) {
+      var need = [], bad = UP ? asP(p, function () { return packChecks(UP) }).filter(function (c) { return c[0] === 'bad' }) : [], when = o.privacy === 'scheduled' ? ytWhen(o.at) : null;
+      if (!v || !v.blob) need.push('Make its MP4 first.'); else if (!sameVideo(p, v.key)) need.push('You changed it after the last MP4. Make the new one first.');
+      if (!UP) need.push('Its upload package (title, description, tags) is missing.'); else if (bad.length) need.push(bad[0][1]); if (when && !when.ok) need.push(when.err);
+      return { p: p, v: v && v.blob, opt: o, when: when, need: need, done: !!(p.youtube && p.youtube.id), title: UP ? UP.titles[UP.best - 1].title : '', thumb: o.thumb };
+    });
+  }
+  function bothUploads() {
+    var V = both(true), Y = window.YOUTUBE, close; if (V.length < 2) { toast('The ' + pairOf().format + ' video is not split into parts yet.', 'warn'); return } if (YTBUSY) { toast('An upload is running. Wait for it, or press Stop.', 'warn'); return }
+    Promise.all(V.map(ytCan)).then(function (L) {
+      var todo = L.filter(function (x) { return !x.need.length && !x.done });
+      close = modal({ title: 'Upload both videos', body: h('div', null, L.map(function (x) {
+        var ok = !x.need.length; return h('div', { class: 'fieldgroup vid-row' }, h('div', { class: 'vid-t' }, h('b', null, VN(x.p) + (x.title ? ' · ' + x.title : '')), x.done ? h('div', { class: 't-ok' }, 'Already on YouTube.') : ok ? h('div', { class: 't-ok' }, 'Ready · ' + (x.when ? 'goes public ' + x.when.label : x.opt.privacy) + ' · ' + (x.thumb ? 'thumbnail T0' + x.thumb : 'no thumbnail') + ' · ' + (x.v.size / 1048576).toFixed(1) + ' MB') : x.need.map(function (n) { return h('div', { class: 't-warn' }, n) }), x.done || !ok || x.thumb ? null : h('div', { class: 'muted', style: { fontSize: '12px' } }, 'YouTube will pick a frame as the thumbnail.')), x.done ? null : h('button', { class: 'btn', onclick: function () { close(); go(x.p.id + '/thumbs') } }, ok ? 'Change' : 'Open')) }),
+        Y.ready() ? h('div', { class: 'muted', style: { fontSize: '12.5px' } }, 'The long goes first, so the short can link to it. Each keeps its own title, thumbnail and time.') : h('div', { class: 'warnline' }, 'First press Connect in "Send to YouTube" on this page.')),
+        actions: [{ label: todo.length === 2 ? 'Upload both' : todo.length ? 'Upload the ' + todo[0].p.format + ' one' : 'Nothing to upload', primary: true, do: function () {
+          if (!Y.ready()) { toast('Connect your YouTube channel first.', 'warn'); return false } if (!todo.length) return;
+          BUSY = true; var say = function (x) { return function (m, f) { YTBUSY = { msg: VN(x.p) + ' · ' + m, f: f }; document.querySelectorAll('.ps-up').forEach(function (e) { e.textContent = YTBUSY.msg }) } }, bad = [];
+          say(todo[0])('Starting\u2026', 0); render();
+          todo.reduce(function (pr, x) { return pr.then(function () { return ytSend(x.p, x.v, x.opt, x.when, say(x), null).then(function (m) { toast(VN(x.p) + ': ' + m.text, m.bad ? 'warn' : 'ok', 12000); ytWatch(x.p, render) }, function (e) { bad.push(x); toast(VN(x.p) + ': ' + e.message, 'bad', 14000) }) }) }, Promise.resolve()).then(function () { YTBUSY = null; BUSY = false; if (STAGE === 'thumbs') render() });
+        } }] });
+    }).catch(function (e) { toast('Could not look at the two videos: ' + (e && e.message || e), 'bad', 9000) });
+  }
   function ytCard(repaint) {
     var Y = window.YOUTUBE, UP = P.uploadPack, ch = Y.channel(), done = P.youtube, card = h('div', { class: 'card ws-card yt-card' });
     card.appendChild(h('div', { class: 'row', style: { gap: '8px' } }, h('h2', { class: 'ws-h2', style: { margin: 0 } }, 'Send to YouTube'), h('div', { class: 'grow' }), h('button', { class: 'btn small', onclick: ytGuide }, icon('spark'), 'How to set it up')));
@@ -2529,9 +2685,7 @@
     }
     card.appendChild(h('div', { class: 'row yt-ch', style: { gap: '10px', margin: '4px 0 10px' } }, ch.thumb ? h('img', { src: ch.thumb, alt: '' }) : null, h('div', null, h('b', null, ch.title), h('div', { class: 'muted', style: { fontSize: '11.5px' } }, 'Connected')), h('div', { class: 'grow' }), h('button', { class: 'btn small', onclick: function () { Y.disconnect(); repaint() } }, 'Disconnect')));
     if (!UP) { card.appendChild(h('div', { class: 'warnline' }, 'First make the upload package above (title, description, tags). Then send it here.')); return card }
-    var opt = P.ytOpt = P.ytOpt || { privacy: 'private', thumb: 0, synthetic: false };
-    if (opt.captions == null) opt.captions = true; if (opt.comment == null) opt.comment = true; if (opt.next == null) opt.next = true;
-    if (opt.playlist == null) opt.playlist = UP.playlist || Y.playlistName() || '';
+    var opt = ytOpt(P);
     var title = UP.titles[UP.best - 1].title;
     var plIn = h('input', { class: 'input', value: opt.playlist, placeholder: 'Playlist (made if new), e.g. Medical Miracles', style: { height: '34px' }, 'aria-label': 'Playlist' });
     plIn.addEventListener('input', function () { opt.playlist = plIn.value.trim(); save() });
@@ -2588,20 +2742,9 @@
       var bad = packChecks(UP).filter(function (c) { return c[0] === 'bad' }); if (bad.length) { toast('Fix the package first: ' + bad[0][1], 'bad', 9000); return }
       var when = opt.privacy === 'scheduled' ? ytWhen(opt.at) : null; if (when && !when.ok) { toast(when.err, 'warn', 8000); whenIn.focus(); return }
       function run() {
-        var pr = P, privacy = when ? 'private' : opt.privacy, plan0 = ytPlan(pr, opt), upped = false;
-        var meta = Y.meta({ title: title, description: ytDescription(pr, null), tags: UP.tags, categoryId: Y.category(UP.category), privacy: privacy, publishAt: when && when.date, synthetic: opt.synthetic });
-        BUSY = true; go1.setAttribute('disabled', ''); stop.style.display = ''; stat('Uploading the video…', 0);
-        Y.upload(v, meta, function (f) { stat('Uploading the video: ' + Math.round(f * 100) + '%', f) }).then(function (r) {
-          upped = true; pr.youtube = { id: r.id, at: Date.now(), privacy: when ? 'scheduled' : privacy, publishAt: when ? when.date.toISOString() : null, title: title, channel: ch.title, steps: plan0 };
-          ytStep(pr, 'video', 'ok', 'Uploaded (' + (v.size / 1048576).toFixed(1) + ' MB).'); save(true);
-          YTBUSY = null; stop.style.display = 'none';
-          return ytFinish(pr, opt, function (m) { stat(m, 1) });
-        }).then(function () {
-          YTBUSY = null; BUSY = false; repaint();
-          var y = pr.youtube, nb = y.steps.filter(function (x) { return x.state === 'bad' }).length;
-          toast('Uploaded to ' + ch.title + (when ? ', goes public ' + when.label : ' as ' + privacy) + '.' + (nb ? ' ' + plural(nb, 'step') + ' did not work: see the list and press Retry.' : ' Every step worked. YouTube is processing it; the list shows when it is ready.'), nb ? 'warn' : 'ok', 12000);
-          ytWatch(pr, repaint);
-        }).catch(function (e) { YTBUSY = null; BUSY = false; repaint(); toast((upped ? 'Something went wrong after the upload: ' : 'Upload failed: ') + e.message + (upped ? ' The video is on YouTube; see the list below.' : ' Nothing was published.'), 'bad', 12000) });
+        BUSY = true; go1.setAttribute('disabled', ''); stop.style.display = ''; stat('Uploading the video…', 0); var pr = P;
+        ytSend(pr, v, opt, when, stat, function () { stop.style.display = 'none' }).then(function (m) { YTBUSY = null; BUSY = false; repaint(); toast(m.text, m.bad ? 'warn' : 'ok', 12000); ytWatch(pr, repaint) })
+          .catch(function (e) { YTBUSY = null; BUSY = false; repaint(); toast(e.message, 'bad', 12000) });
       }
       if (done) modal({ title: 'Upload again?', body: h('p', null, 'This video was already uploaded ' + ago(done.at) + '. Uploading again makes a second copy on your channel.'), actions: [{ label: 'Upload a second copy', primary: true, do: function () { run() } }] });
       else run();
@@ -2694,7 +2837,8 @@
     if (WSS.pid !== P.id) { WSS.pid = P.id; WSS.focus = 0; WSS.notes = {}; WSS.ticks = {}; WATCH.t = 0 }
     WATCH.rate = WATCH.rate || 1;
     var pg = h('div', { class: 'page fit ws-page' }, pageHead(6, 'Watch & improve', inkOn() ? 'Watch the video, say what should change in a part, then make the MP4.' : 'Watch the video, pick what to make better, send it to Sonnet, then compare before and after.',
-      h('button', { class: 'btn', onclick: fileForModel }, icon('download'), inkOn() ? 'Film page' : 'Project file'), videoBtn()), videoLine());
+      h('button', { class: 'btn', onclick: fileForModel }, icon('download'), inkOn() ? 'Film page' : 'Project file'), videoBtn()), videoLine(), pairStrip(pairOf() ? h('button', { class: 'btn primary', onclick: bothVideos }, icon('film'), 'Make both videos') : null));
+    if (linkOf() === 'both' && P.format === 'short' && !VJOB) setTimeout(function () { if (STAGE === 'export') (LIBLIST === null ? loadLib() : Promise.resolve()).then(bringSounds) }, 400);
 
     /* ---------- the player ---------- */
     var stage = h('canvas', { class: 'ws-stage', width: wide ? 960 : 540, height: wide ? 540 : 960 });
@@ -3128,7 +3272,10 @@
     for (var i = 0; i < t.length; i++) { var c = t.charCodeAt(i); a = (a * 33 ^ c) >>> 0; b = (b * 31 + c) >>> 0 }
     return t.length + '-' + a.toString(36) + b.toString(36);
   }
-  function videoFresh(kind) { var v = VIDS.pid === P.id && VIDS[kind]; return !!v && v.key === videoKey(P) }
+  /* a new name does not make the video old: the names it had before count too */
+  function sameVideo(p, key) { return [p.name].concat(p.names || []).some(function (n) { return videoKey(Object.assign({}, p, { name: n })) === key }) }
+  function newName(p, n) { if (p.name === n) return; p.names = [p.name].concat((p.names || []).filter(function (x) { return x !== p.name })).slice(0, 4); p.name = n }
+  function videoFresh(kind) { var v = VIDS.pid === P.id && VIDS[kind]; return !!v && sameVideo(P, v.key) }
   function loadVideos(pid) {
     VIDS = { pid: pid, full: null, small: null }; var mine = VIDS;
     return Promise.all(['full', 'small'].map(function (k) { return S.getBlob(pid + VKEY[k]).then(function (v) { if (v && v.blob) mine[k] = v }) })).then(function () {
@@ -3143,7 +3290,7 @@
   function paintVideo() {
     document.querySelectorAll('.vid-line').forEach(function (el) {
       el.style.display = VJOB ? '' : 'none'; if (!VJOB) return;
-      el.querySelector('.status-line').textContent = (P && VJOB.pid === P.id ? '' : '"' + VJOB.name + '": ') + VJOB.msg;
+      el.querySelector('.status-line').textContent = (P && pairOf() && (VJOB.pid === P.id || VJOB.pid === pairOf().id) ? (VJOB.pid === P.id ? VN(P) : VN(pairOf())) + ' · ' : P && VJOB.pid === P.id ? '' : '"' + VJOB.name + '": ') + VJOB.msg + (VQ.length ? ' · then the ' + VQ[0].format : '');
       el.querySelector('.progress i').style.width = (VJOB.f * 100).toFixed(1) + '%';
     });
   }
@@ -3162,18 +3309,18 @@
     }
     close = modal({ title: 'Download video · ' + (P.name || ''), body: h('div', null, inkOn() && window.INK.ready(P) && !VJOB ? window.INKUI.gate(UI, P, function () { close() }) : null, TAKES.unpaid(dcfg(SD.cfg(P))).length ? h('div', { class: 'fieldgroup t-warn' }, plural(TAKES.unpaid(dcfg(SD.cfg(P))).length, 'sound') + ' in this video ' + (TAKES.unpaid(dcfg(SD.cfg(P))).length === 1 ? 'comes' : 'come') + ' from Woosh, which is not allowed in paid videos. Choose another version on the Sound page before you upload.') : null, row('full', 'Full quality'), row('small', 'Small, for a chat'), VJOB ? h('div', { class: 't-warn', style: { fontSize: '12.5px' } }, 'One video is being made now. Wait for it, or press Stop on the page.') : h('div', { class: 'muted', style: { fontSize: '12.5px' } }, 'You can move between stages while it is made. Keep the app open and on screen: a hidden window works much slower.')), actions: [] });
   }
-  function makeVideo(kind) {
+  function makeVideo(kind, which) {
     if (VJOB) { toast('A video is already being made. Wait for it, or press Stop.', 'warn'); return false }
     if (!window.EXPORTER.supported()) { toast('This browser cannot make video files. Use Chrome or Edge on a computer.', 'bad', 8000); return false }
-    ensureJobs();
-    var pr = P, pid = P.id, copy = JSON.parse(JSON.stringify(P)), key = videoKey(P), dur = totalDur(), wide = P.format === 'long', blocks = J.blocks(copy), H = null;
+    var P = which || asP.P(); asP(P, ensureJobs);
+    var pr = P, pid = P.id, copy = JSON.parse(JSON.stringify(P)), key = videoKey(P), dur = totalDur(P), wide = P.format === 'long', blocks = J.blocks(copy), H = null;
     var need = GK.plan(P).parts, have = blocks.parts.map(function (b) { return b.id });
     function gone(ids) { return new Error('these parts are not built yet: ' + ids.map(tagS).join(', ') + '. Paste and pick them in Prompts and ' + stageNames().t + ' first.') }
     var miss = need.filter(function (p) { return have.indexOf(p.id) < 0 }).map(function (p) { return p.id });
     if (!need.length || miss.length) { toast('The video cannot be made yet: ' + (need.length ? gone(miss).message : 'the plan has no parts.'), 'warn', 10000, { label: 'Open Prompts', do: function () { go(pid + '/prompts') } }); return false }
     VJOB = { pid: pid, name: pr.name, kind: kind, f: 0, msg: 'Mixing the sound…' }; var job = VJOB; videoChanged();
     var label = kind === 'small' ? 'Small copy' : 'Video';
-    soundBlobs().then(function (b) { return SD.mix(copy, dur, b) }).then(function (mix) {
+    soundBlobs(P).then(function (b) { return SD.mix(copy, dur, b) }).then(function (mix) {
       return GK.open(copy, blocks).then(function (host) { H = host; return host.ask({ cmd: 'info' }) }).then(function (info) {
         var built = ((info && info.built) || []).map(function (b) { return b.id }), bad = need.filter(function (p) { return built.indexOf(p.id) < 0 }).map(function (p) { return p.id });
         if (bad.length) throw gone(bad);
@@ -3183,12 +3330,30 @@
       var v = { name: safeName(pr.name) + (kind === 'small' ? ' - small' : '') + '.' + r.ext, blob: r.blob, key: key, at: Date.now() };
       download(v.name, v.blob);
       if (VIDS.pid === pid) VIDS[kind] = v;
-      if (kind === 'full') { pr.exported = Date.now(); S.put(pr).catch(function () { }); S.saveFile(pr, v.name, v.blob) }
+      if (kind === 'full') { pr.exported = Date.now(); pr.exportKey = key; S.put(pr).catch(function () { }); S.saveFile(pr, v.name, v.blob) }
       toast((kind === 'small' ? 'Your small copy' : 'Your video') + ' is ready: ' + v.name + ' (' + (r.blob.size / 1048576).toFixed(1) + ' MB, made in ' + fmtLen(r.seconds) + ').', 'ok', 9000);
       return S.putBlob(pid + VKEY[kind], v).catch(function () { toast('The video was downloaded, but there was no room to keep a copy in the app. Keep the downloaded file.', 'warn', 10000) });
-    }).catch(function (e) { var m = e && e.message || String(e); if (m === 'Export stopped.') toast('Stopped. No video was made.', 'info'); else toast('The MP4 could not be made: ' + m, 'bad', 10000) })
-      .then(function () { if (H) H.close(); VJOB = null; paintVideo(); if (P) { sidebar(); videoChanged() } });
+    }).catch(function (e) { var m = e && e.message || String(e); if (m === 'Export stopped.') { VQ = []; toast('Stopped. ' + (kind === 'full' && pairOf(pr) ? 'This video was not made.' : 'No video was made.'), 'info') } else toast('The MP4 could not be made: ' + m, 'bad', 10000) })
+      .then(function () { if (H) H.close(); VJOB = null; paintVideo(); if (asP.P()) { sidebar(); videoChanged(); if (LATE[STAGE] && pairOf() && !document.querySelector('.veil')) render() } var n = VQ.shift(); if (n) makeVideo('full', n) });
     return true;
+  }
+  /* both videos, one after the other: first the sounds of each are brought up to date, then the MP4s are made */
+  var VQ = [];
+  function bothVideos() {
+    var V = both(true); if (VJOB) { toast('A video is already being made. Wait for it, or press Stop.', 'warn'); return } if (V.length < 2) { toast('The ' + pairOf().format + ' video is not split into parts yet. Do that in Script & audio first.', 'warn', 8000); return }
+    var close, back = P, rows = V.map(function (p) { var st = lateState(p), notDrawn = st[0].id === 'pics'; return { p: p, bad: notDrawn, fresh: p.exported && p.exportKey && isFresh(p) } });
+    var todo = rows.filter(function (r) { return !r.bad && !r.fresh }), ink = rows.filter(function (r) { return !r.bad && r.p.style === 'ink' });
+    function look(r) { return h('div', { class: 'fieldgroup vid-row' }, h('div', { class: 'vid-t' }, h('b', null, VN(r.p) + ' video'), h('div', { class: 'muted' }, (r.p.format === 'long' ? '1920 x 1080' : '1080 x 1920') + ' · ' + fmtLen(totalDur(r.p)) + ' · ' + (playing(r.p) ? plural(playing(r.p), 'sound') : 'no sound effects')), h('div', { class: r.bad ? 't-bad' : r.fresh ? 't-ok' : 't-warn' }, r.bad ? 'Its pictures are not finished, so it cannot be made yet.' : r.fresh ? 'Already made, and nothing changed since.' : r.p.exported ? 'You changed it after the last MP4. It is made again.' : 'Ready to make.')), r.bad ? h('button', { class: 'btn', onclick: function () { close(); go(r.p.id + '/prompts') } }, 'Open the pictures') : null) }
+    var gates = ink.map(function (r) { var box = h('div'); return { r: r, box: box } });
+    close = modal({ title: 'Make both videos', body: h('div', null, rows.map(look), gates.map(function (g) { return h('div', null, h('span', { class: 'label' }, VN(g.r.p) + ': quality check'), g.box) }), h('div', { class: 'muted', style: { fontSize: '12.5px' } }, 'They are made one after the other and download by themselves. Keep the app open and on screen.')),
+      actions: [{ label: todo.length === 2 ? 'Make both' : todo.length ? 'Make the ' + todo[0].p.format + ' one' : 'Make both again', primary: true, do: function () { var L = (todo.length ? todo : rows.filter(function (r) { return !r.bad })).map(function (r) { return r.p }); if (!L.length) { toast('No video can be made yet: finish the pictures first.', 'warn', 8000); return false } prepare(L, back).then(function (ok) { if (!ok) return; VQ = L.slice(1); makeVideo('full', L[0]) }) } }] });
+    gates.reduce(function (pr, g) { return pr.then(function () { if (!g.box.isConnected) return; return window.INK.gate(g.r.p).then(function (v) { g.box.appendChild(h('div', { class: v.list.length ? 't-warn' : 't-ok', style: { fontSize: '12.5px', marginBottom: '8px' } }, v.list.length ? plural(v.list.length, 'thing') + ' below your minimum quality. Open Download video in the ' + g.r.p.format + ' video to let the app repair it, or make it as it is.' : 'This film reaches your minimum quality.')) }).catch(function (e) { g.box.appendChild(h('div', { class: 't-warn' }, 'The check could not run: ' + (e && e.message || e))) }) }) }, Promise.resolve());
+  }
+  /* the sounds are placed by the open video, so each one is opened for a moment */
+  function prepare(L, back) {
+    toast('Bringing the sounds of both videos up to date\u2026', 'info', 4000);
+    return (LIBLIST === null ? loadLib().catch(function () { LIBLIST = [] }) : Promise.resolve()).then(function () { return L.reduce(function (pr, p) { return pr.then(function () { use(p); return Promise.resolve(DSN.busy ? DSN.p : 0).then(bringSounds).then(function () { return Promise.resolve(foleySync()) }).then(function () { return placeDesigns(false, true) }) }) }, Promise.resolve()) })
+      .then(function () { use(back); render(); return true }).catch(function (e) { use(back); render(); toast('The sounds could not be prepared: ' + (e && e.message || e), 'bad', 9000); return false });
   }
 
   /* ================= settings ================= */
