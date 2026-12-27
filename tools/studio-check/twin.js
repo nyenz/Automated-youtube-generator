@@ -39,7 +39,7 @@ await clear();await p.click('button:has-text("Copy script prompt W01")');await p
 ok(/THE OTHER VERSION: this story already has a long version/.test(w)&&/keeps only the strongest question/.test(w)&&/already drawn: emperor, lamp/.test(w)&&/THE OTHER VERSION'S SCRIPT/.test(w)&&/The emperor who drank mercury/.test(w),'W01 in the twin: same story and drawings, the long script as reference, cut down for the short');
 // home menu
 await p.goto('http://localhost:8125/');await p.waitForTimeout(800);
-const card=p.locator('.vcard',{hasText:'Mercury · Short'});await card.locator('button').last().click().catch(()=>{});await p.waitForTimeout(300);
+const card=p.locator('.vcard',{hasText:'Mercury'});await card.locator('.more button').click().catch(()=>{});await p.waitForTimeout(300);
 ok(/Open the long version/.test(await p.locator('.menu').innerText().catch(()=>'')),'video menu: "Open the long version"');await p.keyboard.press('Escape');
 // new drawings in the long video reach the twin; a deleted twin leaves a copy
 await p.evaluate(()=>STORE.list().then(a=>{const P=a.filter(x=>x.name==='Mercury')[0];P.jobs['assets-cup']={id:'assets-cup',kind:'assets',pick:'A',A:{code:"ASSET('cup', function(g){ return g })"}};P.jobOrder.push('assets-cup');return STORE.put(P)}));

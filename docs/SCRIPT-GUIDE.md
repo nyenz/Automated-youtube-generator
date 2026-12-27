@@ -250,3 +250,35 @@ Free voice tools often spoil after a few minutes of text: the voice drifts, mumb
 5. **Where it gets slow** (`SCRIPTW.pace`): the time between two turns. Mistake before: the word "historian" alone was called a cliche, also for a person in the story. Now only "historians say" and "according to" them.
 
 Red means it must be fixed. Amber never stops anybody.
+
+---
+
+## One project, two videos (27 December 2026, version 2026.12.27-3)
+
+David: a long and a short of the same story are one project. The story, voice and drawings are done once; the last steps can be done for one or for both. Balance: few prompts, but each small enough for a free Sonnet chat.
+
+| Step | How it works now |
+|---|---|
+| Home | One card per project, with a Long line and a Short line. One name. Trash asks: only the long, only the short, or both |
+| Script | One prompt, one reply, two scripts (as before) |
+| Voice | The long and the short side by side; one press listens to both |
+| Film form (Living Ink) | One list of prompts, B01, B02… About 7 parts each (`INK.PAIR`), with the short parts that tell the same moment. Short parts are S1, S2… |
+| Prompts (Gilded) | One list. Order: long plan, long drawings, short plan, new short drawings, all scenes. The short plan waits for the drawings, so nothing is drawn twice |
+| Check the pictures | Both on one page, or one with the tabs |
+| Sound | "Same sounds in both": planned and made once in the long. The short takes what fits its words. "Each its own" separates them |
+| Watch, Thumbnails, Upload | A strip shows Sound, MP4, Thumbnail and YouTube for each. Work on one, or press Make both videos / Upload both |
+
+**"like" (Living Ink):** the short does not write a scene again. `{"part": "S2", "like": "4.1", "len": 6}` copies scene 1 of long part 4. The app sets the times, puts everybody in place and picks shots for the tall picture.
+
+**Rules in the code**
+- One reply for both is all or nothing: if one video cannot be played, neither is changed. Undo takes it out of both.
+- Sounds are compared three ways (last copy, the short now, the long now). What David changed in the short stays.
+- A short that already had its own sounds is never changed by itself.
+- A new name does not make an MP4 "old".
+- A pair with wrong endings in the names ("china · Short" for the long one) is put right by itself.
+
+**Mistakes and cures**
+- Parts made earlier with K prompts are not asked for again; only the missing ones go into the B prompts.
+- Saving uses the open video. Before the open video changes, a waiting save is written first (`flushSave` in `setP`).
+
+Test: `node tools/studio-check/project.js <folder>`.
