@@ -1019,7 +1019,7 @@ table.sheet td > div + div { margin-top: 3px; }
 .sx-two > .card, .sx-code > .card, .sx-make > .card, .sx-body.card { padding: 14px 16px; min-height: 0; margin: 0; }
 .sx-col { display: flex; flex-direction: column; gap: 10px; min-height: 0; } .sx-col > * { flex: none; } .sx-listcard { overflow: hidden; } .sx-listcard > .sx-list, .sx-listcard > .sx-table { flex: 1 1 0; min-height: 90px; }
 .sx-col h2, .sx-body h2 { margin: 0; font-variant-numeric: lining-nums; } .sx-nom { margin: 2px 0 0 !important; } .sx-col .label { margin: 0; } .sx-gl { display: block; margin: 12px 0 8px !important; } .sx-list > .sx-gl:first-child { margin-top: 0 !important; }
-.sx-amt { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.sx-amt { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; } .sx-opt .mono { color: var(--ink); font-size: 11px; margin-top: auto; } .sx-job .progress { margin: 0 0 5px; }
 .sx-opt { appearance: none; text-align: left; display: flex; flex-direction: column; gap: 3px; padding: 9px 11px; border: 1px solid var(--line-2); border-radius: 10px; background: var(--field); color: var(--ink-2); cursor: pointer; transition: border-color var(--t), background var(--t), box-shadow var(--t); }
 .sx-opt b { font-size: 13px; color: var(--ink); } .sx-opt span { font-size: 11.5px; line-height: 1.4; } .sx-opt:hover { border-color: var(--accent); } .sx-opt.on { border-color: var(--accent); background: rgba(200,32,43,.14); box-shadow: 0 4px 16px rgba(200,32,43,.16); }
 .sx-big { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
