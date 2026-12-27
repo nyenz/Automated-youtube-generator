@@ -1756,22 +1756,27 @@
   function loadLib() { return TAKES.load().then(function () { return SFXD.lib.all() }).then(function (l) { LIBLIST = l; return l }) }
   function libGet(id) { return (LIBLIST || []).filter(function (d) { return d.id === id })[0] || (window.FOLEY ? FOLEY.get(id) : null) }
   function dcfg(Sx) { var d = Sx.design || (Sx.design = { moments: [], needs: [], at: 0 }); d.moments = d.moments || []; d.needs = d.needs || []; d.review = d.review || {}; d.count = d.count || 'mid'; return d }
-  /* how many designed sounds: Low / Mid / High -> the most moments and the smallest gap */
-  var DCOUNT = { short: { low: 12, mid: 8, high: 5 }, long: { low: 30, mid: 18, high: 10 } };
-  function dCount(Dz) { var dur = totalDur() || 60, gap = DCOUNT[P.format === 'long' ? 'long' : 'short'][Dz.count] || 8; return { key: Dz.count, gap: gap, max: Math.max(2, Math.floor(dur / gap)), dur: dur } }
+  /* how many designed sounds: Very low (only the main ones, a hard limit) / Low / Mid / High -> the most moments and the smallest gap */
+  var DCOUNT = { short: { min: 10, low: 12, mid: 8, high: 5 }, long: { min: 15, low: 30, mid: 18, high: 10 } };
+  function dCount(Dz, k) { k = k || Dz.count; var dur = totalDur() || 60, gap = DCOUNT[P.format === 'long' ? 'long' : 'short'][k] || 8; return { key: k, gap: gap, max: Math.max(2, Math.floor(dur / gap)), dur: dur } }
   function thinMoments(all, cnt) { var app = all.filter(function (m) { return m.by === 'app' }), list = all.filter(function (m) { return m.by !== 'app' }); return app.concat(thinPlan(list, cnt)).sort(function (a, b) { return a.time - b.time }) }
   function planned(Dz) { return Dz.moments.filter(function (m) { return m.by !== 'app' }) }
-  function thinPlan(list, cnt) { var keep = list.filter(function (m) { return m.tier === 1 }); list.filter(function (m) { return m.tier !== 1 }).sort(function (a, b) { return ((a.tier || 1) - (b.tier || 1)) || ((b.volume || .6) - (a.volume || .6)) }).forEach(function (m) { if (keep.length < cnt.max + list.filter(function (x) { return x.tier === 1 }).length && keep.every(function (k) { return Math.abs(k.time - m.time) >= cnt.gap * .85 })) keep.push(m) }); return keep.sort(function (a, b) { return a.time - b.time }) }
+  function thinPlan(list, cnt) {
+    if (cnt.key === 'min') { /* the main sounds first, then the strongest; the limit counts for every one of them */
+      var few = []; list.slice().sort(function (a, b) { return (b.star ? 1 : 0) - (a.star ? 1 : 0) || (b.volume || .6) - (a.volume || .6) || a.time - b.time }).forEach(function (m) { if (few.length < cnt.max && few.every(function (k) { return Math.abs(k.time - m.time) >= cnt.gap * .5 })) few.push(m) });
+      return few.sort(function (a, b) { return a.time - b.time });
+    }
+    var keep = list.filter(function (m) { return m.tier === 1 }); list.filter(function (m) { return m.tier !== 1 }).sort(function (a, b) { return ((a.tier || 1) - (b.tier || 1)) || ((b.volume || .6) - (a.volume || .6)) }).forEach(function (m) { if (keep.length < cnt.max + list.filter(function (x) { return x.tier === 1 }).length && keep.every(function (k) { return Math.abs(k.time - m.time) >= cnt.gap * .85 })) keep.push(m) }); return keep.sort(function (a, b) { return a.time - b.time }) }
   /* the moments of the tiers that are on (Low = tier 1, Mid = up to 2, High = up to 3) */
   /* the moments that play: the kinds of the chosen amount, and not more than fit. The whole plan is kept, so the amount can change at any time */
-  function active() { var Dz = dcfg(SD.cfg(P)); return thinMoments(Dz.moments.filter(function (m) { return tierOn(Dz, m) }), dCount(Dz)) }
+  function active(k) { var Dz = dcfg(SD.cfg(P)); return thinMoments(Dz.moments.filter(function (m) { return tierOn(Dz, m, k) }), dCount(Dz, k)) }
   /* a sound that has no design yet still has a name, a kind and words: enough for recordings and AI */
   function designOf(id) {
     id = String(id || 'sound'); var d = libGet(id); if (d) return d; var Dz = dcfg(SD.cfg(P)), n = Dz.needs.filter(function (x) { return x.id === id })[0] || {}, ms = Dz.moments.filter(function (m) { return m.design === id }), said = String(n.object || '').split(/[,;(.]/)[0].trim(), nm = said.length > 2 && said.length < 46 ? said : id.replace(/^scene-/, '').replace(/-/g, ' ').trim() || 'sound';
     return { id: id, ver: 'p', stub: true, name: nm.charAt(0).toUpperCase() + nm.slice(1), words: n.search || nm, find: n.search || nm.split(' ').slice(0, 3).join(' '), sounds_like: n.like || [n.object, n.needs].filter(Boolean).join('. ') || nm, behaviour: '', type: ms.some(function (m) { return m.end != null }) ? 'loop' : 'oneshot', length: 1.5, size_m: 2, layers: [] };
   }
   TAKES.hasCode = function (id) { return !!libGet(id) };
-  function tierOn(Dz, m) { return (m.tier || 1) <= (SD.TIERMAX[Dz.count] || 2) }
+  function tierOn(Dz, m, k) { return (m.tier || 1) <= (SD.TIERMAX[k || Dz.count] || 2) }
   function rv(Dz, id) { return Dz.review[id] || (Dz.review[id] = { state: 'new', asks: [], more: 0, note: '' }) }
   /* how hard a sound is to design: machines, creatures, crowds and big events take a whole prompt's attention; drips, clicks and rustles are quick */
   var D_HARD = /engine|motor|helicopter|plane|jet|car\b|truck|train|ship|boat|machine|roar|growl|snarl|creature|beast|lion|tiger|dragon|horse|crowd|battle|army|explosion|blast|thunder|storm|earthquake|avalanche|waterfall|furnace|collapse|siren/i;
@@ -1780,7 +1785,7 @@
   /* prompts by weight: up to 6 points each (6 quick sounds, 3 medium, or 2 hard ones) */
   function needGroups(Dz) {
     var g = [], cur = null, w = 0, tierOf = {};
-    Dz.moments.forEach(function (m) { if (!tierOn(Dz, m)) return; var t = m.tier || 1; if (!tierOf[m.design] || t < tierOf[m.design]) tierOf[m.design] = t });
+    active().forEach(function (m) { var t = m.tier || 1; if (!tierOf[m.design] || t < tierOf[m.design]) tierOf[m.design] = t });
     var needs = Dz.needs.filter(function (n) { return tierOf[n.id] }).sort(function (a, b) { return tierOf[a.id] - tierOf[b.id] });
     var lastT = 0;
     needs.forEach(function (n) { if (tierOf[n.id] !== lastT) { cur = null; lastT = tierOf[n.id] } n.tier = tierOf[n.id]; var k = needWeight(n); if (!cur || w + k > 6 || cur.length >= 6) { cur = []; w = 0; g.push(cur) } cur.push(n); w += k });

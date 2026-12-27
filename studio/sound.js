@@ -374,7 +374,7 @@
   };
   function cueSpan(c, b) { var a = c.cut ? Math.max(0, Math.min(+c.cut.a || 0, b.duration - .05)) : 0, e = c.cut && c.cut.b ? Math.max(a + .05, Math.min(+c.cut.b, b.duration)) : b.duration; return { a: a, len: e - a } }
   /* ---------- sound tiers: 1 must-have, 2 background of the scene, 3 extra detail. Few/Low = tier 1, Some/Mid = up to 2, Many/High = up to 3 ---------- */
-  SD.TIERMAX = { few: 1, some: 2, many: 3, low: 1, mid: 2, high: 3 };
+  SD.TIERMAX = { min: 1, few: 1, some: 2, many: 3, low: 1, mid: 2, high: 3 };
   SD.tierMax = function (S, c) { var k = c && c.from === 'design' ? (S.design && S.design.count) || 'mid' : S.density || 'few'; return SD.TIERMAX[k] || 3 };
   SD.cueActive = function (S, c) { return !c.off && !c.skip && (+c.tier || 1) <= SD.tierMax(S, c) };
   /* ---------- even out the effects: every sound brought to the same loudness for its kind (one-shot or ambience), peaks kept safe ---------- */

@@ -338,3 +338,8 @@ Why it was rebuilt: there were two pages (Sound design, Sound effects), each wit
 - Mistake: a sharp peak (a knock) kept the whole sound soft. Cure: `SD.level` catches the peak and lifts the rest.
 - The level follows the voice of the video: effects 5 dB under it, long backgrounds 11 dB under it.
 - Check: `tools/studio-check/soundflow.js` measures the finished sounds and fails when they are more than 4 dB apart.
+
+### Amounts and the queue (2026-12-27)
+- **Very low** (`min`): only the main sounds, with a hard limit for ALL of them (long: one per 15 s of video, short: one per 10 s). Low keeps every tier 1 sound, however many there are. Mistake before: the page said "up to 11" for Low while 68 sounds were in it. Each amount now shows how many times a sound really plays.
+- **One press, then no waiting:** "Make the N sounds" makes this method first and goes on by itself with every other automatic method that is ticked (`queue`). Stable Audio on this computer goes last because it is slow. Methods that need the person (a chat, a file) are never in the queue.
+- A method that fails three times in a row is left, and the next one starts. "Skip to" leaves a method on purpose. More sounds can be added while it runs.
