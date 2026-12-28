@@ -44,7 +44,7 @@ Story → cast → search the library → places and things → shots → moveme
 All rules with reasons and sources: `docs/CINEMATOGRAPHY.md`.
 
 ## The library
-- **Starter set** (in the player): 16 person types, 30 things, 8 places, 26 movements, 14 gestures, 13 feelings.
+- **Starter set** (in the player): 16 person types, 30 things, 8 places, 26 movements, 14 acts with a target (dig, give, carry, push...), 14 gestures, 13 feelings.
 - **Your library** (browser, setting `inkLibrary`, and `living-ink-library.json` in the backup folder): new people, things and places are saved by themselves when a form passes, with a picture, search words and "passed".
 - The next prompt lists the library and says: reuse before you build.
 - A thing that is reused is **copied into the video**. Removing or changing it in the library never changes an old video.
