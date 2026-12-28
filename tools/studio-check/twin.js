@@ -60,7 +60,7 @@ await p.fill('.fieldgroup:has(.collapse-head:has-text("Short version")) textarea
 let T3=await proj('Two own · Short');ok(T3&&T3.script===SHORT&&T3.format==='short'&&T3.shared&&T3.shared.from===(await proj('Two own')).id,'typing a short script makes the linked short video and saves the script there');
 await p.setInputFiles('input[aria-label="The short audio"]',SP+'/narr-part-1.wav').catch(async()=>{await p.setInputFiles('input[aria-label="The short audio"]',SP+'/long.wav')});await p.waitForTimeout(1500);
 T3=await proj('Two own · Short');ok(T3.audio&&T3.audio.duration>5&&/Open it to listen and split/.test(await toasts()),'the short audio is kept in the short video ('+(T3.audio&&T3.audio.name)+')');
-ok(/Saved in its own linked video: "Two own · Short"/.test(await p.locator('.main').innerText()),'the box says where it is saved, with Open');
+ok(/Kept together with this one: "Two own · Short"/.test(await p.locator('.main').innerText()),'the box says where it is saved, with Open');
 await p.click('.fieldgroup:has(.collapse-head:has-text("Short version")) button:has-text("Open")');await p.waitForTimeout(1200);
 ok(/Short script/i.test(await p.locator('.main').innerText())&&(await p.locator('textarea.area').first().inputValue())===SHORT&&/narr-part-1|long\.wav/.test(await p.locator('.main').innerText()),'Open: the short video has its script and audio, ready to listen and split');
 await p.click('text=Listen and split into parts');await p.waitForSelector('.tl',{timeout:120000}).catch(()=>{});ok(!!(await proj('Two own · Short')).timing,'Listen and split works on the uploaded short version');
