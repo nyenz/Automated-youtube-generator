@@ -56,6 +56,11 @@ All rules with reasons and sources: `docs/CINEMATOGRAPHY.md`.
 - `plan`: the model writes one line for every scene before the scenes. The app shows nothing of it, it only makes the pictures better.
 - The player mends forms (`repair.js`: repairForm, mendShots). Levels: FIX = cannot be played, asks for a repair. LOOK = small idea, never blocks. DONE = mended by itself.
 
+## The flowing way (28 Dec 2026, version 16)
+- `beats` replace `shots`: {at, main, size, also, do, over, eyes, height, intro, focus, light, cut}. The player finds the camera (`flow.js` in the workshop). Old scenes with `shots` play as before.
+- `dress`: groups of small things. `building`: a great house from one line. `situation`: written first by the model, kept for the next prompts.
+- New scenes get `flow: true` in `I.take`. The rules behind it: section Q of the human guide.
+
 ## Files
 | File | What |
 |---|---|
