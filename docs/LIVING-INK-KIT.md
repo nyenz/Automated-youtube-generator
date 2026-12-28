@@ -50,12 +50,19 @@ All rules with reasons and sources: `docs/CINEMATOGRAPHY.md`.
 - A thing that is reused is **copied into the video**. Removing or changing it in the library never changes an old video.
 - **Nobody comes back as somebody else by accident:** a person who is only "Old man" gets a face, hair and clothes worked out from the video and the name. Same in the whole video, different in the next.
 
+## Any story (28 Dec 2026)
+- `look.wear`: a name from the list ("police", "1950s suit") or an own mix {like, cut, top, bottom, shirt, tie, trim, pattern, belt, badge, long, hat, items}. `"same": "id"` = the same person in other clothes.
+- `acts`: a new action as a recipe (path of the hand, every, tool, other hand). `places`: a new `room` or `land` in one line. `"start": "lie"`.
+- `plan`: the model writes one line for every scene before the scenes. The app shows nothing of it, it only makes the pictures better.
+- The player mends forms (`repair.js`: repairForm, mendShots). Levels: FIX = cannot be played, asks for a repair. LOOK = small idea, never blocks. DONE = mended by itself.
+
 ## Files
 | File | What |
 |---|---|
 | `styles/living-ink/player.html` | the player, one file, no internet. Built in the humankit workshop (`python3 mks.py`), never edited by hand |
 | `studio/ink.js` | puts parts together, prompts, reading replies, library |
 | `studio/inkui.js` | the two pages, the library window |
+| `tools/studio-check/ink-logic.js` | the logic of the player |
 | `tools/studio-check/ink.js` | the test (add `mp4` to test the video too) |
 
 ## Data in a project
@@ -64,10 +71,9 @@ All rules with reasons and sources: `docs/CINEMATOGRAPHY.md`.
 ## Known limits
 - Lips move while somebody talks, but they do not follow the real voice yet.
 - Two people cannot touch each other yet.
-- Doors work in the places room, kitchen and restaurant.
-- Two people who walk at the same time may cross each other's way: the check reports it, it does not repair it.
+- Two people who walk at the same time may cross each other's way: one of them walks beside the other; crossing in a narrow place can still happen.
 - Very long hair (below the shoulder blades) is not made yet.
-- No lying down, fighting or dancing. No animals. No wind.
+- No fighting, climbing, swimming or dancing. No animals. No wind.
 - Making the MP4 needs 3D graphics (WebGL). A slow laptop takes longer, the result is the same.
 
 ## Make one thing or one person look more real (23 Dec 2026)

@@ -106,6 +106,13 @@
     });
   }
 
+  /* refresh: first everything is saved, then the same page opens again. Never in the middle of making or sending a video without asking */
+  function refreshApp(sure) {
+    if (!sure && (BUSY || VJOB || YTBUSY)) { toast('A video or sound is being made right now. Refreshing stops it.', 'warn', 9000, { label: 'Refresh anyway', do: function () { refreshApp(true) } }); return }
+    clearTimeout(saveTimer); SAVEPEND = false; BUSY = false; VJOB = null; saveEl.textContent = 'Saving…';
+    (P ? S.put(P) : Promise.resolve()).then(function () { location.reload() }, function (e) { saveEl.textContent = 'Not saved'; toast('Not refreshed, because your last change could not be saved: ' + (e && e.message || e), 'bad', 9000) });
+  }
+
   /* ================= frame ================= */
   function frame() {
     saveEl = h('span', { class: 'save-state' });
@@ -115,7 +122,7 @@
     window.addEventListener('appinstalled', function () { INSTALL = null; installBtn.style.display = 'none'; toast('Installed. Nyenz Auto-Edit now has its own window and icon.', 'ok') });
     topEl = h('header', { class: 'top' },
       h('div', { class: 'brand', onclick: function () { go('') }, title: 'Home' }, logo(), h('span', null, 'Nyenz Auto-Edit')),
-      h('div', { class: 'crumb', id: 'crumb' }), h('div', { class: 'grow' }), saveEl, installBtn, h('button', { class: 'chip', title: 'Settings: keys, folders and motion', onclick: settings }, icon('gear'), h('span', { class: 'lbl' }, 'Settings')), folderChip);
+      h('div', { class: 'crumb', id: 'crumb' }), h('div', { class: 'grow' }), saveEl, installBtn, h('button', { class: 'chip', title: 'Save and load this page again', 'aria-label': 'Refresh', onclick: function () { refreshApp(false) } }, icon('loop'), h('span', { class: 'lbl' }, 'Refresh')), h('button', { class: 'chip', title: 'Settings: keys, folders and motion', onclick: settings }, icon('gear'), h('span', { class: 'lbl' }, 'Settings')), folderChip);
     sideEl = h('nav', { class: 'side' });
     mainEl = h('main', { class: 'main' });
     root = h('div', { class: 'app' }, topEl, sideEl, mainEl);
@@ -354,7 +361,7 @@
     return h('div', { class: 'fieldgroup twin-box' }, head, h('div', { style: { marginTop: '10px' } },
       h('div', { class: 'row', style: { gap: '8px', marginBottom: '6px' } }, h('span', { class: 'label', style: { margin: 0 } }, Other + ' script'), h('div', { class: 'grow' }), h('button', { class: 'btn small', onclick: function () { txt.click() } }, icon('folder'), 'Load .txt'), txt), area, note,
       h('span', { class: 'label', style: { marginTop: '10px', display: 'block' } }, Other + ' audio'), drop,
-      t ? h('div', { class: 'row', style: { gap: '8px', marginTop: '8px' } }, h('span', { class: 'muted', style: { fontSize: '12px' } }, 'Saved in its own linked video: "' + t.name + '". Listen and split it there.'), h('button', { class: 'btn small', onclick: function () { go(t.id + '/audio') } }, 'Open')) : null));
+      t ? h('div', { class: 'row', style: { gap: '8px', marginTop: '8px' } }, h('span', { class: 'muted', style: { fontSize: '12px' } }, 'Kept together with this one: "' + t.name + '".'), h('button', { class: 'btn small', onclick: function () { go(t.id + '/audio') } }, 'Open')) : null));
   }
   function twinLine() {
     var t = twinOf(P), other = P.format === 'long' ? 'Short' : 'Long';
@@ -933,7 +940,8 @@
     var gaps = AU.gaps(T.words, P.script), cutSet = {}; (P.cuts || []).forEach(function (c) { cutSet[c] = 1 });
     var head = h('div', { class: 'head', style: { display: 'none' } });
     wrap.appendChild(h('div', { class: 'bar2' }, h('span', { class: 'legend' }, h('i'), 'Cut between parts'), h('span', { class: 'legend' }, h('i', { class: 'c' }), 'Other long pause after a sentence (click to cut here)'), h('div', { class: 'grow' }),
-      h('button', { class: 'btn small', onclick: function () { S.snapshot(P, 'Before automatic split'); remember('the automatic split'); P.cuts = AU.split(T.words, P.script, T.duration); save(); toast('Split again automatically: ' + (P.cuts.length + 1) + ' parts.', 'ok', 6000, undoAct); render() } }, icon('split'), 'Split again automatically')));
+      h('button', { class: 'btn small', onclick: function () { S.snapshot(P, 'Before automatic split'); remember('the automatic split'); P.cuts = AU.split(T.words, P.script, T.duration); save(); toast('Split again automatically: ' + (P.cuts.length + 1) + ' parts.', 'ok', 6000, undoAct); render() } }, icon('split'), 'Split again automatically'),
+      h('button', { class: 'btn small', title: 'Copy all the words of this ' + (P.format === 'long' ? 'long video' : 'short'), onclick: function () { copyText((P.script || parts.map(function (p) { return p.text }).join('\n\n')).trim(), 'The whole script of the ' + (P.format === 'long' ? 'long video' : 'short') + ' is copied', 'Paste it where you want.') } }, icon('copy'), 'Copy whole script')));
     function layout() {
       var W = Math.max(200, scroller.clientWidth - 24), pps = Math.max(W / T.duration, 9), full = Math.ceil(T.duration * pps);
       inner.style.width = full + 'px';
@@ -3347,7 +3355,7 @@
     var gates = ink.map(function (r) { var box = h('div'); return { r: r, box: box } });
     close = modal({ title: 'Make both videos', body: h('div', null, rows.map(look), gates.map(function (g) { return h('div', null, h('span', { class: 'label' }, VN(g.r.p) + ': quality check'), g.box) }), h('div', { class: 'muted', style: { fontSize: '12.5px' } }, 'They are made one after the other and download by themselves. Keep the app open and on screen.')),
       actions: [{ label: todo.length === 2 ? 'Make both' : todo.length ? 'Make the ' + todo[0].p.format + ' one' : 'Make both again', primary: true, do: function () { var L = (todo.length ? todo : rows.filter(function (r) { return !r.bad })).map(function (r) { return r.p }); if (!L.length) { toast('No video can be made yet: finish the pictures first.', 'warn', 8000); return false } prepare(L, back).then(function (ok) { if (!ok) return; VQ = L.slice(1); makeVideo('full', L[0]) }) } }] });
-    gates.reduce(function (pr, g) { return pr.then(function () { if (!g.box.isConnected) return; return window.INK.gate(g.r.p).then(function (v) { g.box.appendChild(h('div', { class: v.list.length ? 't-warn' : 't-ok', style: { fontSize: '12.5px', marginBottom: '8px' } }, v.list.length ? plural(v.list.length, 'thing') + ' below your minimum quality. Open Download video in the ' + g.r.p.format + ' video to let the app repair it, or make it as it is.' : 'This film reaches your minimum quality.')) }).catch(function (e) { g.box.appendChild(h('div', { class: 't-warn' }, 'The check could not run: ' + (e && e.message || e))) }) }) }, Promise.resolve());
+    gates.reduce(function (pr, g) { return pr.then(function () { if (!g.box.isConnected) return; return window.INK.gate(g.r.p).then(function (v) { g.box.appendChild(h('div', { class: v.list.length ? 't-warn' : 't-ok', style: { fontSize: '12.5px', marginBottom: '8px' } }, v.list.length ? plural(v.list.length, 'thing') + ' must be repaired first (' + v.list[0].where + '). Open Download video in the ' + g.r.p.format + ' video, or make it as it is.' : 'Checked: this film is ready.')) }).catch(function (e) { g.box.appendChild(h('div', { class: 't-warn' }, 'The check could not run: ' + (e && e.message || e))) }) }) }, Promise.resolve());
   }
   /* the sounds are placed by the open video, so each one is opened for a moment */
   function prepare(L, back) {

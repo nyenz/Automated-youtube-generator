@@ -22,12 +22,18 @@ const S={
  hammer:{len:6,who:'h',cast:[{who:'h',at:[-0.4,0],face:'right',do:[{at:0.3,act:'hammer',for:4.5}]}]},
  putdown:{len:5,who:"w",cast:[{who:"w",at:[0,0],face:"right",holds:"bucket",do:[{at:0.4,act:"putdown"}]}]},
  inspect:{len:5,who:'w',things:[{prop:'campfire',at:[0.8,0]}],cast:[{who:'w',at:[0,0],face:'right',do:[{at:0.4,act:'inspect',on:'campfire'}]}]},
+ stir:{len:6,who:'w',things:[{prop:'stove',at:[0.8,0],turn:-90},{prop:'pot',at:[0.8,0.87,0]}],cast:[{who:'w',at:[0,0],face:'right',do:[{at:0.3,act:'stir',on:'pot',for:5}]}]},
+ sweep:{len:6,who:'o',cast:[{who:'o',at:[-0.4,0],face:'right',do:[{at:0.3,act:'sweep',on:[0.5,0],for:5}]}]},
+ buttons:{len:6,who:'m',things:[{prop:'control panel',at:[0.9,0],turn:-90}],cast:[{who:'m',at:[-0.4,0],face:'right',do:[{at:0.3,act:'press buttons',on:'control panel',for:4}]}]},
+ wheel:{len:6,who:'h',things:[{prop:'valve',at:[0.9,0],turn:-90}],cast:[{who:'h',at:[-0.2,0],face:'right',do:[{at:0.3,act:'turn a wheel',on:'valve',for:4}]}]},
+ saw:{len:6,who:'m',things:[{prop:'table',at:[0.9,0],turn:90}],cast:[{who:'m',at:[-0.2,0],face:'right',do:[{at:0.3,act:'saw',on:'table',for:4}]}]},
+ wipe:{len:6,who:'w',things:[{prop:'table',at:[0.9,0],turn:90}],cast:[{who:'w',at:[-0.2,0],face:'right',do:[{at:0.3,act:'wipe',on:'table',for:4}]}]},
  walk:{len:5,who:'m',cast:[{who:'m',at:[-2,0],face:'right',holds:'shovel',do:[{at:0.3,move:'walk',to:[1.5,0]}]}]},
  opendoor:{place:'room',len:6,who:'m',cast:[{who:'m',at:[1.5,2],do:[{at:0.3,act:'open',on:'door'}]}]},
 };
 (async()=>{const [,,dir,only]=process.argv; fs.mkdirSync(dir,{recursive:true}); const names=only?only.split(','):Object.keys(S), N=+process.env.N||6, W=+process.env.W||300, HH=Math.round(W*1.05), sides=(process.env.SIDES||'0.6,-0.9,3.6').split(',').map(Number);
 const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']}),p=await b.newPage({viewport:{width:W,height:HH}});p.on('pageerror',e=>console.log('ERR',e.message));
-await p.goto('file://'+__dirname+'/../../styles/living-ink/player.html');await p.waitForFunction(()=>window.LIVING&&LIVING.load,null,{timeout:20000});await p.evaluate(()=>{document.body.classList.add('clean')});
+await p.goto('file://'+__dirname+'/living-ink.html');await p.waitForFunction(()=>window.LIVING&&LIVING.load,null,{timeout:20000});await p.evaluate(()=>{document.body.classList.add('clean')});
 for(const n of names){const q=S[n],len=q.len,sc={place:q.place||'plain',len,ink:'full',cast:q.cast,things:q.things||[],shots:[{at:0,size:'full',on:[q.who],move:'still'}]},pp={};q.cast.forEach(c=>pp[c.who]=P[c.who]);
  const r=await p.evaluate(s=>{const r=LIVING.load(s);LIVING.setLevel(1);return r},{title:n,cinema:false,people:pp,scenes:[sc]}); r.problems.filter(q=>/FIX|act|late|far/.test(q.level+q.msg.slice(0,3))).forEach(x=>console.log(n,x.level,x.msg.slice(0,200))); if(!r.ok)continue;
  const f=await p.evaluate(([w,len])=>{const sc=FILMS.scenes[0],o={};for(let t=0;t<len;t+=1/15){for(const A0 of Object.values(sc.actors)){playActor(sc,A0,t);const A=nowOf(A0,t);bodyFaults(sc,A,t).forEach(([k,v,s])=>{const id=A.id+' '+k+(s||'');const e=o[id]||(o[id]={n:0,max:0,at:0});e.n++;if(v>e.max){e.max=+v.toFixed(3);e.at=+t.toFixed(2)}})}}return {o,acts:Object.values(sc.actors).flatMap(A=>(A.acts||[]).map(e=>e.n+' '+e.a.toFixed(2)+'-'+e.b.toFixed(2))) }},[q.who,len]); console.log(n,f.acts.join(', '),'|',Object.entries(f.o).map(([k,v])=>`${k} n${v.n} max${v.max}@${v.at}`).join('; '));
