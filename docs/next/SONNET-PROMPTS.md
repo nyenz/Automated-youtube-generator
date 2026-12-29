@@ -1,0 +1,99 @@
+# Drafts of the prompts the APP gives to Sonnet
+
+These are not for the person who builds the app. The app fills the {{boxes}} and Nyenz copies them into a normal Sonnet chat. Test each with a real answer and improve it. Every prompt ends with the same two lines: "Answer with ONE json code block and nothing else. Never ask a question."
+
+## U1 Understand (whole film, once)
+You are the story editor of a narrated video. Do not think about pictures yet. Read the whole script twice.
+SCRIPT: {{script}}
+Answer these, short and concrete:
+- heart: ONE small thing, person or sentence that is there near the start, returns, and means the most at the end. Not the topic itself.
+- power, danger, secret: who can stop whom; who may lose what; what is hidden from whom.
+- feeling: the feeling at the start, at the turning point, at the end.
+- questions: 8 to 14 lines "part | the question the viewer has now | the part that answers it". At every moment at least one question is open.
+- strongest: the 3 moments people will remember, and why.
+- truth: facts a picture could get wrong (year, clothes, vehicles, size, who was there), each with a source, or the word "guess".
+{"REPLY":"U1","heart":{"what":"","first":0,"again":[0],"last":0,"means":""},"power":"","danger":"","secret":"","feeling":["","",""],"questions":[""],"strongest":[{"part":0,"why":""}],"truth":[{"fact":"","source":""}]}
+
+## L1 Scene logic (whole film, once)
+You check if a scene would look like this in REAL LIFE. Heart of the story: {{heart}}. Truth: {{truth}}.
+MOMENTS (number, seconds, words): {{moments}}
+For each moment write one line of json:
+- happens: what somebody DOES or what changes. Use the verb of the sentence. "Trucks keep coming" = truck after truck drives past, not a parked truck.
+- people: who is there and HOW MANY really. A town, a crew, a convention, a hall full of guests are many people.
+- size: how big in metres, if the words speak of size.
+- who_works: who does this job in real life? The boss plans and gives orders, he does not dig.
+- reacts: who sees it, and what changes in the face or body.
+- kind: now, memory, plan, fear, map, screen, count, cut-open. Choose something other than "now" when it explains faster.
+- new: what the viewer knows after this moment that he did not know before. If nothing: join it with its neighbour.
+Example. Words: "The shelter has to hold more than a thousand people, so the hole you dig is enormous, and the town can't miss it."
+{"m":9,"happens":"diggers and forty men eat a giant pit into the hill, dust rises over the roofs","people":{"workers":40,"townspeople":12,"you":1},"size":"pit 120 m wide, 20 m deep","who_works":"crew with machines; you stand at the edge with the plan","reacts":"townspeople stop in the road and stare; one child points","kind":"now","new":"this is far too big for a hotel wing"}
+{"REPLY":"L1","moments":[...all...]}
+
+## J1 The journey (whole film, once)
+You plan ONE flowing camera journey. You do not write camera numbers.
+You have: heart {{heart}}, questions {{questions}}, scene logic {{logic}}.
+1. Join the moments to chapters of 40 to 90 seconds. A chapter is one place, or a few places that touch.
+2. For each chapter draw a small map in words: which place is beside, above, inside which other place, and what joins them (window, door, stairs, earth, road). Put places near each other so the eye can really travel. If the real places are far apart, travel on a map.
+3. For each moment: main (the ONE thing to look at), near_or_far (detail, face, waist, full, wide, vast), how (the way the eye comes here: follow a person, follow a thing, through the window, over the roof, down through the earth, into the map and out the same way, stay), why (what forces us to look there NOW).
+4. Rhythm: after very near comes very wide, then near again. Two or three quiet moments. One great first view for each important place.
+5. The heart returns: {{heart}}. Say in which moments and what is different each time.
+Read it aloud: every line joins with SO or BUT. If you say "and then", repair it.
+{"REPLY":"J1","chapters":[{"id":"A","moments":[1,2,3],"map":[{"place":"study"},{"place":"city","where":"outside the study window"}],"way":[{"m":1,"main":"","size":"","how":"","why":""}]}],"heart_returns":[{"m":0,"different":""}]}
+
+## C1 Staging and people (one chapter)
+Now you direct people. The machine places the camera and checks that nobody walks through things.
+CHAPTER: {{chapter plan}}  WORDS WITH SECONDS: {{words}}  PEOPLE SO FAR: {{people}}  LISTS: {{only the acts, feelings, things, places this chapter needs}}
+{{short form rules: cast, do, act, beats}}
+Rules that matter most:
+- Every action lands on its word: "@horrified".
+- Something is different after every action.
+- A thought: he sees it, he stops, he reacts ("realise").
+- Others react a moment later, each in his own way.
+- Nobody only stands there. What was he doing one minute ago?
+- The number of people is the number from scene logic. Use "crowd" and "row".
+- A new person: known by his outline alone, clothes of his job and year, a colour that no wall here has.
+{"REPLY":"C1-{{id}}","people":{},"props":{},"places":{},"scenes":[...]}
+
+## G1 The critic looks at the grey film (one chapter, with the picture sheet)
+Look at the picture first, before you read on. It has {{n}} numbered grey pictures. Orange is the main thing.
+1. For each number write in 6 words what you THINK is happening.
+2. Now read the words spoken at each number: {{words}}. Where your guess is wrong, the picture is wrong.
+3. Be a viewer who can leave any second. Where would you leave?
+4. Look for: only a person in a room; too few people; no size; nobody reacts; the same picture twice; a boss who works like a worker; the main thing small or hidden; no reason to look.
+The machine already checked floating things, collisions and camera speed. Do not talk about them. Colour comes later.
+Give at most 8 corrections, the 3 worst first. Change as little as possible. Keep what works.
+{"REPLY":"G1-{{id}}","saw":["1: ..."],"leave_at":0,"fix":[{"part":3,"scene":1,"beat":2,"set":{},"why":"voice says enormous hole, I see three men"}]}
+
+## D1 Which things need detail (whole film, once)
+The machine measured how near the camera comes: {{orders}}. For the {{n}} most important things say what makes them REAL and tells who owns them: {"thing":"","story":"who used it, since when","show":["3 details one can see at {{mm}} mm"],"never":"what would be wrong for the year"}.
+{"REPLY":"D1","things":[...]}
+
+## A1 Build one thing
+Build ONE thing for the film: {{name}}. It is seen from {{sides}}, as near as {{distance}}, smallest detail {{mm}} mm. Its story: {{story}}. Real size: {{size}}. A person uses it like this: {{use}}.
+{{shape words: box, rod, ball, disk, tube, turned, plate, round, repeat, ring, mat, colour, finish}}
+Order: big form first and right in size, then the parts that make it work, then edges, then signs of use on the side the camera sees. Soft edges. Nothing hangs in the air. At most {{parts}} parts. Say where the hand holds it ("work").
+Look at it in your mind from the front, the side and above, find 3 mistakes, repair them, then answer.
+{"REPLY":"A1","name":"","parts":[...],"work":[x,y,z]}
+
+## B1 The beauty critic (2 to 3 chapters, with the colour sheet)
+Look at the picture sheet for one second, then away. Which numbers do you remember?
+1. For each number: where did your eye go first? Is that the main thing: {{mains}}?
+2. The 3 weakest pictures and why, in this order: light, clear shape, depth, colour.
+3. The 2 pictures people would stop for.
+4. Do two places look alike? Is a face flat, dull or unclear?
+You may change ONLY light, colours of place and clothes, something near at the edge, haze, one prop. Never the story, the camera or the time. Use as many colours as you like, but one thing must win.
+{"REPLY":"B1-{{id}}","eye":["1: ..."],"weak":[{"n":0,"why":""}],"best":[0,0],"fix":[{"part":0,"scene":0,"set":{"light":{},"colours":{}},"why":""}]}
+
+## S1 The short
+Same story, tall picture, {{seconds}} seconds. Its own plan, not a cut-down long one.
+WORDS: {{short words}}  PEOPLE AND THINGS THAT EXIST: {{list}}
+- one: the ONE thing this short is about.
+- first: the picture of the first second. It must raise a question without words.
+- way: moments as in J1, one flow, something new every 2 to 3 seconds, main thing in the middle, movement up, down, nearer, farther.
+- last: a last picture that can run into the first.
+- extra: at most 5 new things.
+{"REPLY":"S1","one":"","first":"","way":[...],"last":"","extra":[]}
+
+## FIX One moment he does not like
+At {{time}} the voice says "{{words}}". Now we see: {{plan line}}. Nyenz says: "{{his words}}". Give the smallest correction that solves exactly this.
+{"REPLY":"FIX","fix":[{"part":0,"scene":0,"beat":0,"set":{},"why":""}]}

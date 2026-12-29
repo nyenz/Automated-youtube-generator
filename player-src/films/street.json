@@ -1,0 +1,562 @@
+{
+ "title": "The letter",
+ "stage": "wide",
+ "people": {
+  "ada": {
+   "as": "Young woman",
+   "look": {
+    "outfit": "dress",
+    "top": "wine",
+    "bottom": "wine",
+    "hair": "long"
+   }
+  },
+  "joseph": {
+   "as": "Old man",
+   "look": {
+    "outfit": "jacket",
+    "top": "olive"
+   }
+  },
+  "rose": {
+   "as": "Old woman"
+  },
+  "max": {
+   "as": "Boy of 7"
+  },
+  "ken": {
+   "as": "Strong man",
+   "look": {
+    "outfit": "jacket",
+    "top": "rust"
+   }
+  }
+ },
+ "scenes": [
+  {
+   "place": "street",
+   "len": 16.5,
+   "ink": "grow",
+   "inkFrom": 0.14,
+   "inkTo": 0.9,
+   "why": "A young woman comes home, looks for the old man and finds him. The colour comes with her.",
+   "cast": [
+    {
+     "who": "ada",
+     "at": [
+      -6.2,
+      2.15
+     ],
+     "face": "right",
+     "feel": "calm",
+     "do": [
+      {
+       "at": 0,
+       "move": "walk",
+       "to": [
+        0.3,
+        2.45
+       ]
+      },
+      {
+       "at": 5.9,
+       "find": "joseph",
+       "stay": true,
+       "found": "happy"
+      },
+      {
+       "at": 8.7,
+       "gesture": "wave",
+       "for": 2.5
+      },
+      {
+       "at": 11.6,
+       "move": "walk",
+       "to": "joseph"
+      }
+     ]
+    },
+    {
+     "who": "joseph",
+     "at": [
+      4.15,
+      2.25
+     ],
+     "face": "left",
+     "holds": "letter",
+     "look": "down",
+     "feel": "sad",
+     "much": 0.5,
+     "do": [
+      {
+       "at": 9.3,
+       "look": "ada",
+       "feel": "surprise",
+       "much": 0.45
+      },
+      {
+       "at": 10.1,
+       "feel": "happy",
+       "much": 0.7
+      },
+      {
+       "at": 10.4,
+       "gesture": "wave",
+       "hand": "L",
+       "for": 2.2,
+       "size": 0.6
+      }
+     ]
+    },
+    {
+     "who": "rose",
+     "at": [
+      -2.3,
+      3.75
+     ],
+     "face": 35,
+     "look": "max",
+     "feel": "happy",
+     "much": 0.5,
+     "do": [
+      {
+       "at": 0,
+       "move": "talk",
+       "for": 7
+      }
+     ]
+    },
+    {
+     "who": "max",
+     "at": [
+      -1.45,
+      3.95
+     ],
+     "face": "rose",
+     "look": "rose",
+     "feel": "happy",
+     "much": 0.5,
+     "do": [
+      {
+       "at": 6.5,
+       "look": "ada"
+      },
+      {
+       "at": 10,
+       "look": "rose"
+      }
+     ]
+    }
+   ],
+   "shots": [
+    {
+     "at": 0,
+     "path": [
+      [
+       0,
+       -0.4,
+       0.33,
+       3.42,
+       -1.2,
+       0.38,
+       0.8,
+       25
+      ],
+      [
+       2.6,
+       -0.95,
+       0.34,
+       3.95,
+       -1.75,
+       0.5,
+       1.6,
+       25
+      ],
+      [
+       4.3,
+       1.1,
+       0.62,
+       5.0,
+       -0.95,
+       0.8,
+       2.1,
+       27
+      ]
+     ],
+     "focus": [
+      -1.3,
+      0.4,
+      0.88
+     ],
+     "from_": [
+      -0.775,
+      0.31,
+      2.635
+     ],
+     "pull": 1.1
+    },
+    {
+     "at": 4.3,
+     "size": "waist",
+     "on": "ada",
+     "angle": "left",
+     "move": "follow"
+    },
+    {
+     "at": 7.0,
+     "size": "bust",
+     "on": "ada",
+     "angle": "right",
+     "move": "push"
+    },
+    {
+     "at": 9.1,
+     "size": "bust",
+     "on": "joseph",
+     "angle": "front",
+     "move": "push",
+     "much": 0.6
+    },
+    {
+     "at": 11.4,
+     "size": "wide",
+     "on": [
+      "ada",
+      "joseph"
+     ],
+     "move": "slide"
+    }
+   ],
+   "mood": "warm"
+  },
+  {
+   "place": "street",
+   "len": 13.5,
+   "ink": "full",
+   "why": "He says he is fine. For a third of a second his face says something else, and she sees it.",
+   "cast": [
+    {
+     "who": "ada",
+     "at": "same",
+     "face": "joseph",
+     "look": "joseph",
+     "feel": "happy",
+     "much": 0.6,
+     "do": [
+      {
+       "at": 0.4,
+       "say": 1.7,
+       "gesture": "nod"
+      },
+      {
+       "at": 7.0,
+       "feel": "doubt"
+      },
+      {
+       "at": 9.2,
+       "feel": "sad",
+       "much": 0.45
+      },
+      {
+       "at": 9.6,
+       "gesture": "heart",
+       "for": 3
+      },
+      {
+       "at": 10,
+       "say": 2.2
+      }
+     ]
+    },
+    {
+     "who": "joseph",
+     "at": "same",
+     "face": "ada",
+     "look": "ada",
+     "feel": "happy",
+     "much": 0.45,
+     "do": [
+      {
+       "at": 2.2,
+       "move": "talk",
+       "feel": "happy",
+       "much": 0.55,
+       "for": 4.6
+      },
+      {
+       "at": 5.5,
+       "hides": "sad",
+       "much": 0.95
+      },
+      {
+       "at": 7.6,
+       "feel": "sad",
+       "much": 0.6,
+       "look": "down"
+      }
+     ]
+    }
+   ],
+   "shots": [
+    {
+     "at": 0,
+     "size": "waist",
+     "on": [
+      "ada",
+      "joseph"
+     ],
+     "move": "push"
+    },
+    {
+     "at": 2.4,
+     "size": "bust",
+     "on": "joseph",
+     "angle": "front",
+     "move": "push"
+    },
+    {
+     "at": 4.7,
+     "size": "eyes",
+     "on": "joseph",
+     "angle": "front",
+     "move": "push",
+     "much": 0.5
+    },
+    {
+     "at": 6.9,
+     "size": "face",
+     "on": "ada",
+     "angle": "front",
+     "move": "push",
+     "much": 0.6
+    },
+    {
+     "at": 9.5,
+     "size": "full",
+     "on": [
+      "ada",
+      "joseph"
+     ],
+     "move": "pull"
+    }
+   ],
+   "mood": "sad"
+  },
+  {
+   "place": "street",
+   "len": 14,
+   "ink": "full",
+   "why": "The boy brings the good news. Everybody laughs.",
+   "out": "dip",
+   "cast": [
+    {
+     "who": "ada",
+     "at": "same",
+     "face": 25,
+     "look": "joseph",
+     "feel": "sad",
+     "much": 0.3,
+     "do": [
+      {
+       "at": 1.6,
+       "look": "max",
+       "feel": "surprise",
+       "much": 0.6
+      },
+      {
+       "at": 4.6,
+       "feel": "happy"
+      },
+      {
+       "at": 8.2,
+       "move": "laugh",
+       "for": 5.4
+      }
+     ]
+    },
+    {
+     "who": "joseph",
+     "at": "same",
+     "face": -30,
+     "look": "down",
+     "feel": "sad",
+     "much": 0.5,
+     "do": [
+      {
+       "at": 1.9,
+       "look": "max",
+       "feel": "surprise",
+       "much": 0.7
+      },
+      {
+       "at": 5.0,
+       "feel": "happy",
+       "much": 1
+      },
+      {
+       "at": 9.5,
+       "gesture": "thumbsup",
+       "for": 3
+      }
+     ]
+    },
+    {
+     "who": "max",
+     "at": [
+      -3.4,
+      3.35
+     ],
+     "face": "right",
+     "look": "joseph",
+     "feel": "happy",
+     "do": [
+      {
+       "at": 0.2,
+       "move": "jog",
+       "to": [
+        1.6,
+        3.3
+       ]
+      },
+      {
+       "at": 3.9,
+       "move": "joy",
+       "say": 3,
+       "face": "joseph"
+      },
+      {
+       "at": 8.8,
+       "face": "camera",
+       "gesture": "wave",
+       "look": "camera"
+      }
+     ]
+    },
+    {
+     "who": "ken",
+     "at": [
+      -6.6,
+      2.1
+     ],
+     "face": "right",
+     "feel": "calm",
+     "do": [
+      {
+       "at": 1,
+       "move": "stroll",
+       "to": [
+        -2.7,
+        2.2
+       ]
+      },
+      {
+       "at": 9.8,
+       "feel": "happy",
+       "much": 0.6,
+       "look": "max"
+      }
+     ]
+    },
+    {
+     "who": "rose",
+     "at": [
+      -3.1,
+      3.9
+     ],
+     "face": 40,
+     "look": "max",
+     "feel": "happy",
+     "much": 0.6,
+     "do": [
+      {
+       "at": 0.8,
+       "move": "stroll",
+       "to": [
+        -1.3,
+        2.9
+       ]
+      },
+      {
+       "at": 5.6,
+       "gesture": "heart",
+       "for": 3
+      }
+     ]
+    }
+   ],
+   "shots": [
+    {
+     "at": 0,
+     "size": "full",
+     "on": "max",
+     "angle": "left",
+     "move": "follow"
+    },
+    {
+     "at": 2.3,
+     "size": "bust",
+     "on": [
+      "ada",
+      "joseph"
+     ],
+     "move": "push"
+    },
+    {
+     "at": 4.4,
+     "size": "waist",
+     "on": "max",
+     "angle": "front",
+     "move": "push"
+    },
+    {
+     "at": 6.9,
+     "size": "face",
+     "on": "joseph",
+     "angle": "front",
+     "move": "push"
+    },
+    {
+     "at": 9.0,
+     "path": [
+      [
+       9.0,
+       0.9,
+       1.35,
+       7.6,
+       1.6,
+       1.15,
+       2.6,
+       27
+      ],
+      [
+       11,
+       0.6,
+       1.9,
+       9.4,
+       1.0,
+       1.35,
+       1.9,
+       28
+      ],
+      [
+       14,
+       -0.2,
+       3.0,
+       12.6,
+       0.5,
+       1.9,
+       -0.2,
+       30
+      ]
+     ],
+     "on": [
+      "max"
+     ],
+     "focus": "max",
+     "much": 0.45
+    }
+   ],
+   "mood": "hope"
+  }
+ ]
+}
