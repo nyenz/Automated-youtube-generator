@@ -1,0 +1,693 @@
+<script type="text/plain" id="tool-ruler">
+import numpy as np,sys,json
+D='./'
+def load(sex):
+    V=[];F=[];g=''
+    for l in open(D+'base.obj'):
+        p=l.split()
+        if not p: continue
+        if p[0]=='v': V.append([float(a) for a in p[1:4]])
+        elif p[0]=='g': g=p[1]
+        elif p[0]=='f' and g=='body':
+            i=[int(a.split('/')[0])-1 for a in p[1:]]; F+= [[i[0],i[k],i[k+1]] for k in range(1,len(i)-1)]
+    V=np.array(V); 
+    J={}
+    g='';
+    for l in open(D+'base.obj'):
+        p=l.split()
+        if not p: continue
+        if p[0]=='g': g=p[1]
+        elif p[0]=='f' and g.startswith('joint'): J.setdefault(g,set()).update(int(a.split('/')[0])-1 for a in p[1:])
+    for t in ('caucasian-%s-young'%sex,'universal-%s-young-averagemuscle-averageweight'%sex):
+        for l in open(D+t+'.target'):
+            p=l.split()
+            if len(p)==4 and p[0][0]!='#': V[int(p[0])]+= [float(a) for a in p[1:]]
+    F=np.array(F); b=np.unique(F); lo=V[b,1].min(); hi=V[b,1].max(); k=1.80/(hi-lo) if sex=='male' else 1.67/(hi-lo)
+    V=(V-[0,lo,0])*k
+    return V,F,{n:V[list(s)].mean(0) for n,s in J.items()}
+def cut(V,F,y):
+    T=V[F]; s=T[:,:,1]-y; m=(s.min(1)<0)&(s.max(1)>0); T=T[m]; s=s[m]; P=[]
+    for a,b in((0,1),(1,2),(2,0)):
+        q=s[:,a]*s[:,b]<0; t=s[q,a]/(s[q,a]-s[q,b]); P.append(T[q,a]+(T[q,b]-T[q,a])*t[:,None])
+    return np.concatenate(P)
+if __name__=='__main__':
+    for sex in ('male','female'):
+        V,F,J=load(sex); print(sex,'joints'); 
+        for n in sorted(J):
+            if any(k in n for k in ('neck','head','spine','clav','shoulder','elbow','hand','upper-leg','knee','ankle','eye','pelvis','scap')) and '-r-' not in n: print('  ',n,np.round(J[n],3))
+        for y in np.arange(1.80,1.36,-0.02) if sex=='male' else np.arange(1.66,1.28,-.03):
+            P=cut(V,F,y); 
+            if len(P): c=P[np.abs(P[:,0])<(0.13 if y>1.5 else .3)]; mid=P[np.abs(P[:,0])<.012]; print('  y%.2f halfwidth %.3f  z %.3f..%.3f  midline %.3f..%.3f'%(y,np.abs(c[:,0]).max(),c[:,2].min(),c[:,2].max(),mid[:,2].min() if len(mid) else 9,mid[:,2].max() if len(mid) else 9))
+
+</script>
+<script type="text/plain" id="tool-overlay">
+import json,numpy as np,cv2,sys
+sys.path.insert(0,'.'); from ruler import load,cut
+V,F,J=load('male'); O=json.load(open('./ours.json'))
+dz=float(sys.argv[2]) if len(sys.argv)>2 else .057
+def sil(V,F,ax,y0,y1,w,s):
+    im=np.zeros((int((y1-y0)*s),int(2*w*s)),np.uint8); a=((V[:,ax]+w)*s*16).astype(np.int32); b=((y1-V[:,1])*s*16).astype(np.int32); P=np.stack([a,b],1)[F]
+    for t in P: cv2.fillConvexPoly(im,t,255,shift=4)
+    return im
+def merge(ids): 
+    vs=[];fs=[];n=0
+    for i in ids: v=np.array(O[i]['V']).reshape(-1,3); f=np.array(O[i]['F']).reshape(-1,3); vs.append(v); fs.append(f+n); n+=len(v)
+    return np.concatenate(vs),np.concatenate(fs)
+R=V-[0,0,dz]; rows=[]
+for ids,y0,y1,w,s in ((list(O),0,1.86,.5,420),(['head'],1.44,1.84,.21,1950),(list(O),1.30,1.84,.29,1450)):
+    ov,of=merge(ids)
+    for ax in (0,2):
+        r=sil(R,F,ax,y0,y1,w,s); o=sil(ov,of,ax,y0,y1,w,s); im=np.full(r.shape+(3,),255,np.uint8); im[r>0]=(200,205,215)
+        c,_=cv2.findContours(o,0,1); cv2.drawContours(im,c,-1,(30,40,220),2); c,_=cv2.findContours(r,0,1); cv2.drawContours(im,c,-1,(120,80,20),2)
+        for k in np.arange(np.ceil(y0*20)/20,y1,.05): cv2.line(im,(0,int((y1-k)*s)),(14,int((y1-k)*s)),(90,90,90),1); cv2.putText(im,'%.2f'%k,(16,int((y1-k)*s)+4),0,.35,(90,90,90),1)
+        rows.append(cv2.resize(im,(int(im.shape[1]*781/im.shape[0]),781)))
+cv2.imwrite(sys.argv[1],np.concatenate(rows,1))
+
+</script>
+<script type="text/plain" id="tool-bvh">
+import numpy as np,os
+B='./bvh/'; K=0.0564444
+def rot(ax,d):
+    c,s=np.cos(d),np.sin(d); o=np.ones_like(c); z=np.zeros_like(c)
+    M={'X':[[o,z,z],[z,c,-s],[z,s,c]],'Y':[[c,z,s],[z,o,z],[-s,z,c]],'Z':[[c,-s,z],[s,c,z],[z,z,o]]}[ax]
+    return np.moveaxis(np.array(M),(0,1),(-2,-1))
+def load(n):
+    c='/tmp/bvh_%s.npz'%n
+    if os.path.exists(c): z=np.load(c,allow_pickle=True); return z['R'],z['P'],list(z['names']),float(z['dt'])
+    L=open(B+n+'.bvh').read().split('\n'); names=[];par=[];off=[];ch=[];st=[];i=0
+    while not L[i].strip().startswith('MOTION'):
+        p=L[i].split(); i+=1
+        if not p: continue
+        if p[0] in('ROOT','JOINT'): names.append(p[1]); par.append(st[-1] if st else -1); cur=len(names)-1
+        elif p[0]=='End': names.append(names[st[-1]]+'End'); par.append(st[-1]); ch.append([]); cur=len(names)-1
+        elif p[0]=='{': st.append(cur)
+        elif p[0]=='}': st.pop()
+        elif p[0]=='OFFSET': off.append([float(a) for a in p[1:4]])
+        elif p[0]=='CHANNELS': ch.append(p[2:])
+    dt=float(L[i+2].split()[-1]); D=np.array([[float(a) for a in l.split()] for l in L[i+3:] if l.strip()]); N=len(D); R=np.zeros((N,len(names),3,3)); P=np.zeros((N,len(names),3)); k=0
+    for j in range(len(names)):
+        o=np.tile(np.array(off[j]),(N,1)); M=np.tile(np.eye(3),(N,1,1))
+        for c_ in ch[j]:
+            v=D[:,k]; k+=1
+            if 'position' in c_: o[:,'XYZ'.index(c_[0])]=v
+            else: M=M@rot(c_[0],np.radians(v))
+        if par[j]<0: R[:,j]=M; P[:,j]=o
+        else: R[:,j]=R[:,par[j]]@M; P[:,j]=P[:,par[j]]+np.einsum('nij,nj->ni',R[:,par[j]],o)
+    P*=K; np.savez(c,R=R,P=P,names=np.array(names,dtype=object),dt=dt); return R,P,names,dt
+
+</script>
+<script type="text/plain" id="tool-sticks">
+import sys,numpy as np,cv2; sys.path.insert(0,'.'); from bvh import load
+CH=[['Hips','LeftUpLeg','LeftLeg','LeftFoot','LeftToeBase'],['Hips','RightUpLeg','RightLeg','RightFoot','RightToeBase'],['Hips','Spine','Spine1','Neck','Head','HeadEnd'],['Spine1','LeftArm','LeftForeArm','LeftHand','LeftHandIndex1'],['Spine1','RightArm','RightForeArm','RightHand','RightHandIndex1']]; CO=[(40,40,220),(200,90,30),(40,40,40),(60,60,240),(220,130,50)]
+rows=[]
+for a in sys.argv[2:]:
+    n,*seg=a.split(':'); R,P,N,dt=load(n); t0,t1=(map(float,seg) if seg else (dt,(len(P)-1)*dt)); im=np.full((150,1700,3),255,np.uint8); cv2.putText(im,n,(2,12),0,.4,(0,0,0),1)
+    for c in range(17):
+        t=t0+(t1-t0)*c/16; f=min(len(P)-1,max(1,int(t/dt))); h=P[f,0]; fw=R[f,0]@np.array([0,0,1.]); q=np.arctan2(fw[0],fw[2])
+        q=q*0+np.arctan2((R[1:,0]@np.array([0,0,1.])).mean(0)[0],(R[1:,0]@np.array([0,0,1.])).mean(0)[2])-.6
+        X=P[f]-h; x=X[:,0]*np.cos(q)-X[:,2]*np.sin(q); pts=np.stack([50+100*c+x*70,140-P[f][:,1]*70+P[1:,:,1].min()*70],1)
+        for ch,co in zip(CH,CO):
+            for u,v in zip(ch,ch[1:]):
+                if u in N and v in N: cv2.line(im,tuple(int(z) for z in pts[N.index(u)]),tuple(int(z) for z in pts[N.index(v)]),co,2,cv2.LINE_AA)
+        cv2.putText(im,'%.1f'%t,(36+100*c,149),0,.3,(120,120,120),1)
+    rows.append(im)
+cv2.imwrite(sys.argv[1],np.concatenate(rows))
+
+</script>
+<script type="text/plain" id="tool-retarget">
+# real recordings -> movements for our man. Offline step; the page only gets small tables of numbers.
+import sys,json,zlib,base64,numpy as np; sys.path.insert(0,'/home/claude/ext/ref/use'); from bvh import load
+from numpy.linalg import norm
+FPS=18; HIP=np.array([.092,.930,-.004]); HB=np.array([0,.965,-.004]); KNEE=np.array([.092,.505,.004]); ANK=np.array([.092,.090,-.010]); LEG=norm(HIP-KNEE)+norm(KNEE-ANK)
+SRC=dict(hips='Hips',spine='LowerBack',chest='Spine1',neck='Neck',head='Head'); 
+for s,S in(('L','Left'),('R','Right')): SRC.update({'clav'+s:S+'Shoulder','arm'+s:S+'Arm','fore'+s:S+'ForeArm','hand'+s:S+'Hand','leg'+s:S+'UpLeg','shin'+s:S+'Leg','foot'+s:S+'Foot','toe'+s:S+'ToeBase'})
+PAR=dict(spine='hips',chest='spine',neck='chest',head='neck'); 
+for s in 'LR': PAR.update({'clav'+s:'chest','arm'+s:'clav'+s,'fore'+s:'arm'+s,'hand'+s:'fore'+s})
+ORDER=['spine','chest','neck','head']+[a+s for s in 'LR' for a in('clav','arm','fore','hand')]
+def RX(a): c,s=np.cos(a),np.sin(a); return np.array([[1,0,0],[0,c,-s],[0,s,c]])
+def RY(a): c,s=np.cos(a),np.sin(a); return np.array([[c,0,s],[0,1,0],[-s,0,c]])
+def RZ(a): c,s=np.cos(a),np.sin(a); return np.array([[c,-s,0],[s,c,0],[0,0,1]])
+def swing(a,b):
+    a=a/norm(a); b=b/norm(b); v=np.cross(a,b); c=a@b; K=np.array([[0,-v[2],v[1]],[v[2],0,-v[0]],[-v[1],v[0],0]]); return np.eye(3)+K+K@K/(1+c)
+def quat(R):
+    t=np.trace(R,axis1=-2,axis2=-1); q=np.stack([np.sqrt(np.maximum(1e-12,1+t)),*(np.sign(s)*np.sqrt(np.maximum(0,1+d)) for s,d in((R[...,2,1]-R[...,1,2]+1e-15,2*R[...,0,0]-t),(R[...,0,2]-R[...,2,0]+1e-15,2*R[...,1,1]-t),(R[...,1,0]-R[...,0,1]+1e-15,2*R[...,2,2]-t)))],-1)/2; return q/norm(q,axis=-1,keepdims=True)
+def cont(q):
+    q=q.copy(); q[0]*=np.sign(q[0,0]) or 1
+    for i in range(1,len(q)):
+        if q[i]@q[i-1]<0: q[i]*=-1
+    return q
+def logq(q): v=norm(q[:,1:],axis=1); a=2*np.arctan2(v,q[:,0]); k=np.where(v<1e-6,2,a/np.maximum(v,1e-9)); return q[:,1:]*k[:,None]
+def expv(v): a=norm(v,axis=-1); k=np.where(a<1e-6,.5,np.sin(a/2)/np.maximum(a,1e-9)); return np.concatenate([np.cos(a/2)[...,None],v*k[...,None]],-1)
+def mat(q):
+    w,x,y,z=np.moveaxis(q,-1,0); return np.moveaxis(np.array([[1-2*(y*y+z*z),2*(x*y-w*z),2*(x*z+w*y)],[2*(x*y+w*z),1-2*(x*x+z*z),2*(y*z-w*x)],[2*(x*z-w*y),2*(y*z+w*x),1-2*(x*x+y*y)]]),(0,1),(-2,-1))
+def smooth(x,sec,dt):
+    s=sec/dt; r=int(3*s)+1; k=np.exp(-.5*(np.arange(-r,r+1)/s)**2); k/=k.sum(); X=np.concatenate([np.repeat(x[:1],r,0),x,np.repeat(x[-1:],r,0)]); return np.apply_along_axis(lambda c:np.convolve(c,k,'valid'),0,X)
+def lock(a,m,on,dt):
+    ball=np.array([0,-.090,.128]); bw=a+m@ball
+    i=0; fix=np.zeros_like(a); W=np.zeros(len(a))
+    while i<len(on):
+        if on[i]:
+            j=i
+            while j+1<len(on) and on[j+1]: j+=1
+            if (j-i)*dt>.10:
+                drift=norm(bw[j,[0,2]]-bw[i,[0,2]])
+                c=np.median(bw[i:j+1],0) if drift<.05 or (j-i)*dt<1.2 else smooth(bw[i:j+1],.5,dt); fix[i:j+1]=c-bw[i:j+1]
+                W[i:j+1]=1
+            i=j+1
+        else: i+=1
+    # carry each correction gently into the step before and after
+    r=int(.09/dt); idx=np.where(W>0)[0]
+    if len(idx):
+        for f in np.where(W==0)[0]:
+            p=np.searchsorted(idx,f); w=0;c=0
+            for q in([idx[p-1]] if p>0 else [])+([idx[p]] if p<len(idx) else []):
+                h=max(0,1-abs(q-f)/(2.2*r)); h=h*h*(3-2*h); c=c+fix[q]*h; w+=h
+            fix[f]=c/max(1,w)
+    fix[:,1]=0; r_=a+fix; lo_=np.minimum((r_+m@ball)[:,1],(r_+m@np.array([0,-.090,-.078]))[:,1]); r_[:,1]-=np.minimum(0,lo_+.002); return r_
+ONS={}
+def lockair(a,m,on,dt):
+    y=a[:,1].copy(); r=lock(a+[0,5,0],m,on,dt); r[:,1]=y; return r
+def about(ax,a):   # turn about an axis, one per moment
+    ax=ax/np.maximum(norm(ax,axis=1),1e-9)[:,None]; a=np.broadcast_to(a,(len(ax),)); return mat(np.concatenate([np.cos(a/2)[:,None],ax*np.sin(a/2)[:,None]],1))
+UPV=dict(hips=np.array([0,.120,-.008]),spine=np.array([0,.150,-.004]),chest=np.array([0,.255,-.024]))
+ss_=lambda a,b,x:(lambda q:q*q*(3-2*q))(np.clip((x-a)/(b-a),0,1))
+def posture(M,o,win):
+    # what an animator would correct on the dummy: lean, side rocking, hanging arms. All in whole-body directions
+    side=M['hips'][:,:,0]*[1,0,1]; f=np.cross(side,[0,1.,0]); f/=norm(f,axis=1)[:,None]
+    pitch=lambda:(lambda u:np.arctan2((u*f).sum(1),u[:,1]))(sum(M[b]@UPV[b] for b in UPV))
+    was=pitch()[win].mean()
+    if 'lean' in o:
+        for _ in range(4):
+            d=np.radians(o['lean'])-pitch()[win].mean()
+            for b,w in(('hips',.25),('spine',.7),('chest',1.15),('neck',.5),('clavL',1.15),('clavR',1.15)): M[b]=about(side,d*w)@M[b]
+    if 'rock' in o:                       # share of the side to side rocking of the shoulders to keep
+        ro=lambda b:np.arcsin(np.clip(M[b][:,1,0],-1,1))
+        for b in('spine','chest'):
+            r=ro(b); k=-(r-r[win].mean())*(1-o['rock'])-r[win].mean()*.8; T=about(f,-k if False else k)
+            t=T@M[b]; bad=np.abs(np.arcsin(np.clip(t[:,1,0],-1,1))).mean()>np.abs(r).mean(); T=about(f,-k) if bad else T; M[b]=T@M[b]
+            if b=='chest':
+                for q in('clavL','clavR'): M[q]=T@M[q]
+    for s in 'LR':                        # a hanging arm hangs beside the leg, the elbow nearly straight
+        a=-M['arm'+s][:,:,1]; g=-M['fore'+s][:,:,1]; e=np.arccos(np.clip((a*g).sum(1),-1,1)); down=np.arccos(np.clip(-a[:,1],-1,1)); h=(1-ss_(.75,1.45,e))*(1-ss_(.45,.95,down)); h=smooth(h[:,None],.06,1/120)[:,0]*o.get('hang',1)
+        ax=np.cross(g,a); T=about(ax,np.minimum(np.radians(11),e*.5)*h); M['fore'+s]=T@M['fore'+s]; M['hand'+s]=T@M['hand'+s]
+        T=about(side,np.radians(6)*h)
+        for q in('arm','fore','hand'): M[q+s]=T@M[q+s]
+    print('lean %.0f>%.0f'%(np.degrees(was),np.degrees(pitch()[win].mean())),end=' ')
+def convert(n,t0,t1,o):
+    R,P,N,dt=load(n); I=N.index; g=lambda b:I(SRC[b]); T0R,T0P=R[0],P[0]; k=LEG/(norm(T0P[g('legL')]-T0P[g('shinL')])+norm(T0P[g('shinL')]-T0P[g('footL')]))
+    A={b:np.eye(3) for b in SRC}
+    for s,sg in(('L',1),('R',-1)):
+        for a,b in(('arm','fore'),('fore','hand')): A[a+s]=swing(np.array([sg,0,0.]),T0P[g(b+s)]-T0P[g(a+s)])@RZ(sg*np.pi/2)
+        A['hand'+s]=A['fore'+s]
+        for a,b in(('leg','shin'),('shin','foot')): A[a+s]=swing(np.array([0,-1.,0]),T0P[g(b+s)]-T0P[g(a+s)])
+    pre=int(.45/dt); f0=max(1,int(t0/dt)); a0=max(1,f0-pre); f1=min(len(P)-1,int(t1/dt)); a1=min(len(P)-1,f1+pre)
+    Q={b:cont(quat(R[a0:a1+1,g(b)]@T0R[g(b)].T@A[b])) for b in SRC}
+    for b in Q: q=smooth(Q[b],.045 if 'foot' in b and o.get('go') and not o.get('fast') else .05 if b=='head' else .028,dt); Q[b]=q/norm(q,axis=1,keepdims=True)
+    M={b:mat(Q[b]) for b in Q}; X=lambda b:smooth(P[a0:a1+1,g(b)],.02,dt)
+    F={s:X('foot'+s) for s in 'LR'}; toe={s:P[a0:a1+1,g('toe'+s)] for s in 'LR'}
+    flat=np.percentile(np.concatenate([F['L'][:,1],F['R'][:,1]]),8); hip=(X('legL')+X('legR'))/2
+    root=np.stack([hip[:,0]*k,.090+k*(hip[:,1]-flat),hip[:,2]*k],1)+np.einsum('nij,j->ni',M['hips'],HB-[0,HIP[1],HIP[2]])
+    foot={}
+    for s,sg in(('L',1),('R',-1)):
+        a=np.stack([F[s][:,0]*k,.090+k*(F[s][:,1]-flat),F[s][:,2]*k],1); m=M['foot'+s]; ball=np.array([0,-.090,.128]); heel=np.array([0,-.090,-.078]); tip=np.array([0,-.088,.19]); bw=a+m@ball; hw=a+m@heel; v=norm(np.gradient(toe[s],dt,axis=0),axis=1); v=smooth(v[:,None],.03,dt)[:,0]
+        on=v<(.45 if o.get('fast') else .30); 
+        if not o.get('air'):
+            on=on&(np.minimum(hw[:,1],bw[:,1])<.075)      # a still foot is not always a standing foot: it can rest on the other knee
+            low=np.minimum(np.minimum(hw[:,1],bw[:,1]),1); a[:,1]-=np.where(on,low,np.minimum(0,low)); a[:,1]=smooth(a[:,1:2],.025,dt)[:,0]; bw=a+m@ball
+            if o.get('go') and not o.get('fast'):     # toes clear the floor by about a centimetre and a half in the middle of a step
+                lo2=np.minimum((a+m@heel)[:,1],bw[:,1]); want=np.clip(v-.7,0,1)*.017*~on; a[:,1]+=smooth(np.maximum(0,want-np.maximum(lo2,0))[:,None],.03,dt)[:,0]
+            if not o.get('go'):                       # a foot that travels is lifted a little: people step, they do not skate
+                lo2=np.minimum((a+m@heel)[:,1],bw[:,1]); want=smooth((np.clip(v-.20,0,.7)*.055*~on)[:,None],.045,dt)[:,0]; a[:,1]+=smooth(np.maximum(0,want-np.maximum(lo2,0))[:,None],.03,dt)[:,0]
+        foot[s]=lock(a,m,on,dt) if not o.get('air') else lockair(a,m,on,dt); ONS[s]=on
+    # never ask a leg to be longer than it is
+    need=np.zeros(len(root))
+    for s,sg in(('L',1),('R',-1)):
+        h=root+np.einsum('nij,j->ni',M['hips'],HIP*[sg,1,1]-HB); d=foot[s]-h; hor=np.hypot(d[:,0],d[:,2]); lim=np.sqrt(np.maximum(.01,(LEG*.9985)**2-hor**2)); need=np.maximum(need,(-d[:,1])-lim)
+    if o.get('go'): root[:,1]-=np.maximum(need,smooth(need[:,None],.05,dt)[:,0])
+    else:                                    # start sinking a little before it is needed, so the hips never jerk
+        r_=int(.14/dt); wide=np.array([need[max(0,q-r_):q+r_+1].max() for q in range(len(need))]); root[:,1]-=smooth(wide[:,None],.06,dt)[:,0]
+    if 'cal' in o:      # this actor's head markers sat turned on his head: take the constant part out, measured while he sits still. All pieces of one recording use the same measuring window
+        i0,i1=[int(v/dt) for v in o['cal']]; g_=lambda b:R[i0:i1,I(SRC[b])]@T0R[I(SRC[b])].T@A[b]; q_=cont(quat(g_('chest').swapaxes(1,2)@g_('head'))).mean(0); C_=mat((q_/norm(q_))[None])[0]; M['head']=M['head']@C_.T
+    # which way is level for this person's head? the markers sat differently on each actor
+    hp=-np.arcsin(np.clip(M['head'][:,1,2],-1,1)); mean=hp[f0-a0:f1-a0+1].mean(); print('   head pitch %.2f'%mean,end=' ')
+    rl=np.arcsin(np.clip(M['head'][:,1,0],-1,1)); mr=rl[f0-a0:f1-a0+1].mean(); print('roll %.2f'%mr,end=' ')      # nobody holds the head crooked all the time: that is a marker, not a habit
+    for b_,w in(('neck',.4),('head',1.)): M[b_]=M[b_]@RZ(-mr*w)
+    if 'level' in o:
+        for b_,w in(('neck',.4),('head',1.)):
+            c=(o['level']-mean)*w; M[b_]=M[b_]@RX(c)
+    posture(M,o,slice(f0-a0,f1-a0+1))
+    # straighten: walk along +z from the origin
+    a,b=f0-a0,f1-a0
+    if o.get('loop'):
+        feat=np.concatenate([logq(cont(quat(M[p].swapaxes(1,2)@M[c]))) *w for c,p,w in[(x,PAR[x],1) for x in ORDER if 'hand' not in x]+[('legL','hips',2),('legR','hips',2),('shinL','legL',1.5),('shinR','legR',1.5)]]+[M['hips'][:,1,:2]*2],1)
+        best=None; st=max(1,int(.02/dt)); lo,hi=o['loop']
+        vel=np.gradient(feat,axis=0)/dt*.12
+        for i in range(max(a,0),b,st):
+            js=np.arange(i+int(lo/dt),min(b,i+int(hi/dt))+1,st)
+            if len(js)==0: break
+            e=norm(feat[js]-feat[i],axis=1)+norm(vel[js]-vel[i],axis=1)
+            if o.get('long'): e=e*(1.5-(js-i)*dt/hi)
+            q=e.argmin()
+            if best is None or e[q]<best[0]: best=(e[q],i,js[q])
+        a,b=best[1],best[2]
+    fw=M['hips'][:,:,2]; hd=lambda q:np.arctan2(q[0],q[2])
+    if o.get('loop') and o.get('go'): d=root[b]-root[a]; Y=np.arctan2(d[0],d[2]); 
+    else: Y=hd(fw[a:a+int(.3/dt)+1].mean(0))
+    if o.get('back'): Y+=np.pi
+    G=RY(-Y); z=root[a]*[1,0,1]; mv=lambda p:(p-z)@G.T; root=mv(root); foot={s:mv(foot[s]) for s in 'LR'}
+    for b_ in('hips','footL','footR','legL','legR'): M[b_]=G@M[b_]
+    for b_ in SRC:
+        if b_ not in('hips','footL','footR','legL','legR'): M[b_]=G@M[b_]
+    def logc(m):   # a turn can be written two ways (short or the long way round): always take the short one, or it spins between two rows
+        q=cont(quat(m)); return logq(-q if q[a:b+1,0].mean()<0 else q)
+    ch=[root,logc(M['hips'])]
+    for x in ORDER:
+        r=logc(M[PAR[x]].swapaxes(1,2)@M[x]); ch.append(r*(.55 if 'hand' in x else o.get('headk',1) if x in('neck','head') else 1))
+    for s in 'LR':
+        fl=logc(M['foot'+s]); tq=quat(M['foot'+s].swapaxes(1,2)@M['toe'+s]); pit=-np.arcsin(np.clip(M['foot'+s][:,1,2],-1,1)); near=np.clip(1-((foot[s]+M['foot'+s]@np.array([0,-.09,.128]))[:,1])/.03,0,1) if not o.get('air') else np.zeros(len(root)); tb=smooth((-np.clip(pit,0,1)*near*.95)[:,None],.03,dt)
+        ch+= [foot[s],fl,tb,smooth(M['leg'+s][:,:,2],.07 if o.get('go') else .13,dt)]
+    C=np.concatenate(ch,1); D=np.zeros(C.shape[1]); T=(b-a)*dt
+    if o.get('loop'):
+        adv=(root[b]-root[a])*[0,0,1] if o.get('go') else np.zeros(3); D[0:3]=adv; base=6+3*len(ORDER); D[base:base+3]=adv; D[base+10:base+13]=adv
+        w=int(min(.42,T*.38)/dt)
+        for q in range(w+1):
+            h=q/w; h=h*h*(3-2*h); i=b-w+q; j=a-w+q
+            if j>=0: C[i]=C[i]*(1-h)+(C[j]+D)*h
+            else: C[i]=C[i]*(1-h)+(C[a]+D)*h
+        C[b]=C[a]+D
+        if o.get('even'):
+            n_=b-a; h_=n_//2; g_=o['even']/2; seg=C[a:b].copy(); mir=np.zeros_like(seg); V=[1,-1,-1]; Pz=[-1,1,1]
+            mir[:,0:3]=seg[:,0:3]*Pz; mir[:,3:6]=seg[:,3:6]*V
+            for q,x in enumerate(ORDER): y=ORDER.index(x[:-1]+('R' if x[-1]=='L' else 'L')) if x[-1] in 'LR' and x not in('spine',) else q; mir[:,6+3*q:9+3*q]=seg[:,6+3*y:9+3*y]*V
+            for q in(0,1): f_=42+10*q; r_=42+10*(1-q); mir[:,f_:f_+3]=seg[:,r_:r_+3]*Pz; mir[:,f_+3:f_+6]=seg[:,r_+3:r_+6]*V; mir[:,f_+6]=seg[:,r_+6]; mir[:,f_+7:f_+10]=seg[:,r_+7:r_+10]*Pz
+            mir=np.concatenate([mir[h_:]-D*.5,mir[:h_]+D*.5]); C[a:b]=seg*(1-g_)+mir*g_; C[b]=C[a]+D
+            oo={x:np.concatenate([ONS['LR'[1-q]][a:b][h_:],ONS['LR'[1-q]][a:b][:h_]]) for q,x in enumerate('LR')}; 
+            for x in 'LR': z_=ONS[x].copy(); z_[a:b]&=oo[x]; ONS[x]=z_
+        if o.get('swing'):
+            for x in('armL','armR'): q=6+3*ORDER.index(x); u=C[a:b,q:q+3]; C[a:b,q:q+3]=u.mean(0)+(u-u.mean(0))*o['swing']
+            C[b]=C[a]+D
+        # walk three rounds in a row, lock the feet again, keep the middle one: now the joint of the loop is steady too
+        n_=b-a
+        if not o.get('air'):
+            for q,s_ in enumerate('LR'):
+                bs=42+q*10; seg=C[a:b]; tri=np.concatenate([seg[:,bs:bs+3]+D[bs:bs+3]*k_ for k_ in(-1,0,1)]); R3=np.tile(mat(expv(seg[:,bs+3:bs+6])),(3,1,1)); on3=np.tile(ONS[s_][a:b],3); w_=max(1,int(.05/dt)); g3=lock(tri,R3,on3,dt); C[a:b,bs:bs+3]=g3[n_:2*n_]; C[b,bs:bs+3]=C[a,bs:bs+3]+D[bs:bs+3]
+    nK=max(2,int(round(T*(24 if o.get('go') else o.get('fps',FPS)))))+1; t=np.linspace(a,b,nK); i=np.minimum(t.astype(int),len(C)-2); fr=(t-i)[:,None]; K=C[i]*(1-fr)+C[i+1]*fr
+    if not o.get('loop'): pass
+    lo,hi=K.min(0),K.max(0); sc=np.maximum(hi-lo,1e-5); E=np.round((K-lo)/sc*65535).astype(np.uint16); d=np.diff(E.astype(np.int32),axis=0,prepend=0)&0xffff; dd=d.T.astype('<u2').tobytes(); by=np.frombuffer(dd,np.uint8).reshape(-1,2).T.tobytes()
+    info=dict(n=nK,len=round(T,3),lo=[round(float(x),4) for x in lo],sc=[round(float(x),5) for x in sc],loop=1 if o.get('loop') else 0,adv=round(float(D[2]),4),bal=o.get('bal',0),tall=o.get('tall',.6 if o.get('go') and not o.get('fast') else 0))
+    return info,by,K
+# how each one is made: recording, from, to, settings
+LIST=dict(
+ stand=('77_02',.5,7.6,dict(loop=(4,7),long=1,level=.03,lean=1.5,bal=1)), wait=('40_10',31,40.4,dict(level=.05,lean=1.5,bal=.8,fps=18)), walk=('35_01',.0,3.0,dict(loop=(.9,1.35),level=.02,go=1,even=.85,swing=2.1,lean=2.5)), stroll=('105_10',2,24,dict(loop=(1.0,1.8),level=.02,go=1,even=.8,lean=1)), brisk=('07_12',.0,2.2,dict(loop=(.8,1.15),level=.02,go=1,even=.8,lean=4)), happywalk=('104_11',.3,4.4,dict(loop=(.8,1.4),go=1)), sadwalk=('105_13',2,23,dict(loop=(1.0,1.9),go=1,level=.42,even=.7,lean=7,swing=1.4)), angrywalk=('104_28',.3,7,dict(loop=(.8,1.3),go=1,level=.06,even=.6)), jog=('35_17',.0,1.4,dict(loop=(.6,.85),go=1,fast=1,even=.85,lean=8,hang=0)), backwalk=('111_01',1,8,dict(loop=(.9,1.6),level=.02,go=1,back=1,rock=.35,even=.7,lean=3)),
+ turnaround=('69_16',.1,2.7,dict(bal=.8,lean=1.5)), walkturn=('39_11',.3,7.2,dict(tall=.6)), sitdown=('113_15',.8,3.3,dict(level=.22,cal=(3.0,4.6))), sit=('113_15',3.0,4.6,dict(loop=(.9,1.5),level=.05,lean=2,cal=(3.0,4.6))), standup=('113_15',4.4,6.4,dict(level=.16,cal=(3.0,4.6))), relax=('114_05',5.6,10.6,dict(lean=-4)), squat=('26_09',.2,4.0,dict(bal=1)), bend=('111_17',.2,4.2,dict(bal=1)), carry=('111_36',7.0,12.0,dict(loop=(1.0,1.9),level=.02,go=1,rock=.35,even=.8,lean=-3)), stairs=('111_27',.5,5.2,dict(air=1,rock=.5)),
+ wave=('111_37',.0,2.7,dict(lean=0)), shrug=('111_25',.0,2.4,{}), talk=('19_08',.2,9.5,dict(bal=.9,lean=1)), explain=('18_08',9.0,14.6,dict(bal=1,lean=1)), argue=('18_10',.5,7.5,dict(bal=.7,lean=2)), point=('14_24',.6,4.4,dict(bal=1)), shake=('79_06',.9,4.2,dict(lean=5)), drink=('79_38',.4,4.3,dict(headk=.35)), phone=('79_36',.8,4.1,{}), write=('79_31',.6,4.4,dict(lean=3)), type=('79_85',.7,7.8,dict(lean=4)), drive=('79_76',.8,9.4,dict(lean=1)), stretch=('111_32',.0,5.6,{}), laugh=('79_70',.6,6.1,dict(bal=1)), cry=('79_72',.2,7.6,dict(bal=1)), sad=('79_71',.5,8.6,dict(headk=.62)), scared=('79_73',.5,5.6,dict(bal=1)), joy=('79_69',.7,5.3,dict(bal=.9)))
+if __name__=='__main__':
+    out={}; blob=b''
+    for n,(c,a,b,o) in LIST.items():
+        i,by,K=convert(c,a,b,o); i['at']=len(blob); blob+=by; out[n]=i; print(n,c,i['n'],i['len'],'adv',i['adv'],'root y',K[:,1].min().round(3),K[:,1].max().round(3))
+    z=blob; s='const MOVE_INFO = '+json.dumps(out,separators=(',',':'))+';\nconst MOVE_DATA = "'+base64.b64encode(z).decode()+'";\n'; open(sys.argv[1],'w').write(s); print(len(blob),len(z),len(s))
+</script>
+<script type="text/plain" id="tool-dummy">
+# --- lib.py
+import json,numpy as np
+from numpy.linalg import norm
+def rot(q,v):
+    u=q[...,:3];w=q[...,3:];t=2*np.cross(u,v);return v+w*t+np.cross(u,t)
+class Take:
+    def __init__(s,D,n):
+        s.n=n;a=np.array(D['mv'][n]).reshape(-1,len(D['ids']),7);s.P=a[:,:,:3];s.Q=a[:,:,3:];s.i={k:j for j,k in enumerate(D['ids'])};s.base=np.array(D['base']);s.N=len(a)
+    def p(s,b):return s.P[:,s.i[b]]
+    def at(s,b,off):  # off = offset from bone base in rest pose
+        return s.p(b)+rot(s.Q[:,s.i[b]],np.broadcast_to(np.array(off,float),(s.N,3)))
+    def ax(s,b,v):return rot(s.Q[:,s.i[b]],np.broadcast_to(np.array(v,float),(s.N,3)))
+def ang(a,b):return np.degrees(np.arccos(np.clip((a*b).sum(-1)/norm(a,axis=-1)/norm(b,axis=-1),-1,1)))
+def qang(a,b):return np.degrees(2*np.arccos(np.clip(np.abs((a*b).sum(-1)),0,1)))
+def knee(t,s):return ang(t.p('shin'+s)-t.p('leg'+s),t.p('foot'+s)-t.p('shin'+s))
+def elbow(t,s):return ang(t.p('fore'+s)-t.p('arm'+s),t.p('hand'+s)-t.p('fore'+s))
+def com(t):
+    seg=[(.497,(t.p('hips')+t.p('neck'))/2),(.081,t.at('head',[0,.10,.02]))]
+    for s in'LR':seg+=[(.028,t.p('arm'+s)*.56+t.p('fore'+s)*.44),(.016,t.p('fore'+s)*.57+t.p('hand'+s)*.43),(.006,t.at('hand'+s,[0,-.08,0])),(.10,t.p('leg'+s)*.567+t.p('shin'+s)*.433),(.0465,t.p('shin'+s)*.567+t.p('foot'+s)*.433),(.0145,t.at('foot'+s,[0,-.05,.05]))]
+    return sum(w*p for w,p in seg)/sum(w for w,_ in seg)
+
+# --- sheet.py: the dummy from front, side, back and top
+# dummy of simple shapes from front, side, back, top. python3 sheet.py dump.json out.jpg count move move ...
+import sys,cv2;from lib import *
+L_=(196,120,40);R_=(40,120,225);B_=(150,170,175);H_=(120,190,215)   # BGR: left blue, right orange, body grey
+def parts(t,f):
+    p=lambda b:t.p(b)[f];a=lambda b,o:t.at(b,o)[f];S=[]
+    def cap(x,y,r1,r2,c):S.append(('c',x,y,r1,r2,c))
+    def box(b,c0,h,c):S.append(('b',np.array([a(b,[c0[0]+i*h[0],c0[1]+j*h[1],c0[2]+k*h[2]]) for i in(-1,1) for j in(-1,1) for k in(-1,1)]),c))
+    box('hips',[0,-.03,0],[.15,.085,.095],B_);box('spine',[0,.07,0.01],[.125,.06,.085],B_);box('chest',[0,.12,.012],[.165,.125,.105],B_)
+    cap(p('neck'),p('head'),.052,.05,H_);S.append(('h',a('head',[0,.10,.02]),t.ax('head',[1,0,0])[f],t.ax('head',[0,1,0])[f],t.ax('head',[0,0,1])[f],H_))
+    for s,c in(('L',L_),('R',R_)):
+        cap(p('arm'+s),p('fore'+s),.055,.043,c);cap(p('fore'+s),p('hand'+s),.043,.03,c);box('hand'+s,[0,-.085,0],[.016,.085,.04],c)
+        cap(p('leg'+s),p('shin'+s),.085,.058,c);cap(p('shin'+s),p('foot'+s),.055,.04,c);box('foot'+s,[0,-.05,.02],[.045,.04,.10],c);box('toe'+s,[0,.022,.03],[.045,.02,.04],c)
+    return S
+DIR={'front':([1,0,0],[0,1,0],[0,0,1]),'side':([0,0,-1],[0,1,0],[1,0,0]),'back':([-1,0,0],[0,1,0],[0,0,-1]),'top':([1,0,0],[0,0,-1],[0,1,0])}
+def draw(im,t,f,view,cx,cy,sc,org,yaw):
+    X,Y,Z=[np.array(v,float) for v in DIR[view]];c,s=np.cos(yaw),np.sin(yaw);G=np.array([[c,0,s],[0,1,0],[-s,0,c]]);X,Y,Z=G@X,G@Y,G@Z
+    pr=lambda q:((np.atleast_2d(q)-org)@np.stack([X,-Y],1))*sc+[cx,cy];it=[]
+    th=np.linspace(0,2*np.pi,20)[:-1];ci=np.stack([np.cos(th),np.sin(th)],1)
+    for q in parts(t,f):
+        if q[0]=='c':poly=np.concatenate([pr(q[1])+ci*q[3]*sc,pr(q[2])+ci*q[4]*sc]);d=((q[1]+q[2])/2-org)@Z;extra=None
+        elif q[0]=='b':poly=pr(q[1]);d=(q[1].mean(0)-org)@Z;extra=None
+        else:
+            u=np.linspace(0,np.pi,9);S_=np.array([[np.sin(a)*np.cos(b)*.078,np.cos(a)*.118,np.sin(a)*np.sin(b)*.098] for a in u for b in th]);w=q[1]+S_@np.stack(q[2:5]);poly=pr(w);d=(q[1]-org)@Z;extra=q
+        it.append((d,cv2.convexHull(np.round(poly*8).astype(np.int32)),q[-1],extra))
+    for d,h,col,ex in sorted(it,key=lambda a:a[0]):
+        cv2.fillPoly(im,[h],[int(v) for v in col],cv2.LINE_AA,3);cv2.polylines(im,[h],True,(40,40,40),1,cv2.LINE_AA,3)
+        if ex is not None:   # nose
+            n=pr(np.stack([ex[1]+ex[4]*.09,ex[1]+ex[4]*.135]));F_=(ex[4]@Z)
+            if F_>-.25:cv2.line(im,tuple(int(v) for v in n[0]),tuple(int(v) for v in n[1]),(30,30,200),3,cv2.LINE_AA)
+    return pr
+def sheet(D,n,out,N=10,W=170,H=250,span=None):
+    t=Take(D,n);r=[int(v) for v in np.linspace(span[0]*60 if span else 0,min(t.N-1,span[1]*60 if span else t.N-1),N)];c=com(t);im=np.full((H*4+20,W*N,3),245,np.uint8);f0=t.ax('hips',[0,0,1])[r[0]];yaw=np.arctan2(f0[0],f0[2])
+    for v,(view) in enumerate(['front','side','back','top']):
+        for k,f in enumerate(r):
+            org=np.array([t.p('hips')[f][0],0.0,t.p('hips')[f][2]]);x,y=W*k+W//2,20+H*v+(H-22 if view!='top' else H//2);sc=(H-34)/1.95
+            if view!='top':cv2.line(im,(W*k,y),(W*k+W,y),(190,190,190),1)
+            pr=draw(im,t,f,view,x,y,sc,org,yaw)
+            g=pr(c[f]*[1,0 if view!='top' else 1,1])[0];cv2.circle(im,(int(g[0]),int(g[1])),4,(0,0,220),-1,cv2.LINE_AA)
+            # paths of hands and head just before and after
+            for b,col in(('handL',L_),('handR',R_),('head',(90,90,90))):
+                w=pr(t.p(b)[max(0,f-12):f+13]);cv2.polylines(im,[np.round(w*8).astype(np.int32)],False,(60,160,60),1,cv2.LINE_AA,3)
+            if v==0:cv2.putText(im,'%.2f'%(f/60),(W*k+4,32),0,.4,(90,90,90),1,cv2.LINE_AA)
+    cv2.putText(im,n,(4,14),0,.5,(0,0,160),1,cv2.LINE_AA);cv2.imwrite(out,im,[1,88]);return im
+if __name__=='__main__':
+    D=json.load(open(sys.argv[1]));N=int(sys.argv[3])
+    ims=[sheet(D,n.split('@')[0],'/tmp/x.jpg',N,span=[float(v) for v in n.split('@')[1].split('-')] if '@' in n else None) for n in sys.argv[4:]];cv2.imwrite(sys.argv[2],np.concatenate(ims,0),[1,86])
+
+# --- num.py: numbers for every movement
+import sys;from lib import *
+D=json.load(open(sys.argv[1] if len(sys.argv)>1 else 'dump.json'));F=60
+print('%-10s %4s | kneeL min-max  kneeR   | elbL    elbR    | lean mean rng | hipY rng cm | arm swing cm L R | COM off cm | still%% hands/head/hips | pop: worst joint accel'%('move','sec'))
+J=['hips','spine','chest','neck','head','armL','foreL','handL','armR','foreR','handR','legL','shinL','footL','legR','shinR','footR']
+for n in D['mv']:
+    t=Take(D,n);k=[knee(t,s) for s in'LR'];e=[elbow(t,s) for s in'LR'];up=t.p('neck')-t.p('hips');f=t.ax('hips',[0,0,1]);f[:,1]=0;f/=norm(f,axis=1)[:,None]
+    lean=np.degrees(np.arctan2((up*f).sum(1),up[:,1]));hy=t.p('hips')[:,1]*100
+    sw=[np.ptp(((t.p('hand'+s)-t.p('chest'))*f).sum(1))*100 for s in'LR'];c=com(t);b=[t.at('foot'+s,[0,-.09,.05]) for s in'LR'];mid=(b[0]+b[1])/2
+    ax=b[1]-b[0];ax[:,1]=0;u=np.clip((((c-b[0])*ax).sum(1))/((ax*ax).sum(1)+1e-9),0,1);d=c-(b[0]+u[:,None]*ax);d[:,1]=0;off=norm(d,axis=1)*100
+    sp=lambda x:norm(np.diff(x,axis=0),axis=1)*F*100;still=[int(100*np.mean(sp(x)<1.2)) for x in(t.p('handR'),t.p('head'),t.p('hips'))]
+    worst=(0,'',0)
+    for j in J:
+        q=t.Q[:,t.i[j]];q=q*np.concatenate([[1],np.cumprod(np.where((q[1:]*q[:-1]).sum(1)<0,-1,1))])[:,None];w=2*np.diff(q,axis=0)*F;a=norm(np.diff(w,axis=0),axis=1)*F;m=a.argmax()
+        if a[m]>worst[0]:worst=(a[m],j,(m+1)/F)
+    print('%-10s %4.1f | %3d-%3d  %3d-%3d | %3d-%3d %3d-%3d | %5.1f %4.1f | %4.1f-%4.1f=%4.1f | %3d %3d | med %4.1f max %4.1f | %3d %3d %3d | %5.0f %s @%.2f'%(n,t.N/F,k[0].min(),k[0].max(),k[1].min(),k[1].max(),e[0].min(),e[0].max(),e[1].min(),e[1].max(),lean.mean(),np.ptp(lean),hy.min(),hy.max(),np.ptp(hy),*sw,np.median(off),off.max(),*still,*worst))
+
+# --- speed.py: finds sudden yanks
+# fastest single-frame change of speed of any joint, in m/s per frame: finds yanks the eye would catch
+from lib import *
+D=json.load(open('dump.json'));r=[]
+for n in D['mv']:
+    t=Take(D,n)
+    for b in('hips','chest','head','handL','handR','shinL','shinR','footL','footR','foreL','foreR'):
+        v=np.diff(t.p(b),axis=0)*60;a=norm(np.diff(v,axis=0),axis=1);m=a.argmax();r.append((round(a[m],2),n,b,round((m+1)/60,2)))
+for x in sorted(r,reverse=True)[:22]:print(*x)
+
+# --- floor.py: sliding shoes
+# planted shoes: drift; deepest point under the floor; steps ignored
+from lib import *
+D=json.load(open('dump.json'))
+for n in D['mv']:
+    if n=='stairs':continue
+    t=Take(D,n);w=0;deep=0
+    for s in'LR':
+        ball=t.at('foot'+s,[0,-.09,.128]);heel=t.at('foot'+s,[0,-.09,-.078]);deep=min(deep,ball[:,1].min(),heel[:,1].min())
+        on=(ball[:,1]<.012)&(heel[:,1]<.03);i=0
+        while i<len(on):
+            if on[i]:
+                j=i
+                while j+1<len(on) and on[j+1]:j+=1
+                a=ball[i+3:j-2,[0,2]]
+                if len(a)>6:w=max(w,norm(a.max(0)-a.min(0)))
+                i=j
+            i+=1
+    print('%s drift %.0f mm, deep %.0f mm'%(n,w*1000,deep*1000),end=' | ')
+</script>
+<script type="text/plain" id="tool-dump">
+// --- dumpb.js
+const {chromium}=require('playwright'),fs=require('fs');(async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});const p=await b.newPage({viewport:{width:200,height:200}});p.on('pageerror',e=>console.log('ERR',e.message));
+await p.addInitScript(()=>{window.requestAnimationFrame=()=>0});await p.goto('file:///home/claude/humankit/'+(process.argv[2]||'human-engine.html'));
+const r=await p.evaluate((rc)=>{setCast([{who:rc}]);const F=60,m=ME(),ids=m.bones.map(b=>Object.keys(m.byId).find(k=>m.byId[k]===b)),out={ids,base:m.bones.map(b=>b.base.toArray()),mv:{}};for(const n of NAMES){const S=SHOW[n],N=Math.floor(S.plan.len*F),a=[];for(let i=0;i<=N;i++){const t=Math.min(i/F,S.plan.len-.0005);const now=typeof poseMan==='function'?poseMan(n,t):(()=>{const q=planAt(S.plan,t),E={time:t,eyes:glance(t),...(S[3]?S[3](t):{})};if(E.shrug){[4,8].forEach((i,k)=>q.body.rel[i].multiply(wq.setFromEuler(e_.set(0,0,(k?-1:1)*.26*E.shrug))));[6,10].forEach((i,k)=>q.body.rel[i].multiply(wq.setFromEuler(e_.set(-.75*E.shrug,(k?-1:1)*.7*E.shrug,0))))}wear(m,q.body,E)})();const row=[];m.bones.forEach(b=>row.push(...b.kPos.toArray(),...b.kQuat.toArray()));a.push(...row.map(v=>Math.round(v*1e5)/1e5))}out.mv[n]=a}return out},JSON.parse(process.argv[4]||'{"sex":"male","age":27}'));
+fs.writeFileSync('/home/claude/humankit/rev/'+(process.argv[3]||'dump.json'),JSON.stringify(r));console.log(r.ids.join(),r.ids.length);await b.close()})()
+</script>
+<script type="text/plain" id="tool-check">
+# --- lib.py
+import json,numpy as np
+from numpy.linalg import norm
+def rot(q,v):
+    u=q[...,:3];w=q[...,3:];t=2*np.cross(u,v);return v+w*t+np.cross(u,t)
+class Take:
+    def __init__(s,D,n):
+        s.n=n;a=np.array(D['mv'][n]).reshape(-1,len(D['ids']),7);s.P=a[:,:,:3];s.Q=a[:,:,3:];s.i={k:j for j,k in enumerate(D['ids'])};s.base=np.array(D['base']);s.N=len(a)
+    def p(s,b):return s.P[:,s.i[b]]
+    def at(s,b,off):  # off = offset from bone base in rest pose
+        k=s.base[s.i[b]][1]/0.0899 if b[:4]=='foot' else 1   # shoes grow with the person
+        return s.p(b)+rot(s.Q[:,s.i[b]],np.broadcast_to(np.array(off,float)*k,(s.N,3)))
+    def ax(s,b,v):return rot(s.Q[:,s.i[b]],np.broadcast_to(np.array(v,float),(s.N,3)))
+def ang(a,b):return np.degrees(np.arccos(np.clip((a*b).sum(-1)/norm(a,axis=-1)/norm(b,axis=-1),-1,1)))
+def qang(a,b):return np.degrees(2*np.arccos(np.clip(np.abs((a*b).sum(-1)),0,1)))
+def knee(t,s):return ang(t.p('shin'+s)-t.p('leg'+s),t.p('foot'+s)-t.p('shin'+s))
+def elbow(t,s):return ang(t.p('fore'+s)-t.p('arm'+s),t.p('hand'+s)-t.p('fore'+s))
+def com(t):
+    seg=[(.497,(t.p('hips')+t.p('neck'))/2),(.081,t.at('head',[0,.10,.02]))]
+    for s in'LR':seg+=[(.028,t.p('arm'+s)*.56+t.p('fore'+s)*.44),(.016,t.p('fore'+s)*.57+t.p('hand'+s)*.43),(.006,t.at('hand'+s,[0,-.08,0])),(.10,t.p('leg'+s)*.567+t.p('shin'+s)*.433),(.0465,t.p('shin'+s)*.567+t.p('foot'+s)*.433),(.0145,t.at('foot'+s,[0,-.05,.05]))]
+    return sum(w*p for w,p in seg)/sum(w for w,_ in seg)
+
+# --- neck.py
+# neck and head against the chest: forward/back, side tilt, turn (degrees), and where the head sits over the collar
+import sys;from lib import *
+def inv(q):return q*np.array([-1,-1,-1,1])
+def mul(a,b):
+    av,aw,bv,bw=a[:,:3],a[:,3:],b[:,:3],b[:,3:];return np.concatenate([aw*bv+bw*av+np.cross(av,bv),aw*bw-(av*bv).sum(1,keepdims=True)],1)
+def parts(q):   # rotation -> nod(+forward), tilt(+to his right... sign only), turn
+    v=lambda a:rot(q,np.broadcast_to(np.array(a,float),(len(q),3)));y=v([0,1,0]);tw=2*np.degrees(np.arctan2(q[:,1],q[:,3]));tw=(tw+180)%360-180
+    return np.degrees(np.arctan2(y[:,2],y[:,1])),np.degrees(np.arctan2(y[:,0],y[:,1])),tw
+if __name__=='__main__':
+    D=json.load(open(sys.argv[1]));W=[]
+    print('%-10s| neck on chest: nod  tilt  turn | head on neck: nod tilt turn | head on chest: nod tilt turn | head offset side cm, fwd cm | clav L/R lift'%'move')
+    for n in D['mv']:
+        t=Take(D,n);q=lambda b:t.Q[:,t.i[b]];rel=lambda a,b:mul(inv(q(a)),q(b));c=rel('chest','neck');h=rel('neck','head');H=rel('chest','head')
+        off=rot(inv(q('chest')),t.at('head',[0,.093,0.02])-t.p('neck'))*100;f=lambda x:'%3d..%3d'%(x.min(),x.max())
+        cl=[f(parts(rel('chest','clav'+s))[1]) for s in'LR']
+        print('%-10s| %s | %s | %s | %s %s | %s'%(n,' '.join(map(f,parts(c))),' '.join(map(f,parts(h))),' '.join(map(f,parts(H))),f(off[:,0]),f(off[:,2]),' '.join(cl)))
+        a=parts(H);s=np.abs(a[1])/30+np.abs(a[2])/65+np.maximum(a[0]-10,0)/40+np.maximum(-a[0],0)/35;m=s.argmax();W.append((round(s[m],2),n,round(m/60,2)))
+    W.sort(reverse=True);print(W);json.dump(W,open('worst.json','w'))
+
+# --- check.py
+# ONE TEST for every movement. python3 check.py dump.json   -> PASS, or FAIL with what to look at. Run it after every change.
+import sys;from lib import *;from neck import mul,inv,parts
+D=json.load(open(sys.argv[1] if len(sys.argv)>1 else 'dump.json'));F=60;bad=0;BIG=D['base'][D['ids'].index('hips')][1]/0.965   # a tall person covers more ground in the same time
+STAND='stand lookround stretch wave shake drink phone write shrug talk explain joy laugh sad cry scared point'.split()
+FAST=dict(joy=2.8,laugh=2.2,jog=2.6)                     # quick arms are allowed to change speed faster
+OWNSTEP='startstop turnaround squat sitdown relax wait walkturn argue'.split()      # here a foot really steps or shuffles
+for n in D['mv']:
+    t=Take(D,n);f=[];say=lambda g,m:f.append(g+': '+m)
+    # 1 weight over the feet
+    if n in STAND:
+        b=[t.p('foot'+s) for s in'LR'];c=com(t);ax=b[1]-b[0];ax[:,1]=0;u=np.clip(((c-b[0])*ax).sum(1)/((ax*ax).sum(1)+1e-9),0,1);d=c-(b[0]+u[:,None]*ax);side=t.ax('hips',[1,0,0]);fw=np.stack([-side[:,2],0*side[:,0],side[:,0]],1);a=np.median((d*fw).sum(1))*100
+        if not 2<a<8:say('BALANCE','weight %.1f cm in front of the ankles, want 2 to 8'%a)
+        k=min(np.median(knee(t,s)) for s in'LR')
+        if k>32:say('LEGS','both knees bent, straighter one %d degrees'%k)
+    # 2 no yanks
+    for b in('hips','chest','head','handL','handR','shinL','shinR','footL','footR','foreL','foreR'):
+        v=np.diff(t.p(b),axis=0)*F;a=norm(np.diff(v,axis=0),axis=1);m=a.argmax()
+        if a[m]>FAST.get(n,2.0)*max(1,BIG):say('YANK','%s jumps at %.2f s (%.1f m/s in one picture)'%(b,(m+1)/F,a[m]))
+    # 3 neck: inside human range, and neck and head never fight
+    q=lambda b:t.Q[:,t.i[b]];H=parts(mul(inv(q('chest')),q('head')));N=parts(mul(inv(q('chest')),q('neck')));h=parts(mul(inv(q('neck')),q('head')))
+    for name,x,lo,hi in(('nod',H[0],-38,44),('tilt',H[1],-24,24),('turn',H[2],-68,68)):
+        if x.min()<lo or x.max()>hi:say('NECK','%s goes %d to %d, a real neck %d to %d'%(name,x.min(),x.max(),lo,hi))
+    fight=np.maximum(np.minimum(np.abs(N[1]),np.abs(h[1]))*(N[1]*h[1]<0),np.minimum(np.abs(N[0]),np.abs(h[0]))*(N[0]*h[0]<0))
+    if fight.max()>6:say('NECK','neck and head bend against each other by %d degrees at %.2f s'%(fight.max(),fight.argmax()/F))
+    # 4 floor
+    if n!='stairs':
+        for s in'LR':
+            ball=t.at('foot'+s,[0,-.09,.128]);heel=t.at('foot'+s,[0,-.09,-.078])
+            if min(ball[:,1].min(),heel[:,1].min())<-.006:say('FLOOR','shoe %s goes %d mm under the floor'%(s,-1000*min(ball[:,1].min(),heel[:,1].min())))
+            still=(ball[:,1]<.012*min(1,BIG))&(heel[:,1]<.03*min(1,BIG));v=norm(np.diff(ball[:,[0,2]],axis=0),axis=1);sl=(still[1:]&still[:-1]);r=v*sl;w=np.convolve(r,np.ones(60),'same').max()*1000
+            if w>(90 if n in OWNSTEP else 15)*max(1,BIG) and n!='jog':say('SKATE','shoe %s slides %d mm in a second while flat on the floor'%(s,w))
+    # 5 alive: something always moves
+    sp=norm(np.diff(t.p('head'),axis=0),axis=1)*F*1000;run=np.convolve(sp<1.0,np.ones(30),'valid').max()
+    if run>=30:say('DEAD','the head is frozen for half a second')
+    print('%-10s %s'%(n,'PASS' if not f else 'FAIL  '+' | '.join(f)));bad+=bool(f)
+print('\n%d of %d pass'%(len(D['mv'])-bad,len(D['mv'])))
+</script>
+<script type="text/plain" id="tool-measure">
+# 72 measured bodies -> small rows of numbers. Everything is a DIFFERENCE or RATIO to the man we already built.
+import sys,json,base64,numpy as np
+sys.path.insert(0,'/home/claude/ext/ref/use');D='/home/claude/ext/ref/use/'
+V0=[];F=[];Js={};g=''
+for l in open(D+'base.obj'):
+    p=l.split()
+    if not p:continue
+    if p[0]=='v':V0.append([float(a) for a in p[1:4]])
+    elif p[0]=='g':g=p[1]
+    elif p[0]=='f':
+        i=[int(a.split('/')[0])-1 for a in p[1:]]
+        if g=='body':F+=[[i[0],i[k],i[k+1]] for k in range(1,len(i)-1)]
+        elif g.startswith('joint'):Js.setdefault(g[6:],set()).update(i)
+V0=np.array(V0);F=np.array(F);Js={k:list(v) for k,v in Js.items()};bv=np.unique(F);T_={}
+def tg(n):
+    if n not in T_:
+        d=np.zeros_like(V0)
+        for l in open('t/%s.target'%n):
+            p=l.split()
+            if len(p)==4 and p[0][0]!='#':d[int(p[0])]=[float(a) for a in p[1:]]
+        T_[n]=d
+    return T_[n]
+SEX=['male','female'];AGE=['baby','child','young','old'];LV=['min','average','max'];RACE=['caucasian','african','asian']
+def body(s,a,m,w,race='caucasian'):return V0+tg('%s-%s-%s'%(race,s,a))+tg('universal-%s-%s-%smuscle-%sweight'%(s,a,m,w))
+v=body('male','young','average','average');k=1.80/(np.ptp(v[bv,1]))
+def norm_(v):v=v*k;v=v-[0,v[bv,1].min(),0];return v
+ANG=np.linspace(0,np.pi,7);ROW=np.linspace(-.20,1.02,14);LROW=np.linspace(.10,1,9);LANG=np.linspace(0,2*np.pi,9)[:-1];AROW=np.linspace(.18,.98,4)
+_b=norm_(v);_j={n:_b[i].mean(0) for n,i in Js.items()};_s,_e=_j['l-shoulder'],_j['l-elbow'];_d=(_e-_s)/np.linalg.norm(_e-_s);_q=_b*[1,1,1];_q[:,0]=abs(_q[:,0]);ARMV=((_q-_s)@_d>.015)&(_q[:,0]>_s[0]-.02)&(_q[:,1]>.8);BODYF=~ARMV[F].any(1)
+def segs(v,o,n,mask=None):
+    T=v[F];
+    if mask is not None:T=T[mask]
+    s=(T-o)@n;m=(s.min(1)<0)&(s.max(1)>0);T=T[m];s=s[m];P=[]
+    A=np.zeros((len(T),2,3));c=np.zeros(len(T),int)
+    for a,b in((0,1),(1,2),(2,0)):
+        q=np.where(s[:,a]*s[:,b]<0)[0];t=(s[q,a]/(s[q,a]-s[q,b]))[:,None];pt=T[q,a]+(T[q,b]-T[q,a])*t;ok=c[q]<2;A[q[ok],c[q[ok]]]=pt[ok];c[q]+=1
+    return A[c>=2]
+def ray(S,o,d,e,lim=9):   # farthest hit inside the limit; S segments in plane, d direction, e the other axis of the plane
+    a=(S[:,0]-o)@e;b=(S[:,1]-o)@e;m=a*b<=0;t=a[m]/(a[m]-b[m]+1e-12);r=((S[m,0]-o)@d)*(1-t)+((S[m,1]-o)@d)*t;r=r[(r>.002)&(r<lim)];return r.max() if len(r) else np.nan
+fill=lambda a:np.interp(np.arange(len(a)),np.where(~np.isnan(a))[0],a[~np.isnan(a)]) if np.isnan(a).any() else a
+LM=json.load(open('lm.json'))
+def meas(v):
+    v=norm_(v);j={n:v[i].mean(0) for n,i in Js.items()};o={}
+    hip=j['l-upper-leg'];nk=j['neck'];T=[];cz=[]
+    for u in ROW:
+        y=hip[1]+(nk[1]-hip[1])*u;S=segs(v,np.array([0,y,0]),np.array([0,1.,0]),BODYF);mid=[ray(S,np.array([1e-4,y,j['pelvis'][2]+(nk[2]-j['pelvis'][2])*np.clip(u,0,1)-.01]),np.array([0,0,z_]),np.array([1.,0,0])) for z_ in(1.,-1.)];c0=j['pelvis'][2]+(nk[2]-j['pelvis'][2])*np.clip(u,0,1)-.01
+        c=c0+(np.nan_to_num(mid[0],nan=.05)-np.nan_to_num(mid[1],nan=.05))/2 if u>-.02 else c0;cz.append(c);L=j['l-shoulder'][0]*1.02 if .45<u<.93 else .5 if u<.45 else .5
+        T.append([ray(S,np.array([1e-4,y,c]),np.array([np.sin(a),0,np.cos(a)]),np.array([np.cos(a),0,-np.sin(a)]),lim=L/max(.2,abs(np.sin(a)))) for a in ANG])
+    T=np.array(T)
+    for q in range(7):T[:,q]=fill(T[:,q])
+    o['torso']=T;o['cz']=np.array(cz)-hip[2]
+    H,K,A=hip,j['l-knee'],j['l-ankle'];lg=[]
+    for u in LROW:
+        y=H[1]+(A[1]-H[1])*u;ku=(H[1]-K[1])/(H[1]-A[1]);c=H+(K-H)*(u/ku) if u<ku else K+(A-K)*((u-ku)/(1-ku));S=segs(v,np.array([0,y,0]),np.array([0,1.,0]));S=S[(S[:,:,0]>-.0005).all(1)&(S[:,:,0]<c[0]+.22).all(1)]
+        r=[]
+        for a in LANG:
+            d=np.array([np.sin(a),0,np.cos(a)]);lim=c[0]/max(1e-3,-d[0]) if d[0]<-.1 else .3;x=ray(S,c,d,np.array([np.cos(a),0,-np.sin(a)]),lim=lim+.001);r.append(min(lim,x) if x==x else lim if lim<.3 else np.nan)
+        lg.append(r)
+    lg=np.array(lg)
+    for q in range(8):lg[:,q]=fill(lg[:,q])
+    o['leg']=lg;ar=[]
+    for a,b in(('l-shoulder','l-elbow'),('l-elbow','l-hand')):
+        P,Q=j[a],j[b];n=(Q-P)/np.linalg.norm(Q-P);e=np.cross(n,[0,0,1.]);e/=np.linalg.norm(e);f=np.cross(n,e)
+        for u in AROW:
+            c=P+(Q-P)*u;S=segs(v,c,n);S=S[(np.linalg.norm(S-c,axis=2)<.16).all(1)];rr=[ray(S,c,np.cos(t)*e+np.sin(t)*f,-np.sin(t)*e+np.cos(t)*f,lim=.12) for t in np.linspace(0,2*np.pi,13)[:-1]];ar.append(np.nanmedian(rr))
+    o['arm']=np.array(ar);d=lambda a,b:np.linalg.norm(j[a]-j[b])
+    foot=v[bv];foot=foot[(foot[:,1]<j['l-ankle'][1]*.6)&(foot[:,0]>0)]
+    o['len']=np.array([hip[0],hip[1],K[1],A[1],nk[1]-hip[1],j['l-shoulder'][0],(j['l-shoulder'][1]-hip[1])/(nk[1]-hip[1]),d('l-shoulder','l-elbow'),d('l-elbow','l-hand'),d('l-hand','l-finger-3-4'),np.ptp(foot[:,2]),j['l-eye'][1]-nk[1],j['l-eye'][2]-nk[2],np.ptp(v[bv,1]),nk[2]-j['pelvis'][2],K[0]])
+    e=(j['l-eye']+j['r-eye'])/2;o['head']=v[VID]-e;return o
+b=norm_(v);je=(b[Js['l-eye']].mean(0)+b[Js['r-eye']].mean(0))/2;names=list(LM);P=np.array([LM[n] for n in names]);P=P-[0,1.685,0]   # ours, eye height 0
+B=b[bv]-[0,1.688,.057];VID=np.array([bv[np.linalg.norm(B-p,axis=1).argmin()] for p in P])
+print('nearest mm',{n:round(1000*np.linalg.norm(b[i]-[0,1.688,.057]-p)) for n,i,p in zip(names,VID,P) if np.linalg.norm(b[i]-[0,1.688,.057]-p)>.008})
+R=meas(v);out={}
+def rel(o):
+    c=.012;t=(o['torso']+c)/(R['torso']+c);sr=o['len'][5]/R['len'][5]
+    for q_,u in enumerate(ROW):
+        w=np.clip((u-.60)/.12,0,1)*(1-np.clip((u-.95)/.04,0,1))
+        for a_ in(2,3,4):t[q_,a_]=t[q_,a_]*(1-w)+w*sr
+    m3=np.array([np.median(t[max(0,q_-1):q_+2],0) for q_ in range(len(t))]);t=np.where(abs(t-m3)>.12,m3,t);l=(o['leg']+c)/(R['leg']+c);a=(o['arm']+c*.8)/(R['arm']+c*.8);return np.concatenate([t.ravel(),(o['cz']-R['cz'])*10,l.ravel(),a,o['len']/R['len'],((o['head']-R['head'])*20).ravel()])
+rows=[]
+for s in SEX:
+    for a in AGE:
+        for w in LV:
+            for m in LV:rows.append(rel(meas(body(s,a,m,w))))
+race=[]
+for r in RACE[1:]:
+    for s in SEX:
+        for a in AGE:race.append(rel(meas(body(s,a,'average','average',r)))-rows[SEX.index(s)*36+AGE.index(a)*9+4])
+X=np.array(rows);Y=np.array(race);np.savez('meas.npz',X=X,Y=Y,**{('R_'+q):R[q] for q in R})
+
+lo,hi=np.minimum(X.min(0),0*X.min(0)+X.min(0)),X.max(0);sc=np.maximum(hi-lo,1e-6);q=np.round((X-lo)/sc*65535).astype('<u2');ylo=Y.min(0);ysc=np.maximum(Y.max(0)-ylo,1e-6);qy=np.round((Y-ylo)/ysc*65535).astype('<u2')
+f=lambda a,n=4:[round(float(x),n) for x in np.ravel(a)]
+info=dict(cols=X.shape[1],names=names,pts=f(P,5),row=f(ROW),lrow=f(LROW),arow=f(AROW),cz=f(R['cz'],4),len=f(R['len'],4),lo=f(lo),sc=f(sc,5),ylo=f(ylo),ysc=f(ysc,5))
+pack=lambda a:base64.b64encode(np.frombuffer(np.diff(a.astype(np.int32),axis=0,prepend=0).astype('<u2').tobytes(),np.uint8).reshape(-1,2).T.tobytes()).decode()
+open('bodies.js','w').write('/* Measured from the MakeHuman base mesh and its body types (CC0, free for any use): 2 sexes x 4 ages x 3 weights x 3 muscle levels, and 2 further ancestries. Ratios to our average man. */\nconst BODY_INFO = '+json.dumps(info,separators=(',',':'))+';\nconst BODY_DATA = "'+pack(q)+'", RACE_DATA = "'+pack(qy)+'";\n')
+print(X.shape,np.isnan(X).sum(),X[:,:98].min(),X[:,:98].max(),X[:,112:192].min(),X[:,112:192].max());t=X[:,:98].reshape(2,4,3,3,14,7)
+for s_ in(0,1):
+    for w in range(3):print('mf'[s_],w,'front',t[s_,2,w,1,:,0].round(2).tolist(),'side',t[s_,2,w,1,:,3].round(2).tolist())
+
+</script>
+<script type="text/plain" id="tool-facefit">
+// --- face_fit.js
+const {chromium}=require('playwright');(async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});const p=await b.newPage({viewport:{width:360,height:360}});p.on('pageerror',e=>console.log('ERR',e.message));await p.addInitScript(()=>{window.requestAnimationFrame=()=>0});await p.goto('file:///home/claude/humankit/human-engine.html');
+const [log,img]=await p.evaluate(()=>{let seed=5;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647},g=()=>(rnd()+rnd()+rnd()+rnd()-2)*1.7;const L=[];
+ const pts=(r)=>{const m=mapOf(r),H=m.by('head')[0],o=[0,0,0],P={};for(const n of BODY_INFO.names){const i=PT[n]*3,q=BODY_INFO.pts;H(q[i],q[i+1]+EYE_Y,q[i+2],o);P[n]=o.map(v=>v*m.sc)}return P};
+ const cam=(P,n,s,yaw,D,noise)=>{const c=[0,(P.eyeL[1]+P.lipM[1])/2,0.0],q=P[n],X=q[0]*s,Y=q[1]-c[1],Z=q[2],a=Math.cos(yaw)*X+Math.sin(yaw)*Z,d=-Math.sin(yaw)*X+Math.cos(yaw)*Z,f=2600*D/(D-d);return[500+a*f+g()*noise*2.6,500-Y*f+g()*noise*2.6]};
+ const shape=(r)=>{const P=pts(r);const w=Math.hypot(P.eyeO[0]-P.eyeI[0])+0;const c=P.eyeL,s=1/ (P.eyeI[0]+P.eyeO[0]);return {P,c,s}};
+ const err=(A,B,only)=>{const a=shape(A),b_=shape(B);let S=0,n=0,k=0.0644;for(const q of only){const u=a.P[q],v=b_.P[q];const du=[(u[0])*a.s,(u[1]-a.c[1])*a.s],dv=[(v[0])*b_.s,(v[1]-b_.c[1])*b_.s];S+=((du[0]-dv[0])**2+(du[1]-dv[1])**2);n++}return Math.sqrt(S/n)*64.4};
+ const vis=[...new Set(DOTS.front.map(d=>d[0]))];const recs=[];
+ for(let i=0;i<30;i++){const face={};for(const k of FIT_KEYS)face[k]=+(g()*0.6).toFixed(2);const r={sex:i%2?'female':'male',age:22+i*1.6,face};const P=pts(r),dots=DOTS.front.map(([n,s])=>[n,s,...cam(P,n,s,(rnd()-.5)*0.0+[0,0.12,-0.12][i%3],1.2,1.0)]);const t=performance.now(),f=fitFace({sex:r.sex,age:r.age},[{kind:'front',dots}]);const ms=performance.now()-t;
+  const side=DOTS.side.map(([n,s])=>[n,s,...cam(P,n,s===0?-1:s,Math.PI/2,1.2,1.0)]);const f2=fitFace({sex:r.sex,age:r.age},[{kind:'front',dots},{kind:'side',dots:side}]);
+  const got={sex:r.sex,age:r.age,face:f.face,points:f.points},got2={sex:r.sex,age:r.age,face:f2.face,points:f2.points};
+  const dz=(A,B)=>{const a=shape(A),b_=shape(B);let S=0;for(const q of ['nose','chin','nasion','lipT','fore'])S+=((a.P[q][2]-a.P.eyeO[2])*a.s-(b_.P[q][2]-b_.P.eyeO[2])*b_.s)**2;return Math.sqrt(S/5)*64.4};
+  L.push([err({sex:r.sex,age:r.age},r,vis),err(got,r,vis),dz({sex:r.sex,age:r.age},r),dz(got,r),dz(got2,r),ms]);if(i<5)recs.push([r,got2])}
+ const mean=(k)=>(L.reduce((a,x)=>a+x[k],0)/L.length).toFixed(2);
+ document.body.classList.add('clean');resize();setLevel(0);const c=document.createElement('canvas');c.width=360*5;c.height=720;const x=c.getContext('2d');recs.forEach((q,i)=>q.forEach((r,j)=>{r.hair=r.sex=='female'?'bob':'crop';r.outfit='tshirt';setCast([{who:r}]);setMove('stand',true);VIEWS.face=[0.2,2,0,0,11];st.view='face';seek(2);x.drawImage(glCanvas,i*360,j*360,360,360)}));
+ return [`front shape error mm: average face ${mean(0)} -> matched ${mean(1)}; worst ${Math.max(...L.map(x=>x[1])).toFixed(2)} | depth error mm: average ${mean(2)} front photo ${mean(3)} both photos ${mean(4)} | ms ${mean(5)}`,c.toDataURL('image/jpeg',.92)]});
+console.log(log);require('fs').writeFileSync('rev/fit.jpg',Buffer.from(img.split(',')[1],'base64'));await b.close()})()
+</script>
+<script type="text/plain" id="tool-poke">
+// --- poke.js
+// THE CLOTH CRITIC. Skin (or an under-layer) that lies under cloth at rest is painted magenta. Any magenta pixel, any movement, 8 sides + above = a fault.
+// node poke.js [out.jpg] recipeJSON...      prints pixels per movement and part (260 px high pictures, person about 200 px tall)
+const {chromium}=require('playwright');(async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});const [,,out,...L]=process.argv;const p=await b.newPage({viewport:{width:300,height:300}});p.on('pageerror',e=>console.log('ERR',e.message));p.on('console',m=>{if(m.type()=='error')console.log('CON',m.text().slice(0,500))});await p.addInitScript(()=>{window.requestAnimationFrame=()=>0});await p.goto('file:///home/claude/humankit/human-engine.html');
+let page=[];for(const r of L){const res=await p.evaluate(async(R)=>{
+ const UNDER=[[/^(head|headlow|arms|legs|tee|hand|thumb)/,/^(top|jacket|skirt|trousers)$/],[/^trousers$/,/^(top|jacket)$/],[/^shoe/,/^trousers$/]];
+ setCast([{who:R}]);const m=ME(),S=260;const rt=new THREE.WebGLRenderTarget(S,S,{type:THREE.UnsignedByteType});
+ // rest cover: nearest cloth vertex, looked at along its normal
+ const cell=.02,key=(x,y,z)=>Math.floor(x/cell)+','+Math.floor(y/cell)+','+Math.floor(z/cell);
+ const parts=m.parts,geo=q=>q.surf.children.filter(k=>k.material!==m.hull);
+ const grid=re=>{const G=new Map();parts.filter(q=>re.test(q.id)).forEach(q=>geo(q).forEach(k=>{const P=k.geometry.attributes.position.array,N=k.geometry.attributes.normal.array;for(let i=0;i<P.length;i+=3){const h=key(P[i],P[i+1],P[i+2]);let a=G.get(h);if(!a)G.set(h,a=[]);a.push([P[i],P[i+1],P[i+2],N[i],N[i+1],N[i+2],mainBone(k.geometry.attributes.aBi.array,k.geometry.attributes.aBw.array,i/3)])}}));return G};
+ const mats=[],vs=SKIN_GLSL+'attribute float aCov; varying float vC; void main(){ vC = aCov; vec4 p = modelMatrix*boneAt(aBi, aBw)*vec4(position, 1.0); p.xyz += swing(); gl_Position = projectionMatrix*viewMatrix*p; }';
+ const mk=c=>new THREE.ShaderMaterial({uniforms:{uB:m.uB,uSw:m.uSw,uC:{value:new THREE.Vector3(...c)}},vertexShader:vs,fragmentShader:'uniform vec3 uC; varying float vC; void main(){ gl_FragColor = vec4(vC > 0.999 ? uC : vec3(0.35 + 0.3*uC.g), 1.0); }',side:THREE.DoubleSide,toneMapped:false});
+ const sc=new THREE.Scene(),COL=[[1,0,1],[0,0,1],[1,0,0]];let covered=0;
+ parts.forEach(q=>geo(q).forEach(k=>{const n=k.geometry.attributes.position.count,cov=new Float32Array(n);const u=UNDER.findIndex(e=>e[0].test(q.id));if(u>=0){const G=UNDER[u].g&&UNDER[u].who===m?UNDER[u].g:(UNDER[u].who=m,UNDER[u].g=grid(UNDER[u][1])),P=k.geometry.attributes.position.array;for(let i=0;i<n;i++){const lb=mainBone(k.geometry.attributes.aBi.array,k.geometry.attributes.aBw.array,i),x=P[i*3],y=P[i*3+1],z=P[i*3+2];let bd=9,bs=0;for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)for(let c=-1;c<2;c++){const g=G.get(key(x+a*cell,y+b*cell,z+c*cell));if(g)for(const v of g){const d=(x-v[0])**2+(y-v[1])**2+(z-v[2])**2;if(d<bd&&akin(lb,v[6])){bd=d;bs=(x-v[0])*v[3]+(y-v[1])*v[4]+(z-v[2])*v[5]}}}if(bd<9&&bs<-.0012){cov[i]=1;covered++}}}
+  const g=k.geometry.clone();g.setAttribute('aCov',new THREE.BufferAttribute(cov,1));const o=new THREE.Mesh(g,mk(COL[Math.max(0,u)]));o.frustumCulled=false;o.userData.of=k;sc.add(o)}));
+ const cam=new THREE.PerspectiveCamera(16,1,.5,30),buf=new Uint8Array(S*S*4),tot={},worst=[];const H=m.height;
+ for(const n of NAMES){const P=SHOW[n].plan,K=5;let sum=[0,0,0];for(let i=0;i<K;i++){const t=(i+.5)/K*P.len;poseMan(n,t);m.root.updateMatrixWorld(true);sc.children.forEach(o=>o.visible=o.userData.of.visible!==false);const h=m.byId.hips.kPos,cy=(m.byId.head.kPos.y+.1)/2+.0;for(let a=0;a<9;a++){const A=a/8*Math.PI*2,D=H*4.6;if(a<8)cam.position.set(h.x+Math.sin(A)*D,cy+.25,h.z+Math.cos(A)*D);else cam.position.set(h.x+.3,cy+D*.95,h.z+D*.3);cam.lookAt(h.x,cy,h.z);renderer.setRenderTarget(rt);renderer.setClearColor(0x000000,1);renderer.clear();renderer.render(sc,cam);renderer.readRenderTargetPixels(rt,0,0,S,S,buf);let c=[0,0,0];for(let q=0;q<buf.length;q+=4){const r=buf[q],g=buf[q+1],b=buf[q+2];if(g<60&&(r>200||b>200)){c[r>200&&b>200?0:b>200?1:2]++}}for(let j=0;j<3;j++)sum[j]+=c[j]/(K*9);const w=c[0]+c[1]+c[2];if(w>25)worst.push([w,n,+t.toFixed(2),a,buf.slice()])}}tot[n]=sum.map(v=>+v.toFixed(1))}
+ renderer.setRenderTarget(null);worst.sort((a,b)=>b[0]-a[0]);const seen={},pick=worst.filter(w=>(seen[w[1]]=(seen[w[1]]||0)+1)<2).slice(0,8);const c=document.createElement('canvas');c.width=S*8;c.height=S+16;const x=c.getContext('2d');pick.forEach((w,i)=>{const im=x.createImageData(S,S);for(let y=0;y<S;y++)im.data.set(w[4].subarray((S-1-y)*S*4,(S-y)*S*4),y*S*4);x.putImageData(im,i*S,0);x.fillStyle='#fff';x.font='13px sans-serif';x.fillText(w[1]+' '+w[2]+'s view '+w[3]+': '+w[0]+' px',i*S+6,S+12)});
+ const all=Object.values(tot).reduce((a,v)=>a.map((q,i)=>q+v[i]),[0,0,0]).map(v=>+(v/NAMES.length).toFixed(2));return {all,bad:Object.entries(tot).filter(e=>e[1][0]+e[1][1]+e[1][2]>1.5).sort((a,b)=>b[1].reduce((x,y)=>x+y)-a[1].reduce((x,y)=>x+y)).map(e=>e[0]+' '+e[1].join('/')),img:c.toDataURL('image/jpeg',.9)}},JSON.parse(r));
+ console.log('==',r,'\n   average pixels seen: skin',res.all[0],'trousers through top',res.all[1],'shoe through trousers',res.all[2],'\n   worst:',res.bad.slice(0,12).join(' | ')||'none');page.push(res.img)}
+await p.setViewportSize({width:2080,height:276*L.length});await p.setContent('<body style="margin:0;background:#000">'+page.map(i=>`<img src="${i}" style="display:block">`).join(''));await p.waitForTimeout(300);await p.screenshot({path:out||'rev/poke.png'});await b.close()})()
+</script>
+<script type="text/plain" id="tool-touch">
+// --- touch.js
+// hands and forearms INSIDE the body or the clothes. node touch.js recipe...   -> deepest point in mm, per movement
+const {chromium}=require('playwright');(async()=>{const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});const p=await b.newPage();p.on('pageerror',e=>console.log('ERR',e.message));await p.addInitScript(()=>{window.requestAnimationFrame=()=>0});await p.goto('file:///home/claude/humankit/human-engine.html');
+for(const r of process.argv.slice(2))console.log('==',r,'\n  ',await p.evaluate(R=>{setCast([{who:R}]);const m=ME(),pick=(re,f,step)=>{const o=[];m.parts.filter(q=>re.test(q.id)).forEach(q=>q.surf.children.filter(k=>k.material!==m.hull).forEach(k=>{const a=k.geometry.attributes,P=a.position.array,N=a.normal.array,I=a.aBi.array,W=a.aBw.array,S=a.aSw.array;for(let i=0;i<P.length/3;i++){let d=0;for(let j=1;j<4;j++)if(W[i*4+j]>W[i*4+d])d=j;const id=m.bones[I[i*4+d]].id;if(f(id)&&(o.n=(o.n||0)+1)%step===0)o.push({p:[P[i*3],P[i*3+1],P[i*3+2]],n:[N[i*3],N[i*3+1],N[i*3+2]],I:[...I.subarray(i*4,i*4+4)],W:[...W.subarray(i*4,i*4+4)],id})}}));return o};
+ const body=pick(/^(top|jacket|skirt|trousers|headlow|head)$/,id=>!/^(arm|fore|hand|clav)/.test(id),4),limb=pick(/^(hand|thumb|arms|jacket)/,id=>/^(fore|hand|fing|tips)/.test(id),12),v=new THREE.Vector3(),w=new THREE.Vector3(),q=new THREE.Vector4();
+ const go=(V,nor)=>{let x=0,y=0,z=0,a=0,b=0,c=0;for(let k=0;k<4;k++){const wk=V.W[k];if(!wk)continue;const e=m.uB.value[V.I[k]].elements,[X,Y,Z]=V.p;x+=wk*(e[0]*X+e[4]*Y+e[8]*Z+e[12]);y+=wk*(e[1]*X+e[5]*Y+e[9]*Z+e[13]);z+=wk*(e[2]*X+e[6]*Y+e[10]*Z+e[14]);if(nor){const [A,B,C]=V.n;a+=wk*(e[0]*A+e[4]*B+e[8]*C);b+=wk*(e[1]*A+e[5]*B+e[9]*C);c+=wk*(e[2]*A+e[6]*B+e[10]*C)}}return [x,y,z,a,b,c]};
+ const out=[];let sum=0;for(const n of NAMES){const P=SHOW[n].plan;let mx=0,at=0,who='';const K=14;for(let i=0;i<K;i++){const t=(i+.5)/K*P.len;poseMan(n,t);const g=boxed(.06);for(const V of body){const a=go(V,1);g.add(a[0],a[1],a[2],a)}for(const V of limb){const a=go(V);let bd=.0036,s=0;g.near(a[0],a[1],a[2],u=>{const d=(a[0]-u[0])**2+(a[1]-u[1])**2+(a[2]-u[2])**2;if(d<bd){bd=d;s=(a[0]-u[0])*u[3]+(a[1]-u[1])*u[4]+(a[2]-u[2])*u[5]}});if(-s>mx){mx=-s;at=t;who=V.id}}}sum+=mx;if(mx>.008)out.push([mx,n+' '+(mx*1000).toFixed(0)+'mm '+who+' @'+at.toFixed(1)])}
+ out.sort((a,b)=>b[0]-a[0]);return 'mean of deepest '+(sum/NAMES.length*1000).toFixed(1)+' mm; over 8 mm: '+out.map(o=>o[1]).join(' | ')},JSON.parse(r)));await b.close()})()
+</script>
+<script type="text/plain" id="tool-facenum">
+// --- facenum.js
+// the face in millimetres, as a study would measure it
+const {chromium}=require('playwright');(async()=>{const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});const p=await b.newPage();p.on('pageerror',e=>console.log('ERR',e.message));await p.addInitScript(()=>{window.requestAnimationFrame=()=>0});await p.goto('file:///home/claude/humankit/human-engine.html');console.log(await p.evaluate(()=>{const f=(r)=>{const m=mapOf(r),H=m.by('head')[0],q=BODY_INFO.pts,o=[0,0,0],h=n=>{const i=PT[n]*3;H(q[i],q[i+1]+EYE_Y,q[i+2],o);return o.map(v=>v*m.sc*1000)},d=(a,b)=>Math.abs(h(a)[1]-h(b)[1]),w=n=>h(n)[0]*2;const v={};
+v['face height']=d('nasion','chin');v['nose height']=d('nasion','subn');v['nose width']=w('wing');v['mouth width']=w('corner');v['upper lip h']=d('subn','lipM');v['upper red']=d('lipT','lipM');v['lower red']=d('lipM','lipB');v['eye width']=h('eyeO')[0]-h('eyeI')[0];v['eyes apart']=w('eyeI');v['cheekbones']=w('zyg');v['jaw width']=w('jawA');v['chin-jaw mid w']=w('jawM');v['ear']=d('earT','earB');v['head length']=h('glab')[2]-h('skullB')[2];v['head width']=w('skullS');v['brow above eye']=d('browM','eyeU');v['eye open']=d('eyeU','eyeL');v['neck h']=0;return v};
+const R=[4,8,12,25,75].flatMap(a=>['male','female'].map(s=>({sex:s,age:a}))),V=R.map(f);return '                 '+R.map(r=>(r.sex[0]+r.age).padStart(7)).join('')+'\n'+Object.keys(V[0]).map(k=>k.padEnd(17)+V.map(v=>v[k].toFixed(1).padStart(7)).join('')).join('\n')}));await b.close()})()
+</script>
+<script type="text/plain" id="tool-slice">
+// --- slice.js
+const {chromium}=require('playwright');(async()=>{const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});const p=await b.newPage();p.on('pageerror',e=>console.log('ERR',e.message));await p.addInitScript(()=>{window.requestAnimationFrame=()=>0});await p.goto('file:///home/claude/humankit/human-engine.html');console.log(await p.evaluate(()=>{const out=[];for(const r of [{sex:'male',age:27},{sex:'female',age:27},{sex:'male',age:8},{sex:'female',age:8},{sex:'male',age:4},{sex:'male',age:75}]){r.outfit='tshirt';setCast([{who:r}]);const m=ME(),V=[];m.parts.filter(q=>q.id==='head').forEach(q=>q.surf.children.filter(c=>c.material!==m.hull).forEach(c=>{const a=c.geometry.attributes.position.array;for(let i=0;i<a.length;i+=3)V.push([a[i],a[i+1],a[i+2]])}));
+const y0=m.map.bones.head[1]+0.093*m.fs,L=[];let best=[99];for(let k=9;k<22;k++){const Y=y0-k*.01*m.fs,P=V.filter(v=>Math.abs(v[1]-Y)<.0035).map(v=>[v[0],v[2]]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]);if(P.length<8)continue;const cr=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]),h=A=>{const s=[];for(const q of A){while(s.length>1&&cr(s[s.length-2],s[s.length-1],q)<=0)s.pop();s.push(q)}s.pop();return s},H=[...h(P),...h(P.slice().reverse())];let l=0;H.forEach((a,i)=>{const b=H[(i+1)%H.length];l+=Math.hypot(a[0]-b[0],a[1]-b[1])});const X=Math.max(...P.map(v=>v[0])),z=P.map(v=>v[1]);L.push(`${k}:${(l*100).toFixed(1)}(${(X*1000).toFixed(0)},${(Math.min(...z)*1000).toFixed(0)}..${(Math.max(...z)*1000).toFixed(0)})`);if(l<best[0])best=[l,k]}out.push(r.sex+r.age+' want '+(measured(r)[8]/10).toFixed(1)+' has '+(best[0]*100).toFixed(1)+' at '+best[1]+' | '+L.join(' '))}return out.join('\n')}));await b.close()})()
+</script>
+<script type="text/plain" id="tool-sheets">
+// --- line.js
+// node line.js out.jpg w h view t move recipeJSON...   one tile per person
+const {chromium}=require('playwright');(async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});const [,,out,W,H,V,T,M,...L]=process.argv;const p=await b.newPage({viewport:{width:+W,height:+H}});p.on('pageerror',e=>console.log('ERR',e.message,(e.stack||'').slice(0,500)));p.on('console',m=>{if(m.type()=='error')console.log('CON',m.text().slice(0,1200))});await p.addInitScript(()=>{window.requestAnimationFrame=()=>0});await p.goto('file:///home/claude/humankit/human-engine.html');
+const d=await p.evaluate(([L,V,T,M,W,H])=>{const log=[];document.body.classList.add('clean');resize();setLevel(0);const vs=V.split(',');const c=document.createElement('canvas');c.width=W*L.length;c.height=H*vs.length;const x=c.getContext('2d');L.forEach((r,i)=>{const t0=performance.now();setCast([{who:JSON.parse(r)}]);log.push(Math.round(performance.now()-t0));const q=JSON.parse(r);setMove(q.move||M,true);st.feel=q.feel;st.flash=q.flash;st.blink=q.blink;vs.forEach((v,k)=>{if(v.startsWith('f')&&v!=='front'&&v!=='face'){VIEWS.face=[+v.slice(1),2,0,0,11];v='face'}else if(v[0]==='b'&&v!=='back'&&v!=='bust'){VIEWS.bust=[+v.slice(1),2.9,0,0,15];v='bust'}st.view=v;seek(q.t===undefined?+T:q.t);x.drawImage(glCanvas,i*W,k*H,W,H)})});return [c.toDataURL('image/jpeg',.92),log.join(' ')]},[L,V,T,M,+W,+H]);require('fs').writeFileSync(out,Buffer.from(d[0].split(',')[1],'base64'));console.log('make ms',d[1]);await b.close()})()
+</script>
+<script type="text/plain" id="tool-whole">
+// IS HE STILL IN ONE PIECE? The end of every sleeve, trouser leg and collar must lie round the skin it belongs to. node whole.js recipe...
+const {chromium}=require('playwright');(async()=>{const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});const p=await b.newPage();p.on('pageerror',e=>console.log('ERR',e.message));await p.addInitScript(()=>{window.requestAnimationFrame=()=>0});await p.goto('file:///home/claude/humankit/human-engine.html');let bad=0;
+for(const r of process.argv.slice(2)){const q=await p.evaluate(R=>{setCast([{who:R}]);const m=ME(),get=(re,f)=>{const o=[];m.parts.filter(q=>re.test(q.id)).forEach(q=>q.surf.children.filter(k=>k.material!==m.hull).forEach(k=>{const a=k.geometry.attributes,P=a.position.array,I=a.aBi.array,W=a.aBw.array;for(let i=0;i<P.length/3;i++){let d=0;for(let j=1;j<4;j++)if(W[i*4+j]>W[i*4+d])d=j;if(f(m.bones[I[i*4+d]].id))o.push([P[i*3],P[i*3+1],P[i*3+2],I.subarray(i*4,i*4+4),W.subarray(i*4,i*4+4)])}}));return o};
+const go=V=>{let x=0,y=0,z=0;for(let k=0;k<4;k++){const w=V[4][k];if(!w)continue;const e=m.uB.value[V[3][k]].elements;x+=w*(e[0]*V[0]+e[4]*V[1]+e[8]*V[2]+e[12]);y+=w*(e[1]*V[0]+e[5]*V[1]+e[9]*V[2]+e[13]);z+=w*(e[2]*V[0]+e[6]*V[1]+e[10]*V[2]+e[14])}return [x,y,z]};
+const end=(L,axis,part=.06)=>L.slice().sort((a,b)=>axis*(b[1]-a[1])).slice(0,Math.max(12,L.length*part|0)),J=[];for(const s of 'LR'){const al=id=>/^(arm|fore|hand|fing|tips)/.test(id)&&id.endsWith(s),lg=id=>/^(leg|shin|foot|toe)/.test(id)&&id.endsWith(s);J.push(['sleeve '+s,end(get(/^(top|jacket)$/,al),-1),get(/^(arms|hand|thumb)/,id=>/^(arm|fore|hand)/.test(id)&&id.endsWith(s)),R.outfit==='tshirt'||R.outfit==='dress'?.030:.034]);const t=get(/^trousers$/,lg);if(t.length)J.push(['trouser leg '+s,end(t,-1),get(/^shoe/,lg),.050])}
+J.push(['neck',end(get(/^(top|jacket)$/,id=>/chest|neck|clav/.test(id)),1,.02),get(/^head$/,()=>1),.030]);const out=[];for(const n of NAMES){const P=SHOW[n].plan;for(let i=0;i<6;i++){poseMan(n,(i+.5)/6*P.len);for(const [name,A,B,lim] of J){const g=boxed(.05);B.forEach((v,k)=>{if(k%3===0){const a=go(v);g.add(a[0],a[1],a[2],a)}});let S=0,c=0;A.forEach((v,k)=>{if(k%4)return;const a=go(v);let d=.075**2;g.near(a[0],a[1],a[2],u=>{const e=(a[0]-u[0])**2+(a[1]-u[1])**2+(a[2]-u[2])**2;if(e<d)d=e});S+=Math.sqrt(d);c++});const v=S/c;const o=out.find(o=>o[0]===name)||(out.push([name,0,'',lim]),out[out.length-1]);if(v>o[1]){o[1]=v;o[2]=n}}}}return out.map(o=>[o[0],(o[1]*1000).toFixed(0)+' mm',o[2],o[1]<o[3]*Math.max(1,m.girth[0])?'ok':'LOOSE'])},JSON.parse(r));q.forEach(a=>{if(a[3]!=='ok')bad++});console.log(r,'\n   ',q.map(a=>a.join(' ')).join(' | '))}console.log(bad?bad+' LOOSE':'in one piece');await b.close()})()
+</script>
