@@ -2,7 +2,7 @@
 
 Why: Things looked new, clean and simple. One prompt had to invent all things for six parts.
 
-Read docs/next/CONTEXT.md first, and sections H and N in player-src/human_guide.md. The app already has "Improve one thing" (I.uses, I.shot, I.bothSides, I.morePrompt, I.moreTry in studio/ink.js). Extend it, do not build a second one. Drafts: D1 and A1 in SONNET-PROMPTS.md.
+Read docs/next/CONTEXT.md first, and sections H and N in player-src/human_guide.md. The app already has "Improve one thing" (I.uses, I.shot, I.bothSides, I.morePrompt, I.moreTry in studio/ink.js). Extend it, do not build a second one. Drafts: D1, A1 and A2 in SONNET-PROMPTS.md. How critics work: CONTEXT.md section 6b.
 
 WHY: he wants to SEE the assets before the film, like the old asset stage, but faster and better.
 
@@ -13,5 +13,9 @@ BUILD
 4. CHECKS: right size beside a person, stands on the floor, no part in the air, has a place for the hand if somebody uses it, not more parts than its step allows, not a copy of a thing next to it.
 5. REUSE: search the library first. A good new thing goes into the library with a picture. An improved library thing never changes an old video.
 6. PLACES: 60 or more things when seen longer than 8 s, 35 for 3 to 8 s, in groups with calm areas between. Decoration never where people walk.
+
+7. THE ASSET CRITIC (A2). After building, the app makes one picture: front, back, near at the real camera distance, and beside a person. Sonnet, in a NEW chat, looks at it and says what it thinks the thing is, before it reads the name. Wrong guess = the form is wrong. Then at most 5 corrections: size, form, how it works, edges, signs of use. The app builds it again and shows before and after. At most 2 rounds, then he decides.
+8. ORDER OF DETAIL: form and size first. No scratches on a thing that has the wrong shape. The app does not let signs of use be added before the form is passed.
+9. IN ITS SCENE: at the end one picture of all important things together. Do they belong to the same world, year and level of detail?
 
 DONE WHEN: the five most important things of the bunker opening are built by a real Sonnet, before and after are side by side, and the film time per picture is not more than 15 % slower. Measure it.

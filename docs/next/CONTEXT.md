@@ -83,21 +83,36 @@ Good moments to learn from: ink turning into colour at 0:01, the small bed on th
 
 | Step | Who | For what | Critic question |
 |---|---|---|---|
+| 0 Script check | Sonnet, before the voice | whole script | Can I see it? Is a question open? |
 | 1 Understand | Sonnet | whole film | Is it true? What is the heart? |
 | 2 Scene logic | Sonnet | whole film | Would it look like this in real life? |
 | 3 Journey | Sonnet + app | whole film | Would I stop watching here? |
+| 3b Plan check | app, then Sonnet | red and yellow moments | Clear, active, new, right size, joined? |
 | 4 Staging and acting | Sonnet, app places it | chapter | Does something happen, and do people react? |
 | 5 Machine checks | app | chapter | Does anything float, go through, hide the main thing? |
 | 6 Grey sheet | Sonnet looks | chapter | Do I understand it without words? |
 | 7 Grey film with voice | **Nyenz** | chapter | Does it hold me? |
 | 8 Assets and people | Sonnet, one at a time | film | Is the near thing rich enough? |
+| 8b Asset and character check | Sonnet looks at pictures | one thing or the cast | What is this? Who is this? |
 | 9 Light, colour, ink | app + Sonnet | film | Would I hang this on a wall? |
 | 10 Colour sheet | Sonnet looks | 2 to 3 chapters | Where does my eye go? |
 | 11 Short | the same, own plan | short | Does the first second catch me? |
 
-Rules for this way: small questions; only the rules this job needs; answers are corrections, not whole forms; what is approved is locked; machine first, Sonnet second, Nyenz last; only changed moments are drawn again. Rough guess: 15 to 20 short replies for 10 minutes, plus assets. Measure the real number.
+Rules for this way: small questions; only the rules this job needs; answers are corrections, not whole forms; what is approved is locked; machine first, Sonnet second, Nyenz last; only changed moments are drawn again. Rough guess: 20 to 25 short replies for 10 minutes, plus assets. Measure the real number.
 
 **Limits of Sonnet:** it sees still pictures, not movement. So camera speed, walking and hands are judged by the app and by Nyenz. If Sonnet has no web access, facts are marked "guess".
+
+## 6b. How every critic works
+1. **Maker and critic are two chats.** Who made it defends it. The critic gets a new chat and sees only the result, the words and the goal. It may be another model (the app can already use Gemini to judge pictures); nothing may DEPEND on that.
+2. **Guess first, read later.** It says what it sees before it reads what it should be. This is the most honest test we have.
+3. **Marks with a meaning**, the same everywhere, 0 to 2: clear, active, new, true in size and amount, joined. For things: form, size, use, edges, signs of use. For beauty: eye goes to the main thing, light, depth, colour, face. "Good" without a reason does not count.
+4. **Worst first, few corrections.** At most 8 for a chapter, 5 for a thing. Each names the fault, the place and the smallest change.
+5. **Three ideas** for a weak moment, then choose. The first idea is usually the generic one.
+6. **Before and after, side by side.** The new one must be better in the marks AND not worse anywhere else. If not, the old one stays.
+7. **At most 2 rounds.** Then Nyenz decides. No endless repair loop.
+8. **The machine goes first.** Never ask a language model what can be measured.
+9. **Test the critic too:** give it work with known faults and one good piece. Count what it finds and what it invents.
+10. **Remember:** a fault that comes back in two videos becomes a rule, a check or a better starter thing, and is written into `player-src/human_guide.md`. So the app gets better with every video.
 
 ## 7. Laws for story pictures
 1. Show the VERB, not the noun. "Keeps coming" must move. "Works out" must change a face.

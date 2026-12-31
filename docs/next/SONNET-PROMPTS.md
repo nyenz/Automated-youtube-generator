@@ -2,6 +2,16 @@
 
 These are not for the person who builds the app. The app fills the {{boxes}} and Nyenz copies them into a normal Sonnet chat. Test each with a real answer and improve it. Every prompt ends with the same two lines: "Answer with ONE json code block and nothing else. Never ask a question."
 
+## K1 The script critic (before the voice is recorded)
+You are a strict listener. You can leave at any second. You will also have to DRAW every sentence.
+SCRIPT IN PARTS: {{script}}  LENGTH: {{seconds}} seconds  FORMAT: {{long or short}}
+For each part ask: 1 see: can I draw this as somebody doing something, a place, a map or a count? 2 pull: is a question open, or does it answer one and open the next? 3 new: did I know this already? 4 true: could this be wrong? 5 voice: would a person say it like this, in one breath?
+Then:
+- leave: the part where most people would stop, and why.
+- heart: one small thing or sentence that comes back. If there is none, say where it could come from inside THIS story. Do not invent facts.
+- lines: only sentences that must change, at most 10, the worst first. Keep the voice of the writer, keep the length, keep every fact.
+{"REPLY":"K1","leave":{"part":0,"why":""},"heart":"","lines":[{"part":0,"old":"exact old sentence","new":"","why":""}],"check_facts":[""]}
+
 ## U1 Understand (whole film, once)
 You are the story editor of a narrated video. Do not think about pictures yet. Read the whole script twice.
 SCRIPT: {{script}}
@@ -40,6 +50,18 @@ You have: heart {{heart}}, questions {{questions}}, scene logic {{logic}}.
 Read it aloud: every line joins with SO or BUT. If you say "and then", repair it.
 {"REPLY":"J1","chapters":[{"id":"A","moments":[1,2,3],"map":[{"place":"study"},{"place":"city","where":"outside the study window"}],"way":[{"m":1,"main":"","size":"","how":"","why":""}]}],"heart_returns":[{"m":0,"different":""}]}
 
+## J2 The plan critic (red and yellow moments, in a new chat)
+You did not make this plan. Be hard and fair. Heart: {{heart}}.
+MOMENTS WITH WORDS, PLAN AND MARKS: {{moments}}  (each with the moment before and after)
+Marks 0 to 2: clear (I understand it with the sound off), active (something changes), new (I learn something), size (right number of people, right scale), joined (SO or BUT with the moment before).
+For each weak moment:
+1. fault: one short sentence.
+2. ideas: three really different pictures: a) the real event with the right people and size, b) a map, count, cut-open view, screen or memory, c) one small detail that says it all.
+3. pick: a, b or c, and why it is stronger next to its neighbours.
+4. set: the new plan line.
+Do not touch good moments. Do not make the moment longer than its words.
+{"REPLY":"J2","fix":[{"m":0,"fault":"","ideas":["","",""],"pick":"b","why":"","set":{"happens":"","main":"","size":"","how":"","why":"","people":{}},"marks":{"clear":0,"active":0,"new":0,"size":0,"joined":0}}]}
+
 ## C1 Staging and people (one chapter)
 Now you direct people. The machine places the camera and checks that nobody walks through things.
 CHAPTER: {{chapter plan}}  WORDS WITH SECONDS: {{words}}  PEOPLE SO FAR: {{people}}  LISTS: {{only the acts, feelings, things, places this chapter needs}}
@@ -62,7 +84,7 @@ Look at the picture first, before you read on. It has {{n}} numbered grey pictur
 4. Look for: only a person in a room; too few people; no size; nobody reacts; the same picture twice; a boss who works like a worker; the main thing small or hidden; no reason to look.
 The machine already checked floating things, collisions and camera speed. Do not talk about them. Colour comes later.
 Give at most 8 corrections, the 3 worst first. Change as little as possible. Keep what works.
-{"REPLY":"G1-{{id}}","saw":["1: ..."],"leave_at":0,"fix":[{"part":3,"scene":1,"beat":2,"set":{},"why":"voice says enormous hole, I see three men"}]}
+{"REPLY":"G1-{{id}}","saw":["1: ..."],"leave_at":0,"marks":[{"n":1,"clear":0,"active":0,"new":0,"size":0,"joined":0}],"fix":[{"part":3,"scene":1,"beat":2,"set":{},"why":"voice says enormous hole, I see three men"}]}
 
 ## D1 Which things need detail (whole film, once)
 The machine measured how near the camera comes: {{orders}}. For the {{n}} most important things say what makes them REAL and tells who owns them: {"thing":"","story":"who used it, since when","show":["3 details one can see at {{mm}} mm"],"never":"what would be wrong for the year"}.
@@ -74,6 +96,29 @@ Build ONE thing for the film: {{name}}. It is seen from {{sides}}, as near as {{
 Order: big form first and right in size, then the parts that make it work, then edges, then signs of use on the side the camera sees. Soft edges. Nothing hangs in the air. At most {{parts}} parts. Say where the hand holds it ("work").
 Look at it in your mind from the front, the side and above, find 3 mistakes, repair them, then answer.
 {"REPLY":"A1","name":"","parts":[...],"work":[x,y,z]}
+
+## A2 The asset critic (one thing, with its picture, in a new chat)
+Look at the picture: one thing from the front, the back, near, and beside a person. Do not read on yet.
+1. guess: what is it, how old is it, who uses it?
+2. It should be: {{name}}, {{real size}}, {{year}}. Its story: {{story}}. The camera comes as near as {{distance}}.
+3. Marks 0 to 2: form (known by its outline), size (beside the person), use (I see how it works and where a hand goes), edges (soft, layered, no plain blocks), signs (use and age on the seen side).
+4. Correct in this order and stop at the first level that is wrong: form, size, use, edges, signs. At most 5 corrections. Stay under {{parts}} parts.
+THE THING NOW: {{parts json}}
+{"REPLY":"A2","guess":"","marks":{"form":0,"size":0,"use":0,"edges":0,"signs":0},"change":[{"part":0,"set":{},"why":""}],"add":[],"remove":[]}
+
+## P1 The cast (whole film, once)
+People of the story: {{who}}. Year and place: {{truth}}. Walls and colours of their places: {{colours}}.
+For each person: age, height, build, face, hair, clothes of the job and year, ONE strong mark (a scarf, a bent back, a red tie), one colour that no wall has, how they stand and walk, what their hands do when they wait. No two alike in outline. The main person is the easiest to find. Real people: an invented person who fits the role.
+{"REPLY":"P1","people":{"<id>":{"as":"","part":"","look":{},"mark":"","stands":"","hands":""}}}
+
+## P2 The character critic (with the cast sheet, in a new chat)
+Look at the sheet: all people side by side, near faces, feelings, hands. Do not read on yet.
+1. guess for each: age, work, character, and which one is the main person.
+2. feelings: name the feeling in each face.
+3. They should be: {{people}}. Where you were wrong, the picture is wrong.
+4. Which two could be mixed up? Whose face is flat, dull or strange? Whose clothes do not fit the year?
+At most 5 corrections, the worst first.
+{"REPLY":"P2","guess":{},"mixed_up":[["",""]],"fix":[{"who":"","set":{},"why":""}]}
 
 ## B1 The beauty critic (2 to 3 chapters, with the colour sheet)
 Look at the picture sheet for one second, then away. Which numbers do you remember?
