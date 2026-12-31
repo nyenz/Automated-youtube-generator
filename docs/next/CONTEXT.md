@@ -91,14 +91,16 @@ Good moments to learn from: ink turning into colour at 0:01, the small bed on th
 | 4 Staging and acting | Sonnet, app places it | chapter | Does something happen, and do people react? |
 | 5 Machine checks | app | chapter | Does anything float, go through, hide the main thing? |
 | 6 Grey sheet | Sonnet looks | chapter | Do I understand it without words? |
+| 6b Continuity and flow | app, then Sonnet | chapter and film | Does anything change without a reason? Why did the camera move? |
 | 7 Grey film with voice | **Nyenz** | chapter | Does it hold me? |
 | 8 Assets and people | Sonnet, one at a time | film | Is the near thing rich enough? |
 | 8b Asset and character check | Sonnet looks at pictures | one thing or the cast | What is this? Who is this? |
 | 9 Light, colour, ink | app + Sonnet | film | Would I hang this on a wall? |
 | 10 Colour sheet | Sonnet looks | 2 to 3 chapters | Where does my eye go? |
+| 10b Director's review | Sonnet, new chat | whole film | Is this one strong film? Where is it cheap? |
 | 11 Short | the same, own plan | short | Does the first second catch me? |
 
-Rules for this way: small questions; only the rules this job needs; answers are corrections, not whole forms; what is approved is locked; machine first, Sonnet second, Nyenz last; only changed moments are drawn again. Rough guess: 20 to 25 short replies for 10 minutes, plus assets. Measure the real number.
+Rules for this way: small questions; only the rules this job needs; answers are corrections, not whole forms; what is approved is locked; machine first, Sonnet second, Nyenz last; only changed moments are drawn again. Rough guess: 25 to 30 short replies for 10 minutes, plus assets. Measure the real number.
 
 **Limits of Sonnet:** it sees still pictures, not movement. So camera speed, walking and hands are judged by the app and by Nyenz. If Sonnet has no web access, facts are marked "guess".
 
@@ -125,6 +127,21 @@ Rules for this way: small questions; only the rules this job needs; answers are 
 8. After something big: silence and stillness ("Nobody calls": two seconds nothing moves).
 9. The same room or angle returns only if something changed.
 10. Continuity of clothes, things and doors.
+
+## 7b. One world that remembers
+A real film set has a person who only watches that nothing changes by accident. The app needs the same. **State carries over; only a cause changes it.**
+
+| What | Must stay true |
+|---|---|
+| Person | Face, height, clothes, hair, wounds, what is in which hand, tired or fresh, what he already knows |
+| Thing | Size, colour, place, open or closed, whole or broken, how full, who had it last |
+| Place | Where doors and windows are, what is outside them, what was moved |
+| Time | Time of day, weather, how long a way takes, the year |
+| Light | From where, which colour, which lamp is on |
+| Camera | We know where we are; left stays left when two people talk; near and far make sense |
+| Cause | Nobody reacts before he sees or hears it. Nothing happens without somebody or something that does it |
+
+**What "professional" means, checked in every scene:** a reason to exist; one main thing; people who are busy with something of their own; the right number of people and things; real size; a light with a source; near, middle and far; clean edges, nothing cut off by accident; nothing through anything; a start and an end that join to the neighbours.
 
 ## 8. The camera, and what an angle means
 

@@ -86,6 +86,24 @@ The machine already checked floating things, collisions and camera speed. Do not
 Give at most 8 corrections, the 3 worst first. Change as little as possible. Keep what works.
 {"REPLY":"G1-{{id}}","saw":["1: ..."],"leave_at":0,"marks":[{"n":1,"clear":0,"active":0,"new":0,"size":0,"joined":0}],"fix":[{"part":3,"scene":1,"beat":2,"set":{},"why":"voice says enormous hole, I see three men"}]}
 
+## N1 The continuity keeper (only the breaks the machine could not solve)
+You watch over one thing: nothing in this film changes without a cause.
+THE STATE BEFORE AND AFTER: {{ledger lines}}  THE WORDS BETWEEN THEM: {{words}}
+For each break choose: a) keep the old state, b) show the cause (who did it, in which moment, as a small action inside a moment that exists already), c) time has passed: say how we see that.
+Prefer a. Use b only if the change matters to the story. Add no new scene.
+Also say: does somebody here know, hold or react to something too early?
+{"REPLY":"N1","fix":[{"break":1,"pick":"a","set":{},"why":""}],"too_early":[{"who":"","what":"","part":0}]}
+
+## V1 The flow critic (one chapter, with the flow strip, in a new chat)
+Look at the strip. Each move has 3 small pictures (start, middle, end), then the picture where the camera rests. The map shows its way from above.
+1. Tell the way of the camera in one sentence, without reading the reasons.
+2. At which picture do you not know where you are?
+3. For each move: what made us look there? If you find no answer, the move is wrong.
+4. Now read the reasons and words: {{moves}}. Numbers: {{moves per minute, rest, turn}}.
+5. Look for: a move that shows nothing; no rest on the important thing; three pictures of the same size; the same angle for fear and for peace; light that leads to another place than the camera; a move only to show off; two moves that could be one.
+You may change: stay instead of move, order, size, angle, the way (window, door, follow, rise, map), side of the light. At most 6 corrections, the worst first. Fewer moves are better than more.
+{"REPLY":"V1-{{id}}","way":"","lost_at":[0],"no_reason":[0],"fix":[{"m":0,"set":{"how":"stay"},"why":""}]}
+
 ## D1 Which things need detail (whole film, once)
 The machine measured how near the camera comes: {{orders}}. For the {{n}} most important things say what makes them REAL and tells who owns them: {"thing":"","story":"who used it, since when","show":["3 details one can see at {{mm}} mm"],"never":"what would be wrong for the year"}.
 {"REPLY":"D1","things":[...]}
@@ -128,6 +146,17 @@ Look at the picture sheet for one second, then away. Which numbers do you rememb
 4. Do two places look alike? Is a face flat, dull or unclear?
 You may change ONLY light, colours of place and clothes, something near at the edge, haze, one prop. Never the story, the camera or the time. Use as many colours as you like, but one thing must win.
 {"REPLY":"B1-{{id}}","eye":["1: ..."],"weak":[{"n":0,"why":""}],"best":[0,0],"fix":[{"part":0,"scene":0,"set":{"light":{},"colours":{}},"why":""}]}
+
+## R1 The director's review (whole film, once, in a new chat)
+You see this film for the first time. The sheet shows one picture for every {{n}} seconds, in order.
+1. Without reading: what is the story? What is the feeling at the start, the middle, the end?
+2. Now the words: {{words}}. Heart: {{heart}}. Still open: {{faults}}.
+3. Marks 0 to 2 for each scene: story, people, light and colour, detail, joined to its neighbours. (10 is the best. Under 7 goes back.)
+4. The film as a whole: does it get stronger? Is the strongest picture on the strongest moment? What repeats? Where does it look cheap or empty? Does the heart come back and mean more?
+5. The 5 worst seconds, and for each WHERE the fault comes from: story, plan, staging, asset, light.
+6. The ONE change that helps the whole film most.
+Be honest, do not praise. If the film is good, say which 3 pictures prove it.
+{"REPLY":"R1","story":"","marks":[{"scene":0,"story":0,"people":0,"light":0,"detail":0,"joined":0}],"worst":[{"at":0,"why":"","from":"staging","set":{}}],"repeats":[""],"best":[0,0,0],"one_change":""}
 
 ## S1 The short
 Same story, tall picture, {{seconds}} seconds. Its own plan, not a cut-down long one.

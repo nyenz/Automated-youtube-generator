@@ -11,6 +11,9 @@ BUILD
 4. SHARPNESS: the main thing is crisp, always. Blur is gentle and only behind or in front. Never blur a thing the voice talks about.
 5. AIR: far mountains and halls get paler and cooler in layers. Rooms stay clear. Dust, steam, leaves, birds in small amounts where they belong.
 6. Underground means lamps, no sun. The light follows time of day and place.
+6b. LIGHT TELLS THE STORY. The light plan of the WHOLE film stands in one line of small colour fields, scene by scene: where it is warm, cold, dark, where it opens. It follows the feelings from stage 5. The strongest contrast is kept for the strongest moment. Neighbour scenes differ, but the change has a cause (evening comes, a lamp goes out, we go underground).
+6c. LIGHT AND CAMERA are planned together: the camera stands where the main light comes from the side or from behind, never flat from the front without a reason. While the camera travels, the light in the ROOM does not move.
+6d. LIGHT MUST BE TRUE: each light has a visible or believable source, shadows fall away from it, a lamp lights what stands near it more than what is far, and everybody in one picture has the same light.
 7. MEASURE resting pictures: share of very dark and very bright, colour strength, contrast of the main thing against its surroundings, difference to the scene before. Numbers warn, they never decide alone.
 
 DONE WHEN: 12 resting pictures of the bunker opening before and after stand side by side, his choice of look is stored as the default for NEW videos, old videos keep their look, time per picture is measured.
