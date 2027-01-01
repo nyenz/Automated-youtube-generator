@@ -2,6 +2,8 @@
 import numpy as np, json
 from scipy.signal import butter,sosfilt,sosfiltfilt,fftconvolve,resample_poly
 from scipy.io import wavfile
+import os,sys
+PACK=sys.argv[1] if len(sys.argv)>1 else 'pack'   # folder with voice.wav, words.json, dist.json; mix.wav is written there
 SR=48000;END=86.58;N=int(SR*(END+1));rg=np.random.default_rng(5);M=np.zeros((N,2));LOG=[]
 n=lambda s:int(s*SR);T=lambda s:np.arange(n(s))/SR
 def bp(x,lo,hi,o=2):
@@ -117,7 +119,7 @@ for t in[55.9,57.3,58.6,59.5]:put(t,clang(rg.uniform(500,800),.8),-41,.6,'hammer
 put(59.95,nz(bp(wn(.35),300,1500)*env(.35,[(0,0),(.3,1),(.35,0)])),-30,0);put(60.28,nz(np.sin(2*np.pi*np.cumsum(70+60*np.exp(-T(.35)*20))/SR)*dec(.35,14,.002)+.5*bp(wn(.35),400,2600)*dec(.35,40,.001)),-17,0,'the sign stands','hill')
 for i in range(16):put(61.5+i*.17+rg.random()*.06,clang(rg.uniform(240,620)),-31-4*rg.random(),rg.uniform(-.7,.7),'steel lands' if i==0 else '','hill')
 # ---------- trucks: as loud as they are near ----------
-D=json.load(open('/tmp/g1/dist.json'));tm=np.array([q[0] for q in D])
+D=json.load(open(PACK+'/dist.json'));tm=np.array([q[0] for q in D])
 for k in range(3):
     ds=np.array([q[1+k] if len(q)>1+k else 200 for q in D]);s=86.3-63.5;tt=T(s)+63.5;d=np.interp(tt,tm,ds);g=np.clip(5.5/np.maximum(d,4),0,1)**1.15*(tt<82.5)+np.clip(5.5/np.maximum(d,4),0,1)**1.15*(tt>=82.5)*.45;g=sosfiltfilt(butter(1,3,'low',fs=SR,output='sos'),g)
     dop=1+.05*np.tanh(-np.gradient(d)*SR/8);f=[43,37,48][k]*dop*(1+.03*np.sin(2*np.pi*.4*tt+k));p=np.cumsum(f)/SR;x=np.sin(2*np.pi*p)+.8*np.sin(4*np.pi*p)+.6*(2*((p*2)%1)-1);x=bp(x,45,1100)+.8*nz(bp(wn(s),120,1700))[:len(tt)]*(.55+.45*np.sin(2*np.pi*p));x=nz(x)*g;x*=env(s,[(0,0),(1,1),(s-1.5,1),(s,.4)])
@@ -138,20 +140,20 @@ s=4.3;x=nz(bp(brown(s),26,170)*np.interp(T(s),[0,.25,.6,.9,1.5,1.9,2.6,4.3],[0,.
 def rain(s):t=T(s);return nz(bp(wn(s),1100,9000))*.7+.5*nz(grains(s,lambda u:30+190*u,1800,6000,70))[:n(s)]
 s=3.68;put(82.9,nz(rain(s))*env(s,[(0,0),(.5,.15),(1.6,.6),(2.6,1),(3.68,1)]),-24,0,'rain')
 # ---------- under the voice: give way where he speaks ----------
-sr,v=wavfile.read('/tmp/g1/voice.wav');v=v.astype(float)/32768;W=json.load(open('/tmp/g1/words.json'));L=min(len(v),len(M));M=M[:L];v=v[:L]
+sr,v=wavfile.read(PACK+'/voice.wav');v=v.astype(float)/32768;W=json.load(open(PACK+'/words.json'));L=min(len(v),len(M));M=M[:L];v=v[:L]
 sp=np.zeros(L)
 for w in W:sp[n(w[1]):n(w[2])]=1
 sp=sosfiltfilt(butter(1,4,'low',fs=SR,output='sos'),sp).clip(0,1)
 mid=np.stack([bp(M[:,c],700,4200,1) for c in(0,1)],1);M=M-mid*(.5*sp)[:,None];M*=(1-.16*sp)[:,None]
-wavfile.write('/tmp/g1/fx.wav',SR,(np.clip(M,-1,1)*32767).astype(np.int16))
+wavfile.write(PACK+'/fx.wav',SR,(np.clip(M,-1,1)*32767).astype(np.int16))
 M*=10**(11/20)
 from scipy.ndimage import uniform_filter1d as uf
 lv=np.sqrt(uf((M**2).mean(1),n(.06))+1e-12);th=10**(-19/20);cg=np.where(lv>th,(lv/th)**(-.55),1);M*=uf(cg,n(.03))[:,None]
 mixd=v*.84+M;e=np.maximum(np.abs(mixd).max(1),1e-6);# soft limiter with look-ahead
 from scipy.ndimage import maximum_filter1d,uniform_filter1d
 lim=.89;g=np.minimum(1,lim/maximum_filter1d(e,n(.012)));g=uniform_filter1d(g,n(.008));mixd*=g[:,None];fo=np.ones(L);fo[-n(.6):]=np.linspace(1,0,n(.6))**1.5;mixd*=fo[:,None]
-wavfile.write('/tmp/g1/mix.wav',SR,(np.clip(mixd,-.95,.95)*32767).astype(np.int16))
+wavfile.write(PACK+'/mix.wav',SR,(np.clip(mixd,-.95,.95)*32767).astype(np.int16))
 db=lambda x:20*np.log10(np.sqrt((x**2).mean())+1e-9)
 print('fx peak',round(20*np.log10(np.abs(M).max()),1),'limiter deepest',round(20*np.log10(g.min()),1),'voice',round(db(v),1))
 for a in range(0,86,4):print(a,'voice',round(db(v[n(a):n(a+4)]),1),'fx',round(db(M[n(a):n(a+4)]),1),end=' | ')
-print();print(len(LOG),'sounds');open('/tmp/g1/soundplan.txt','w').write('\n'.join(f'{t:6.2f}  {k}' for t,k in sorted(LOG)))
+print();print(len(LOG),'sounds');open(PACK+'/soundplan.txt','w').write('\n'.join(f'{t:6.2f}  {k}' for t,k in sorted(LOG)))

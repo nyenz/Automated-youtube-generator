@@ -1,4 +1,4 @@
-# Context for every stage (read this completely)
+# Background (read HANDOFF.md first; open only the section you need)
 
 > **Lowest allowed quality:** the grey bunker film. Read `YARDSTICK.md` before building or judging any film.
 
