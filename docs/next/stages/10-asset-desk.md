@@ -14,8 +14,8 @@ BUILD
 5. REUSE: search the library first. A good new thing goes into the library with a picture. An improved library thing never changes an old video.
 6. PLACES: 60 or more things when seen longer than 8 s, 35 for 3 to 8 s, in groups with calm areas between. Decoration never where people walk.
 
-7. THE ASSET CRITIC (A2). After building, the app makes one picture: front, back, near at the real camera distance, and beside a person. Sonnet, in a NEW chat, looks at it and says what it thinks the thing is, before it reads the name. Wrong guess = the form is wrong. Then at most 5 corrections: size, form, how it works, edges, signs of use. The app builds it again and shows before and after. At most 2 rounds, then he decides.
+7. THE ASSET CRITIC (A2). After building, the app makes one picture: front, back, near at the real camera distance, and beside a person. Sonnet, in a NEW chat, looks at it and says what it thinks the thing is, before it reads the name. Wrong guess = the form is wrong. Then at most 5 corrections: size, form, how it works, edges, signs of use. The app builds it again and shows before and after. Go on while it gets better (section 6b, rule 7), then he decides.
 8. ORDER OF DETAIL: form and size first. No scratches on a thing that has the wrong shape. The app does not let signs of use be added before the form is passed.
 9. IN ITS SCENE: at the end one picture of all important things together. Do they belong to the same world, year and level of detail?
 
-DONE WHEN: the five most important things of the bunker opening are built by a real Sonnet, before and after are side by side, and the film time per picture is not more than 15 % slower. Measure it.
+DONE WHEN: the five most important things of the bunker opening are built by a real Sonnet, before and after are side by side, and the film time per picture is measured. Slower is allowed here; stage 16 makes it fast again without losing quality.

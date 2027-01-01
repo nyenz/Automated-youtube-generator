@@ -15,6 +15,6 @@ B) PLAN CRITIC (J2), after Journey, BEFORE staging
 5. Every moment gets five marks from 0 to 2: clear without words, something happens, new, right amount and size, joins to the moment before. The app adds them up and draws one line of the whole film: green, yellow, red.
 6. The app first refuses by machine: no "new", no "why", the same place, size and main thing twice in a row, a word of amount without people or metres, the heart missing at the end.
 7. J2 repairs only the red and yellow moments. For each it writes THREE different ideas (real scene, map or count or cut-open, one small detail), picks one and says why. The first idea is often the generic one.
-8. A repaired moment is marked again. At most 2 rounds. What stays red is shown to Nyenz in plain words. Never hide it.
+8. A repaired moment is marked again. Go on while it gets better (section 6b, rule 7). What stays red is shown to Nyenz in plain words. Never hide it.
 
 DONE WHEN: on the bunker script the plan critic finds at least 8 of the scenes in the table of CONTEXT.md if you feed it the OLD plan (the one with three men and small holes), without having seen that table. Test with a real Sonnet and write the number down. An old project with a recorded voice keeps its script letter for letter.
