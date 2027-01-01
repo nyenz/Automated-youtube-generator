@@ -33,6 +33,7 @@ On 1 January 2027 the strong model made an 86 second piece of the bunker story b
 | Ink has a meaning: plan, memory, fear | |
 | Sound is planned with the picture, with four amounts | |
 | Critics look at every step; he watches the grey film | |
+| Detail of things is planned from the start, never added at the end | |
 
 ## The rule that lets both go on at the same time
 Build three separate layers. A new art style must never force us to build the story part again.
@@ -50,13 +51,14 @@ One step for each chat is best. After each step: test, show him, merge, write in
 | 1 Repairs | Floating things, the download that keeps old sound, the ghost lamp | Each fault is shown before and after, old videos look the same | stage 01 |
 | 2 Film engine in grey | The film pieces go into the player as a second way next to the old one, for NEW videos only. It reads a plan and plays it | The bunker piece, written only as a plan, looks like the approved grey film | YARDSTICK, `yardstick/`, stages 03, 07, 08 |
 | 3 Film moments | About 20 ready moments Sonnet can order with one line: enter a room, hide a thing, a crowd appears, a building breaks, time runs back, a hole grows, a line of trucks, pay and hand over, understand something, a round opening in the ground, rings on a map, fly out of a window | Each plays in a story it was not made for | YARDSTICK |
-| 4 Planning | Understand, scene logic, one map and journey, plan check. Small prompts, one Next button | Sonnet plans the whole bunker film and a second story on another topic | stages 04, 05, 06, 06b |
+| 4 Planning | Understand, scene logic, **the list of things with their must-have parts**, one map and journey, plan check. Small prompts, one Next button | Sonnet plans the whole bunker film and a second story on another topic. No important thing is without its must-have parts | stages 04, 05, 06, 06b, "Real things" below |
 | 5 Grey film page | He watches with his voice, clicks where it is weak, gets a small repair prompt. Hard moments in 2 or 3 versions | He can reach a good grey film without us | stages 02, 03, 08b, 09, 09b |
 | 6 Sound | Times and distance come from the film, makers and amounts stay as they are | See "Sound" below | `yardstick/colour/sound.py`, SOUND-GUIDE part H |
 | 7 Brains | Small critics on his laptop, middle one is the default, he can choose | He picks a brain and it finds planted faults | stage 08c |
-| 8 Colour | Look 1 dresses the approved grey film | The bunker piece in the app looks like the colour film | `yardstick/colour/`, stages 11 to 14 |
-| 9 Shorts and download | Own plan for shorts, only changed parts are drawn again | Measured times before and after | stages 15, 16 |
-| 10 Full test | Two whole stories, one he never saw us build | He says yes | stage 17 |
+| 8 Real things | Starter things, the asset desk, building and the critic, improve again and again | The truck, the digger, the desk and two things of a second story pass the "no" list, and he says they look real | stages 10, 11, "Real things" below |
+| 9 Colour | Look 1 dresses the approved grey film | The bunker piece in the app looks like the colour film | `yardstick/colour/`, stages 12 to 14 |
+| 10 Shorts and download | Own plan for shorts, only changed parts are drawn again | Measured times before and after | stages 15, 16 |
+| 11 Full test | Two whole stories, one he never saw us build | He says yes | stage 17 |
 
 The **look track** (next section) can start at any time after step 2, because it lives in its own layer.
 
@@ -79,11 +81,40 @@ He must always be able to choose how many sounds he gets. "Sometimes I may choos
 - Sounds give way while he speaks. Details 14 to 20 dB under the voice, big events 2 to 6 dB under it.
 - The movement sounds and the film's own sounds must obey the same four choices. Never two systems.
 
+## Real things, never fake ones
+His words: detail must be improved for each thing, "and not only improve, but even during the planning", so that he does not get fake trucks. In the bunker film the truck is a box with wheels. That is a fault, not a style.
+
+Detail is decided at four moments, and a thing cannot skip one:
+
+| When | What happens | Who |
+|---|---|---|
+| 1 Planning (step 4) | **The list of things.** Every thing the story needs, with its role, its real type and year, its real size, what it does, and its **must-have parts** | Sonnet, prompt T1, with research |
+| 2 Grey film (step 5) | The app measures how near the camera comes, how long, and if it is sharp. The detail step is the higher of the two: what the story says or what the camera sees | The app |
+| 3 Building (step 8) | One important thing at a time: form, size, working parts, edges, signs of use. Then the critic looks at a picture of it | Sonnet, prompts A1 and A2 |
+| 4 In the scene (step 8 and 9) | All important things together, at the real camera distance. He sees them and can send any of them back | The app and Nyenz |
+
+**Must-have parts** are the parts without which the thing looks fake. Example, a dump truck of the 1950s: cab with a curved roof, split or single windscreen, doors with handles and a gap around them, mirrors, grille, two lamps with glass, bumper, mudguards over the wheels, tyres with a rim, hub and pattern, a frame under it, fuel tank, steps, a tipping body with ribs and a tail gate, exhaust, number plate, mud low down.
+
+**The app says no by itself** (it does not ask a brain) when:
+- a must-have part is missing. The thing cannot be marked Good
+- an important thing is only a few plain boxes or balls. There is a lowest number of parts for each detail step, not only a highest
+- a large plain area without any part, edge, seam or wear faces the camera when it is near
+- a thing that should work cannot: wheels that do not touch the ground or turn, a door without hinge side, nothing for the hand to hold
+- the camera comes nearer than the thing was built for. Then it goes back to building, or the camera keeps away
+
+**Improving never stops at the first try.** Each round shows before and after. A round counts only if it is better and nothing got worse. He can press Improve on any thing at any time, or tick several.
+
+**The best version is kept** in the library with its detail step, so the next film starts from a good truck and not from zero. Variations (colour, load, age) come from it. Old videos keep their own version.
+
+**Starter things:** Sonnet is weak at building complicated things from nothing. So the strong model first builds the common ones very well (truck, car, digger, desk, lamp, phone, door, house, tree and so on) and Sonnet changes them to fit the story. He sees the list and the first three before the rest is made.
+
+Far and blurred things stay simple on purpose. Detail everywhere makes the picture restless and slow.
+
 ## The look: what he is not happy with yet
 His words: the doubts about the light are "due to the style and the detailing of assets", and "the level of detail concentration on some assets based on how the camera is moving".
 
 Ideas to work from. Show him 2 or 3 finished pictures side by side, he picks. Never sliders.
-- **Detail follows the camera.** The plan already knows for every thing how near the camera comes, for how long, and if it is in focus. Turn that into a detail step for each thing (stage 10, point 1). The letter, the desk, hands, faces, Randy's truck and the loader are top; far hills are simple shapes.
+- **Detail follows the camera.** The plan already knows for every thing how near the camera comes, for how long, and if it is in focus. Turn that into a detail step for each thing (see Real things). The letter, the desk, hands, faces, Randy's truck and the loader are top; far hills are simple shapes.
 - **Things that are too simple now:** truck cabs are plain boxes, stones are balls, the loader and diggers are blocks, houses have no life, the lawn is empty for long moments, steps of the pit look like planks, the concrete wall is flat.
 - **Top things need:** soft edges, real parts (door handles, mirrors, bolts, glass with a reflection, tyre pattern), signs of use, and something small that tells who uses it.
 - **Light:** one clear direction, a shaped light on faces, warm light bouncing from the ground, brighter main person, darker and simpler surroundings.
@@ -113,7 +144,7 @@ A new chat starts empty. All of this was tested from a clean copy of the repo on
 - **The player:** `cd player-src && python3 mks.py` builds exactly the live player. Copy it to `styles/living-ink/player.html`, raise the version in `index.html` and `sw.js`.
 - **The colour film:** the first lines of `docs/next/yardstick/colour/build.sh` say how. It takes the people out of the player by itself.
 - **The grey film:** `docs/next/yardstick/build.sh`.
-- **His voice and the word times** are not in the public repo. They are in `living-ink-pack.zip`, which he can attach. Needed for step 2, 6 and 8.
+- **His voice and the word times** are not in the public repo. They are in `living-ink-pack.zip`, which he can attach. Needed for step 2, 6 and 9.
 - Drawing without a graphics card: about 1 picture a second at 1280 x 720 in colour, 3 to 4 in grey.
 - Pull request: `gh api repos/nyenz/Automated-youtube-generator/pulls -f title=... -f head=BRANCH -f base=main -f body=... --jq .number`, then `gh api -X PUT repos/nyenz/Automated-youtube-generator/pulls/N/merge -f merge_method=squash`.
 

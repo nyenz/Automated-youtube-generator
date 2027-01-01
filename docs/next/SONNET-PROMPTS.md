@@ -39,6 +39,20 @@ Example. Words: "The shelter has to hold more than a thousand people, so the hol
 {"m":9,"happens":"diggers and forty men eat a giant pit into the hill, dust rises over the roofs","people":{"workers":40,"townspeople":12,"you":1},"size":"pit 120 m wide, 20 m deep","who_works":"crew with machines; you stand at the edge with the plan","reacts":"townspeople stop in the road and stare; one child points","kind":"now","new":"this is far too big for a hotel wing"}
 {"REPLY":"L1","moments":[...all...]}
 
+## T1 The list of things (whole film, once, before the journey)
+You are the props master of a film. A lazy list gives fake things: a truck that is a box with wheels. Look up how each important thing was really built.
+MOMENTS WITH WORDS AND WHAT HAPPENS: {{logic}}. Year and place: {{truth}}. Things the library already has: {{library}}.
+List every thing the pictures need. For each:
+- role: star (the story is about it or somebody uses it), helper (near the action), background.
+- type: the real kind, year and country. "1950s American dump truck, 6 wheels", never only "truck".
+- size: length, width, height in metres.
+- does: what moves, opens, holds, pours, breaks.
+- must: for a star 10 to 18 parts, for a helper 5 to 9, for background 0 to 3. Only parts without which it looks fake, big parts first. Each with where it is and its size.
+- used: two signs of age or use that fit its story.
+- from: the library thing to start from, or "new".
+Example: {"id":"truck_randy","role":"star","type":"1950s American dump truck, 6 wheels","size":[7.2,2.4,2.7],"does":"drives, body tips, springs sink under the load","must":["cab with curved roof, front","split windscreen with frame","doors with handle and gap","2 mirrors on arms","grille with upright bars","2 round lamps with glass","bumper","mudguards over the front wheels","6 tyres with rim, hub and pattern","frame under the body","fuel tank, left","tipping body with ribs","tail gate with hinges","exhaust pipe"],"used":["mud up to the door","dented bumper"],"from":"new"}
+{"REPLY":"T1","things":[...]}
+
 ## J1 The journey (whole film, once)
 You plan ONE flowing camera journey. You do not write camera numbers.
 You have: heart {{heart}}, questions {{questions}}, scene logic {{logic}}.
@@ -120,13 +134,13 @@ Questions the app can ask: How many people? [0|1|2|3 to 5|6 to 20|more|not sure]
 Ask each important question twice in other words. Different answers count as "not sure".
 
 ## D1 Which things need detail (whole film, once)
-The machine measured how near the camera comes: {{orders}}. For the {{n}} most important things say what makes them REAL and tells who owns them: {"thing":"","story":"who used it, since when","show":["3 details one can see at {{mm}} mm"],"never":"what would be wrong for the year"}.
+The machine measured how near the camera comes: {{orders}}. For the {{n}} most important things say what makes them REAL and tells who owns them: {"thing":"","story":"who used it, since when","must":["the must-have parts from T1, now with their size in mm where the camera comes near"],"show":["3 details one can see at {{mm}} mm"],"never":"what would be wrong for the year"}.
 {"REPLY":"D1","things":[...]}
 
 ## A1 Build one thing
 Build ONE thing for the film: {{name}}. It is seen from {{sides}}, as near as {{distance}}, smallest detail {{mm}} mm. Its story: {{story}}. Real size: {{size}}. A person uses it like this: {{use}}.
 {{shape words: box, rod, ball, disk, tube, turned, plate, round, repeat, ring, mat, colour, finish}}
-Order: big form first and right in size, then the parts that make it work, then edges, then signs of use on the side the camera sees. Soft edges. Nothing hangs in the air. At most {{parts}} parts. Say where the hand holds it ("work").
+Order: big form first and right in size, then the parts that make it work, then edges, then signs of use on the side the camera sees. Soft edges. Nothing hangs in the air. MUST HAVE, all of them: {{must}}. At least {{parts_min}} and at most {{parts}} parts. A plain box or ball is never the finished form of something important. Say where the hand holds it ("work").
 Look at it in your mind from the front, the side and above, find 3 mistakes, repair them, then answer.
 {"REPLY":"A1","name":"","parts":[...],"work":[x,y,z]}
 
@@ -134,10 +148,11 @@ Look at it in your mind from the front, the side and above, find 3 mistakes, rep
 Look at the picture: one thing from the front, the back, near, and beside a person. Do not read on yet.
 1. guess: what is it, how old is it, who uses it?
 2. It should be: {{name}}, {{real size}}, {{year}}. Its story: {{story}}. The camera comes as near as {{distance}}.
+2b. MUST HAVE: {{must}}. Name each one you can NOT see in the picture. One missing = it does not pass.
 3. Marks 0 to 2: form (known by its outline), size (beside the person), use (I see how it works and where a hand goes), edges (soft, layered, no plain blocks), signs (use and age on the seen side).
 4. Correct in this order and stop at the first level that is wrong: form, size, use, edges, signs. At most 5 corrections. Stay under {{parts}} parts.
 THE THING NOW: {{parts json}}
-{"REPLY":"A2","guess":"","marks":{"form":0,"size":0,"use":0,"edges":0,"signs":0},"change":[{"part":0,"set":{},"why":""}],"add":[],"remove":[]}
+{"REPLY":"A2","guess":"","missing":[],"marks":{"form":0,"size":0,"use":0,"edges":0,"signs":0},"change":[{"part":0,"set":{},"why":""}],"add":[],"remove":[]}
 
 ## P1 The cast (whole film, once)
 People of the story: {{who}}. Year and place: {{truth}}. Walls and colours of their places: {{colours}}.

@@ -1,5 +1,7 @@
 # Progress of the new way (newest first)
 
+**1 Jan 2027, papers: real things.** Nyenz asked that detail is planned from the start and improved for each thing, so no fake trucks. It was a real gap: must-have parts were nowhere, and stage 10 was missing in the order of work. Added: section "Real things, never fake ones", prompt T1, harder A1, A2 and D1, a new step 8. There are now 11 steps. App unchanged. **Finished steps: none. Next: step 1, Repairs.**
+
 **1 Jan 2027, approved, handoff written.** Nyenz approves story, camera, movement and sound planning of the bunker film for the app. Art style, light and detail of things stay open; he will improve them. `HANDOFF.md` is now the first paper to read. Rebuilding people, film and player from a clean copy of the repo was tested. App unchanged. **Finished steps: none. Next: step 1, Repairs.**
 
 **1 Jan 2027, the colour film.** Same story and camera with the real Living Ink people, palettes, ink with a meaning, and 60 sounds from the timeline. Code in `yardstick/colour/`. App unchanged. Next: his verdict, then into the app.
