@@ -1,0 +1,7 @@
+import * as T from 'three';import{geo}from'./world.js';import{painted}from'./look3d.js';
+const M=painted(new T.MeshStandardMaterial({vertexColors:true,roughness:.75}),.7);
+/* round outlines, not corners */const sp=p=>new T.SplineCurve(p.map(q=>new T.Vector2(...q))).getPoints(44).map(q=>[Math.max(0,q.x),q.y]);
+export const hat=(k,c)=>{const L={fedora:[{lathe:[[.168,.004],[.170,.010],[.150,.006],[.112,.008],[.1085,.020],[.1065,.060],[.100,.098],[.082,.116],[.045,.106],[0,.092]],at:[0,-.012,0],col:c,n:36},{lathe:[[.1105,.010],[.1095,.036]],at:[0,-.010,0],col:'#1d1a22',n:36}],
+ hard:[{lathe:[[.128,-.012],[.126,-.004],[.114,.002],[.111,.04],[.095,.074],[.06,.098],[0,.108]],at:[0,0,-.004],col:c,n:36},{ball:[0,.058,-.006],r:[.012,.052,.108],col:c,n:20},{ball:[0,-.006,.108],r:[.062,.006,.042],col:c,n:16}],
+ cap:[{lathe:[[.104,-.014],[.106,.03],[.134,.060],[.137,.070],[.115,.086],[0,.096]],at:[0,0,-.004],col:c,n:36},{lathe:[[.1055,-.014],[.1085,.024]],at:[0,0,-.004],col:'#14151c',n:36},{ball:[0,-.010,.108],r:[.072,.006,.046],col:'#14151c',n:16},{ball:[0,.042,.112],r:[.014,.017,.007],col:'#e0b84a',n:10}],
+ flat:[{lathe:[[.112,-.004],[.122,.02],[.118,.05],[.08,.074],[0,.080]],at:[0,-.004,-.002],col:c,n:30},{ball:[0,.002,.108],r:[.062,.007,.036],col:c,n:14}]}[k];L.forEach(q=>{if(q.lathe&&q.lathe.length>3)q.lathe=sp(q.lathe);});const m=new T.Mesh(geo(L),M);m.castShadow=m.receiveShadow=true;m.scale.set(1.03,1.06,1.12);return m;};

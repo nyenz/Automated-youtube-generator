@@ -1,0 +1,60 @@
+  0.00  quiet room
+  0.15  ink becomes colour
+  0.35  clock
+  0.50  hands on paper
+  2.93  door handle
+  3.05  door opens
+  3.75  her steps
+  3.78  papers over the letter
+  4.50  cups
+  5.95  chair
+  6.35  his steps
+  6.90  out of the window
+  7.00  night insects
+  7.90  five hundred voices
+  9.02  the bomb falls
+  9.75  they see it
+ 12.42  flash, blow, ring, falling stone
+ 14.77  time runs back
+ 15.96  whole again
+ 16.00  high wind
+ 16.75  target rings
+ 20.00  the train
+ 23.70  whistle far away
+ 25.00  breeze
+ 25.60  birds
+ 29.50  fountain
+ 30.50  guests
+ 33.34  the swing
+ 33.63  the ball
+ 34.00  he comes
+ 35.55  the plan opens
+ 36.95  the ground opens
+ 37.50  warm rooms below
+ 38.65  it closes
+ 38.90  down to the table
+ 41.95  beds, one by one
+ 44.35  no bed for them
+ 46.35  the plan is folded
+ 47.60  his arm
+ 48.00  diggers
+ 49.48  the bucket hits the earth
+ 49.60  earth falls
+ 50.20  the hole grows
+ 51.00  more than a thousand
+ 55.30  the town talks
+ 55.90  hammers far away
+ 60.28  the sign stands
+ 61.54  steel lands
+ 63.50  trucks
+ 63.95  the gate
+ 68.20  air brakes
+ 70.00  the loader lifts
+ 73.48  the stones
+ 74.15  the policeman
+ 74.15  the springs groan
+ 75.02  the fine is torn off
+ 77.00  the drums turn
+ 77.50  concrete
+ 82.20  thunder far away
+ 82.90  rain
