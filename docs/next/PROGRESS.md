@@ -1,5 +1,7 @@
 # Progress of the new way (newest first)
 
+**1 Jan 2027, papers, third update.** Movement critic (08b, M1), choosing and connecting the brains of Nyenz Automation Agent (08c, Q1, CONTEXT 6c; default: middle laptop brain). New order of values from Nyenz: quality first, speed after. Critics go on while it gets better. App unchanged.
+
 **1 Jan 2027, papers, second update.** Continuity ledger and flow critic (new stage 09b, N1, V1), light plan for the whole film (stage 12), director's review (stage 14, R1), CONTEXT 7b. App unchanged.
 
 **1 Jan 2027, papers.** Added after a question of Nyenz: script critic (K1), plan critic (J2), asset critic (A2), cast and character critic (P1, P2), one method for all critics (CONTEXT 6b), new stage 06b. Stage 11 pointed to the wrong prompt: repaired. App unchanged.

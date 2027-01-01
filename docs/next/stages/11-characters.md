@@ -12,7 +12,7 @@ BUILD
 5. CONTINUITY: same clothes and things in the hand from scene to scene; if they change, there is a reason.
 6. Real people of history: an invented person who fits the role. Never copy a real face.
 
-7. THE CHARACTER CRITIC (P2) looks at the cast sheet in a new chat: who is who, who is the main person, how old, what work, what feeling? Wrong guesses are repaired, at most 5 corrections, 2 rounds.
+7. THE CHARACTER CRITIC (P2) looks at the cast sheet in a new chat: who is who, who is the main person, how old, what work, what feeling? Wrong guesses are repaired, at most 5 corrections at a time; go on while it gets better.
 8. ACTIONS too: each important action as a row of 6 pictures. "What is he doing?" If the critic cannot say it, the action is not clear.
 
 DONE WHEN: the cast sheet of the bunker is sent to Nyenz, nobody is mixed up, faces are sharp at 1920 x 1080, and the time per picture is measured before and after.

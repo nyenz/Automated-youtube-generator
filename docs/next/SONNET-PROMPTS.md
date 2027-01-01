@@ -104,6 +104,21 @@ Look at the strip. Each move has 3 small pictures (start, middle, end), then the
 You may change: stay instead of move, order, size, angle, the way (window, door, follow, rise, map), side of the light. At most 6 corrections, the worst first. Fewer moves are better than more.
 {"REPLY":"V1-{{id}}","way":"","lost_at":[0],"no_reason":[0],"fix":[{"m":0,"set":{"how":"stay"},"why":""}]}
 
+## M1 The movement critic (one action, with the strip or a short film)
+You see ONE action in 12 pictures, in order: above from the camera, below from the side. Do not read on yet.
+1. What is he doing? One sentence.
+2. Which picture looks the strangest for a real body, and why? (Or "none".)
+3. How heavy is the thing? How does he feel?
+4. It should be: {{action}}, thing: {{thing, weight}}, feeling: {{feeling}}. Where does it not fit?
+5. What would a real person do before, during and after this (look, lean, shift the feet, breathe out)? Name at most 2 things that are missing.
+The machine already measured collisions and joints. Talk only about what looks unnatural or unclear.
+{"REPLY":"M1","does":"","strange":{"n":0,"why":""},"weight":"","feels":"","missing":["",""],"fix":[{"who":"","at":0,"set":{},"why":""}]}
+
+## Q1 Small questions for the laptop brain (one picture, one question at a time)
+System: You look at one picture. Answer with one of the given answers only. If you cannot see it, answer "not sure".
+Questions the app can ask: How many people? [0|1|2|3 to 5|6 to 20|more|not sure] / Is a face clear to see? [yes|no|not sure] / What is the person doing? [stand|sit|walk|carry|dig|write|talk|lie|other|not sure] / Does something float in the air? [yes|no|not sure] / What is the biggest thing? [{{four names}}|not sure] / Is it inside or outside? / Day or night? / Is anything in front of the main thing?
+Ask each important question twice in other words. Different answers count as "not sure".
+
 ## D1 Which things need detail (whole film, once)
 The machine measured how near the camera comes: {{orders}}. For the {{n}} most important things say what makes them REAL and tells who owns them: {"thing":"","story":"who used it, since when","show":["3 details one can see at {{mm}} mm"],"never":"what would be wrong for the year"}.
 {"REPLY":"D1","things":[...]}

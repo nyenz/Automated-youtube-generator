@@ -12,7 +12,7 @@ Nyenz is a beginner who builds with AI. Simple English, short answers. You do al
 - No outside service the app depends on. Free code is copied into the app.
 - Failures are shown, never hidden. Say honestly what you did not test.
 - Ask before you add something he did not ask for.
-- Highest quality AND well optimised. Quality first, then measure the time.
+- **Quality comes first.** Said on 1 Jan 2027: "Before you work on efficiency, I want the highest quality possible." First make it as good as it can be, show him, and only then make it faster, with the SAME picture. Never lower detail, picture size, checks or rounds to save time or replies without asking him.
 - Colours and looks: show 2 or 3 finished ones, he picks.
 - No browser default styles, no underlined words, no pop-up cut off.
 - Research how the real thing works first, then build it with logic. No guesses.
@@ -90,6 +90,7 @@ Good moments to learn from: ink turning into colour at 0:01, the small bed on th
 | 3b Plan check | app, then Sonnet | red and yellow moments | Clear, active, new, right size, joined? |
 | 4 Staging and acting | Sonnet, app places it | chapter | Does something happen, and do people react? |
 | 5 Machine checks | app | chapter | Does anything float, go through, hide the main thing? |
+| 5b Movement check | app, then a brain | every action | Is this body natural? Does anything slide, bend wrongly, go through? |
 | 6 Grey sheet | Sonnet looks | chapter | Do I understand it without words? |
 | 6b Continuity and flow | app, then Sonnet | chapter and film | Does anything change without a reason? Why did the camera move? |
 | 7 Grey film with voice | **Nyenz** | chapter | Does it hold me? |
@@ -111,10 +112,25 @@ Rules for this way: small questions; only the rules this job needs; answers are 
 4. **Worst first, few corrections.** At most 8 for a chapter, 5 for a thing. Each names the fault, the place and the smallest change.
 5. **Three ideas** for a weak moment, then choose. The first idea is usually the generic one.
 6. **Before and after, side by side.** The new one must be better in the marks AND not worse anywhere else. If not, the old one stays.
-7. **At most 2 rounds.** Then Nyenz decides. No endless repair loop.
+7. **Go on while it really gets better.** A round counts only if the marks rise and no new fault appears. Stop when a round brings nothing, or after 4 rounds; then Nyenz sees the best version and what is still weak, and decides. So no endless loop, but also no stopping too early.
 8. **The machine goes first.** Never ask a language model what can be measured.
 9. **Test the critic too:** give it work with known faults and one good piece. Count what it finds and what it invents.
 10. **Remember:** a fault that comes back in two videos becomes a rule, a check or a better starter thing, and is written into `player-src/human_guide.md`. So the app gets better with every video.
+
+## 6c. Which brain does what
+Nyenz chooses the brain. **Default: the middle brain on his laptop (Qwen 3.5 2B), which he already has** through his Nyenz Automation Agent. He can also download the smartest one (4B) or use Gemini, Gemma or Sonnet.
+
+| Job | Best done by |
+|---|---|
+| Positions, touching, bending, speed, memory | The app itself. Never a brain |
+| Small questions about one picture | Laptop brain (middle is the default) |
+| Is this movement natural? | Gemini (can take a short film), smartest laptop brain, or Sonnet |
+| Picture sheets, things, faces | Gemini, Gemma or Sonnet |
+| Story, plan, repairs, building things, beauty, whole film | Sonnet or stronger |
+
+Small brains are helpers that find faults. They do not write the plan: that would lower the quality. An exam with known answers shows what each brain can really do on his laptop (stage 08c). Without any brain the app works by copy and paste as before.
+
+His laptop: Intel i7-1165G7, 16 GB memory, Intel Iris Xe graphics that share the memory. So never draw the video and run a brain at the same time.
 
 ## 7. Laws for story pictures
 1. Show the VERB, not the noun. "Keeps coming" must move. "Works out" must change a face.
