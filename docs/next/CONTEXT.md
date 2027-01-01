@@ -1,5 +1,7 @@
 # Context for every stage (read this completely)
 
+> **Lowest allowed quality:** the grey bunker film. Read `YARDSTICK.md` before building or judging any film.
+
 Written 29 Dec 2026 for the next model. State of the app: version 2026.12.28-4.
 
 ## 1. The goal in one line
