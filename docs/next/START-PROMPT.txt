@@ -1,0 +1,15 @@
+We continue building my app Nyenz Auto-Edit. Repo: nyenz/Automated-youtube-generator (add it, I allow push and merge).
+
+1. Read docs/next/HANDOFF.md completely, then only the top entry of docs/next/PROGRESS.md.
+2. Find the first step in "The order of work" that PROGRESS.md does not call finished. That is today's job. Read only its stage file.
+3. Tell me in 3 short lines: which step, what I will see at the end, and if you need my file living-ink-pack.zip. Then start. Do not ask if you may begin.
+
+What matters most:
+- I approved the bunker film from 1 January 2027: story, camera, movement, sound planning. That level is the lowest allowed.
+- The art style, the light and the detail of things are NOT finished. I will improve them. So keep plan, film and look in three separate layers.
+- I must always be able to choose Very low, Low, Medium or High for the number of sounds.
+- Quality first, speed after. Nothing may break the app or my old videos.
+- Simple English, short answers. You commit and merge yourself. Send me a picture about every 5 minutes on long jobs.
+- Save tokens: follow "How to save tokens" in HANDOFF.md.
+
+When the step is finished: merge it, check the live app, write it in PROGRESS.md, show me the result, and tell me to open a new chat with this same prompt.

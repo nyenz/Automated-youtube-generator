@@ -1,5 +1,7 @@
 # Progress of the new way (newest first)
 
+**1 Jan 2027, approved, handoff written.** Nyenz approves story, camera, movement and sound planning of the bunker film for the app. Art style, light and detail of things stay open; he will improve them. `HANDOFF.md` is now the first paper to read. Rebuilding people, film and player from a clean copy of the repo was tested. App unchanged. **Finished steps: none. Next: step 1, Repairs.**
+
 **1 Jan 2027, the colour film.** Same story and camera with the real Living Ink people, palettes, ink with a meaning, and 60 sounds from the timeline. Code in `yardstick/colour/`. App unchanged. Next: his verdict, then into the app.
 
 **1 Jan 2027, the grey film.** Built by the stronger model: 86.6 s, one take, with his voice. Nyenz: "the lowest minimum level of quality that I expect from this moment on". Code and lessons saved in `YARDSTICK.md` and `yardstick/`. Explosion and the wife's entrance rebuilt after his remarks. App unchanged. Next: his yes, then the same piece in colour with sound, then into the app.
