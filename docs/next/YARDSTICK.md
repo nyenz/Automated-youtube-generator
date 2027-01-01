@@ -41,5 +41,28 @@ The app itself does not use this code yet. It lives in `yardstick/` so that it i
 | Concrete looked like balls | One closed stream with waves that travel along it |
 | Empty ground in the picture while flying | Turn past something worth seeing, or lift the eyes to the horizon |
 
+## The colour version (1 Jan 2027), folder `yardstick/colour/`
+Waiting for the verdict of Nyenz. Story, camera and timing are exactly the grey film.
+
+| File | What it does |
+|---|---|
+| cast.js | takes people out of the Living Ink workshop (shape, bones, clothes, face) into `people.json` (34 MB, not stored here; run it again) |
+| person.js | such a person obeys film orders: hands reach a point, feet stay where they stand, eyes blink and look, face feels |
+| palettes.js | one palette per kind of thing. The hue moves from violet shade to gold light, never only darker |
+| look3d.js | paint marks on every surface, fading out when too far to see |
+| post.js | pen lines, hatching in the shade, violet contact shadows, focus on the person the story is about, glow, mood per place, ink <-> colour |
+| sound.py | 60 sounds from the same timeline, trucks as loud as they are near, quieter where the voice speaks |
+
+Ink has a meaning: the film starts as a drawing with only the secret letter in colour; the explosion burns the world into a drawing because it is only a fear; when time runs back, colour returns.
+
+| Mistake | Cure |
+|---|---|
+| Faces were torn by millimetres | bone weights must add up to exactly 1 |
+| People and hats stood in the wrong place | bones in the person's own space, never in world space |
+| The main person was blurred | focus list with seconds and persons, not the camera's aim |
+| Dust turned machines into ghosts | dust at most a quarter as strong as the thing behind it |
+| His hands hung in front of the desk | check if the arm is long enough to reach; move the chair |
+| Sounds were 12 dB too quiet | measure voice and effects every 4 seconds; details 14 to 20 dB under the voice, big events 2 to 6 dB under |
+
 ## Still open
-Colour and ink, sound planned with the picture, shorts. Then the pieces go into the app.
+The verdict on colour and sound, shorts, and then the pieces go into the app.

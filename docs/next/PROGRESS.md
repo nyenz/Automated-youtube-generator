@@ -1,5 +1,7 @@
 # Progress of the new way (newest first)
 
+**1 Jan 2027, the colour film.** Same story and camera with the real Living Ink people, palettes, ink with a meaning, and 60 sounds from the timeline. Code in `yardstick/colour/`. App unchanged. Next: his verdict, then into the app.
+
 **1 Jan 2027, the grey film.** Built by the stronger model: 86.6 s, one take, with his voice. Nyenz: "the lowest minimum level of quality that I expect from this moment on". Code and lessons saved in `YARDSTICK.md` and `yardstick/`. Explosion and the wife's entrance rebuilt after his remarks. App unchanged. Next: his yes, then the same piece in colour with sound, then into the app.
 
 **1 Jan 2027, papers, third update.** Movement critic (08b, M1), choosing and connecting the brains of Nyenz Automation Agent (08c, Q1, CONTEXT 6c; default: middle laptop brain). New order of values from Nyenz: quality first, speed after. Critics go on while it gets better. App unchanged.

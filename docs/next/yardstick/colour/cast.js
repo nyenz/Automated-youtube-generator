@@ -1,0 +1,26 @@
+/* takes people out of the Living Ink workshop: shape, bones, colours, clothes drawing */
+const{chromium}=require('playwright'),fs=require('fs');
+const C={
+ man:[{sex:'male',age:44,height:1.8,skin:'fair',hair:'crop',hairColour:'darkbrown',eyes:'brown',wear:{like:'suit',top:'#4a4f63',bottom:'#4a4f63',shirt:'#f2ead8',tie:'#8a2f33'}},1],
+ wife:[{sex:'female',age:38,height:1.67,skin:'fair',hair:'bob',hairColour:'auburn',eyes:'green',lipstick:.8,wear:{like:'elegant dress',top:'#2f8f86',bottom:'#2f8f86'}},1],
+ plan:[{sex:'male',age:55,height:1.8,skin:'fair',hair:'crop',hairColour:'grey',eyes:'blue',glasses:true,beard:'moustache',wear:{like:'suit',top:'#37435e',bottom:'#37435e',shirt:'#f2ead8',tie:'#caa04a',hat:'x'}},1],
+ randy:[{sex:'male',age:47,height:1.77,weight:.7,skin:'tan',hair:'crop',hairColour:'brown',eyes:'hazel',beard:'moustache',wear:{like:'overalls',top:'#3f6ea0',bottom:'#3f6ea0',shirt:'#c24a3a',trim:'#e6c35a',shoes:'#6b4a2c',hat:'x'}},1],
+ cop:[{sex:'male',age:36,height:1.85,skin:'fair',hair:'crop',hairColour:'black',eyes:'brown',wear:{like:'police',top:'#26365c',bottom:'#26365c',hat:'x'}},1],
+ golfer:[{sex:'male',age:52,height:1.78,weight:.4,skin:'fair',hair:'crop',hairColour:'grey',wear:{like:'sweater',top:'#e2b53c',bottom:'#e9dfc8',shoes:'#f2ead8',hat:'x'}},1.6],
+ guard:[{sex:'male',age:40,height:1.8,skin:'brown',hair:'buzz',hairColour:'black',wear:{like:'security guard',hat:'x'}},2],
+ a:[{sex:'female',age:30,height:1.66,skin:'fair',hair:'bob',hairColour:'blond',wear:{like:'elegant dress',top:'#d9566a',bottom:'#d9566a'}},2.4],
+ b:[{sex:'male',age:35,height:1.78,skin:'fair',hair:'crop',wear:{like:'suit',top:'#c9b48a',bottom:'#c9b48a',tie:'#3f6ea0'}},2.4],
+ c:[{sex:'female',age:45,height:1.63,skin:'olive',hair:'bob',hairColour:'black',wear:{like:'elegant dress',top:'#f0d57a',bottom:'#f0d57a',pattern:'dots',trim:'white'}},2.4],
+ d:[{sex:'male',age:60,height:1.74,weight:.9,skin:'fair',hair:'crop',hairColour:'white',wear:{like:'waistcoat',top:'#6b4a34',bottom:'#5b5148'}},2.4],
+ e:[{sex:'female',age:26,height:1.69,skin:'brown',hair:'bob',hairColour:'black',wear:{like:'elegant dress',top:'#6aa7c9',bottom:'#6aa7c9'}},2.4],
+ f:[{sex:'male',age:28,height:1.8,skin:'dark',hair:'buzz',hairColour:'black',wear:{like:'office shirt',top:'#f2ead8',bottom:'#40506e'}},2.4],
+ g:[{sex:'male',age:50,height:1.76,skin:'tan',hair:'crop',wear:{like:'check shirt'}},2.4],
+ k1:[{sex:'male',age:9,skin:'fair',hair:'crop',hairColour:'blond',wear:{cut:'tshirt',top:'#d9463a',bottom:'#3f5a86'}},2],
+ k2:[{sex:'female',age:8,skin:'brown',hair:'bob',hairColour:'black',wear:{like:'elegant dress',top:'#f4f0e0',bottom:'#f4f0e0'}},2]};
+(async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']}),p=await b.newPage();p.on('pageerror',e=>console.log('ERR',e.message));await p.addInitScript(()=>{window.requestAnimationFrame=()=>0});await p.goto('file:///home/claude/humankit/living-ink.html');
+const gl=await p.evaluate(()=>({top:DRESS(1),pants:DRESS(3),skirt:DRESS(2),face:PATTERN[11],neck:NECKTIE,lines:FACE_LINES,hair:PATTERN[3],hairl:PATTERN[13],hands:HANDS,hairs:Object.keys(HAIRS),beards:Object.keys(BEARDS)}));console.log(gl.hairs.join(),gl.beards.join());fs.writeFileSync('glsl.json',JSON.stringify(gl));
+const out=[];let all={};for(const[n,[r,far]]of Object.entries(C)){const o=await p.evaluate(([r,far])=>{const mc=figure(r,far);if(mc.byId.hips.base.y===0)reshape(mc,r);hide(mc);reshape(mc,r);const K={top:1,jacket:1,pants:2,skirt:3,face:4,hair:5,hairlong:6,hairball:6,beard:6,skin:7,eyelid:7,shoe:8,sole:8,eyewhite:9,iris:9,dark:9,glint:10,maw:11,tooth:11,tongue:11,frame:12,metal:12};
+ const P=[],N=[],A=[],BI=[],BW=[],CO=[],MA=[],IX=[];let base=0;for(const q of mc.parts)for(const m of q.surf.children){if(m.material===mc.hull)continue;const g=m.geometry,a=g.attributes,c=m.material.uniforms.uColor.value,k=K[m.material.userData.name]||0,s=m.userData.src.geometry.attributes,n=a.position.count,p0=(s.aP0||s.position).array;for(let i=0;i<n*3;i++){P.push(Math.round(a.position.array[i]*15000));N.push(Math.round(a.normal.array[i]*127));A.push(Math.round(p0[i]*15000));}for(let i=0;i<n*4;i++){BI.push(a.aBi.array[i]);BW.push(a.aBw.array instanceof Uint8Array?a.aBw.array[i]:Math.round(a.aBw.array[i]*255));}for(let i=0;i<n;i++){CO.push(Math.round(c.r*255),Math.round(c.g*255),Math.round(c.b*255));MA.push(k);}for(const i of g.index.array)IX.push(i+base);base+=n;}
+ const e=(T,v)=>{const u=new Uint8Array(new T(v).buffer);let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(s);},v=x=>x.value.toArray();
+ return{n:base,P:e(Int16Array,P),N:e(Int8Array,N),A:e(Int16Array,A),BI:e(Uint8Array,BI),BW:e(Uint8Array,BW),C:e(Uint8Array,CO),M:e(Uint8Array,MA),I:e(Uint32Array,IX),bones:mc.bones.map(k=>[k.id,...k.base.toArray().map(v=>+v.toFixed(5))]),wear:v(mc.uWear),tie:v(mc.uTie),c2:v(mc.uC2),c3:v(mc.uC3),hair:v(mc.uHairC),man:v(mc.uMan),years:mc.years,h:mc.height,s:mc.s,fs:mc.fs,head:mc.map.head(new THREE.Vector3(0,1.685+.052,-.003)).toArray(),wide:mc.wide,girth:mc.girth};},[r,far]);all[n]=o;console.log(n,o.n,o.h,o.s);}
+ fs.writeFileSync('people.json',JSON.stringify(all));console.log((fs.statSync('people.json').size/1e6).toFixed(1)+' MB');await b.close();})()
