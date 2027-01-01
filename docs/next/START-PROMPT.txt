@@ -7,6 +7,7 @@ We continue building my app Nyenz Auto-Edit. Repo: nyenz/Automated-youtube-gener
 What matters most:
 - I approved the bunker film from 1 January 2027: story, camera, movement, sound planning. That level is the lowest allowed.
 - The art style, the light and the detail of things are NOT finished. I will improve them. So keep plan, film and look in three separate layers.
+- No fake things. Every important thing is planned with its real parts from the beginning, built well, and improved until it looks real. See "Real things, never fake ones".
 - I must always be able to choose Very low, Low, Medium or High for the number of sounds.
 - Quality first, speed after. Nothing may break the app or my old videos.
 - Simple English, short answers. You commit and merge yourself. Send me a picture about every 5 minutes on long jobs.
